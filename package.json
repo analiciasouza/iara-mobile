@@ -2,6 +2,12 @@
 	"name": "professores-ia-mobile",
 	"main": "expo-router/entry",
 	"version": "1.0.0",
+	"license": "MIT",
+	"contributors": [
+		"Ana Licia (https://github.com/analiciasouza)",
+		"Marcela Melo (https://github.com/marcelanasci12)",
+		"Pedro Rosa (https://github.com/pedrorcruzz)"
+	],
 	"dependencies": {
 		"@expo/ui": "~57.0.13",
 		"expo": "~57.0.16",
