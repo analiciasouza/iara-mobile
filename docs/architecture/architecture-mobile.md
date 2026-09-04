@@ -1,0 +1,590 @@
+# Arquitetura — `professor-ia-mobile`
+
+**Repositório:** aplicativo do professor. React Native com Expo.
+
+| | |
+|---|---|
+| **Versão** | 2.0 |
+| **Data** | 25 de agosto de 2026 |
+| **Status** | Proposta para validação |
+
+---
+
+## 0. Escopo
+
+Este documento descreve **o interior do app**: navegação, telas, camadas, bibliotecas, consumo da API, sessão, polling, cache offline, push e distribuição.
+
+**O backend está em repositório próprio** e não é descrito aqui. O app o enxerga como uma URL e um schema OpenAPI — nada mais.
+
+**O app não tem regra de negócio.** Ele exibe, coleta entrada e chama a API. Toda decisão de domínio vive no backend — é isso que permite corrigir regra sem republicar o app, o que importa porque **a versão instalada no celular do professor não é controlável**.
+
+### 0.1 Convenção de idioma
+
+| O quê | Idioma |
+|---|---|
+| Pastas, arquivos, componentes, hooks, tipos, funções | **Inglês** |
+| Rótulos de diagrama | **Inglês** |
+| Documentação e comentários | **Português** |
+| **Todo texto exibido na tela** | **Português** |
+
+### 0.2 Convenção de nomes de arquivo
+
+O projeto já usa **kebab-case** (`themed-text.tsx`, `use-color-scheme.ts`, `app-tabs.tsx`). Manter. Componentes exportados continuam em `PascalCase`; o arquivo é kebab.
+
+> **Divergência a corrigir:** a pasta do repositório é `professor-ia-mobile` (singular) e o `name` do `package.json` e o `app.json` usam `professores-ia-mobile` (plural). Alinhar antes do primeiro build — `slug` e `scheme` são difíceis de mudar depois.
+
+---
+
+## 1. Stack real
+
+O projeto já está scaffoldado. Esta é a stack em uso:
+
+| Item | Escolha |
+|---|---|
+| Runtime | **Expo SDK 57** · React Native 0.86 · React 19.2 |
+| Navegação | **Expo Router** — file-based em `src/app/`, com `typedRoutes` ligado |
+| Estilo | **NativeWind 4** + Tailwind 3 |
+| Componentes | `@expo/ui`, `expo-symbols`, `expo-image`, `expo-glass-effect` |
+| Lint e formato | **Biome** — tabs, aspas duplas |
+| Gerenciador | **bun** |
+| Compilador | React Compiler ligado (`experiments.reactCompiler`) |
+
+**A adicionar:**
+
+| Pacote | Para quê |
+|---|---|
+| `@tanstack/react-query` | Estado de servidor. Mesmo modelo do painel web |
+| `@tanstack/query-async-storage-persister` + `@react-native-async-storage/async-storage` | Cronograma legível offline |
+| `expo-secure-store` | Tokens. **Nunca `AsyncStorage` para token** |
+| `expo-notifications` | Push |
+| `react-hook-form` + `zod` | Formulários |
+| `date-fns` + `date-fns-tz` | Conversão UTC → local |
+| `openapi-typescript` | Gerar tipos do schema do backend |
+
+**Sem Redux, sem Zustand, sem Context para dados de servidor.** O único Context é o de autenticação, porque sessão é de fato estado global de cliente.
+
+> **`typedRoutes` já está ligado.** Isso dá autocomplete e checagem nas rotas — vale manter e não contornar com `as any` em `router.push`.
+
+---
+
+## 2. Estrutura
+
+```
+professor-ia-mobile/
+├── src/
+│   ├── app/                          # rotas — Expo Router
+│   │   ├── _layout.tsx               # providers + auth gate
+│   │   ├── (auth)/
+│   │   │   └── login.tsx
+│   │   └── (app)/
+│   │       ├── _layout.tsx           # tabs
+│   │       ├── schedule/
+│   │       │   ├── index.tsx         # semana
+│   │       │   └── [id].tsx          # detalhe da aula
+│   │       ├── lesson-plans/
+│   │       │   ├── index.tsx
+│   │       │   ├── new.tsx
+│   │       │   └── [id].tsx          # detalhe + polling
+│   │       ├── wellbeing/
+│   │       │   ├── index.tsx
+│   │       │   └── [id].tsx
+│   │       └── profile.tsx
+│   │
+│   ├── api/
+│   │   ├── client.ts                 # fetch + auth + refresh + erro
+│   │   ├── types.gen.ts              # GERADO do OpenAPI — não editar
+│   │   ├── query-keys.ts
+│   │   ├── lesson-plans.ts
+│   │   ├── schedule.ts
+│   │   ├── wellbeing.ts
+│   │   └── push-devices.ts
+│   ├── auth/
+│   │   ├── auth-context.tsx
+│   │   ├── token-storage.ts          # SecureStore
+│   │   └── refresh-queue.ts
+│   ├── push/
+│   │   ├── register-device.ts
+│   │   └── notification-handlers.ts
+│   ├── components/
+│   │   ├── ui/
+│   │   ├── lesson-card.tsx
+│   │   ├── activity-item.tsx
+│   │   └── plan-status-badge.tsx
+│   ├── hooks/
+│   ├── constants/
+│   │   └── theme.ts
+│   ├── lib/
+│   │   ├── dates.ts                  # UTC → local, em um lugar só
+│   │   └── query-client.ts
+│   └── global.css
+│
+├── assets/
+├── app.json
+├── biome.json
+├── tailwind.config.js
+├── .env.example
+└── package.json
+```
+
+**`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
+
+---
+
+## 3. Navegação
+
+```mermaid
+flowchart TB
+    start(["app opens"]) --> chk{"valid refresh<br/>token?"}
+    chk -->|"no"| login["(auth)/login"]
+    chk -->|"yes"| tabs
+
+    login -->|"authenticated"| tabs
+
+    subgraph tabs["(app) — tab navigator"]
+        sch["Schedule<br/><i>home</i>"]
+        pln["Lesson plans"]
+        wbg["Wellbeing"]
+        prf["Profile"]
+    end
+
+    sch --> schD["schedule/[id]<br/>lesson detail"]
+    pln --> plnN["lesson-plans/new<br/>form"]
+    pln --> plnD["lesson-plans/[id]<br/>detail + polling"]
+    plnN -->|"202 Accepted"| plnD
+    wbg --> wbgD["wellbeing/[id]<br/>content + media"]
+
+    classDef t fill:#eef2ff,stroke:#4f46e5,color:#312e81
+    class sch,pln,wbg,prf t
+```
+
+**`schedule` é a tela inicial**, não a lista de planos. É o que o professor abre o app para ver no dia a dia; geração de plano é ação pontual.
+
+**O auth gate vive no `src/app/_layout.tsx` raiz**, não em cada tela. Uma decisão, um lugar — tela protegida esquecida é falha silenciosa.
+
+---
+
+## 4. Camadas
+
+```mermaid
+flowchart TB
+    scr["src/app/**<br/><i>screens</i>"] --> hk["src/api/*.ts<br/><i>TanStack Query hooks</i>"]
+    hk --> cl["src/api/client.ts<br/><i>fetch + auth + errors</i>"]
+    cl --> tp["src/api/types.gen.ts<br/><i>generated from OpenAPI</i>"]
+    cl --> be(["backend /api/v1/"])
+    cl --> rf["src/auth/refresh-queue.ts"]
+    rf --> st["src/auth/token-storage.ts<br/><i>SecureStore</i>"]
+    scr --> cp["src/components/<br/><i>NativeWind</i>"]
+    scr --> dt["src/lib/dates.ts"]
+
+    classDef g fill:#fff4e6,stroke:#d97706,color:#7c2d12
+    class tp g
+```
+
+**Nenhuma tela chama `fetch` direto.** Toda chamada passa por um hook em `src/api/`. Isso mantém erro, refresh de token e cache em um lugar só — e permite testar a lógica sem montar tela.
+
+---
+
+## 5. Camada de API
+
+### 5.1 Tipos gerados, nunca escritos
+
+O schema OpenAPI é o único elo com o backend. Não há monorepo compartilhado, não há import cruzado, não há compilador vendo os dois lados.
+
+```json
+{
+  "scripts": {
+    "gen:api": "openapi-typescript http://localhost:8000/api/v1/schema/ -o src/api/types.gen.ts"
+  }
+}
+```
+
+`types.gen.ts` é **commitado** e **nunca editado à mão**. Quando o backend mudar um campo, `bun run gen:api` faz o TypeScript apontar cada lugar quebrado — em tempo de compilação, não no celular do avaliador.
+
+> Tipo escrito à mão no mobile é a falha mais provável deste projeto: a divergência com o backend não gera erro em lugar nenhum até a tela abrir vazia.
+
+### 5.2 URL da API
+
+```bash
+# .env.example
+EXPO_PUBLIC_API_BASE_URL=http://192.168.0.10:8000/api/v1
+```
+
+**`localhost` não funciona em celular físico** — o `localhost` do aparelho é o próprio aparelho.
+
+| Onde roda | URL |
+|---|---|
+| Celular físico na mesma Wi-Fi | `http://<IP-da-máquina>:8000` |
+| Emulador Android | `http://10.0.2.2:8000` |
+| Simulador iOS | `http://localhost:8000` |
+
+E o backend precisa de `runserver 0.0.0.0:8000` com o IP da LAN em `ALLOWED_HOSTS`, senão devolve 400 e a mensagem no app não diz o motivo.
+
+> Variáveis `EXPO_PUBLIC_*` vão para o bundle e **são públicas**. Nunca colocar segredo — em especial, nunca a chave do LLM. O app fala só com a nossa API.
+
+### 5.3 Tratamento de erro
+
+O backend devolve formato único, com `code` em inglês e `message` em português. O client traduz para uma exceção tipada, e a tela decide o que exibir:
+
+| `code` | O que o app faz |
+|---|---|
+| `VALIDATION` | Marca os campos do formulário com `details` |
+| `UNAUTHENTICATED` | Dispara o fluxo de refresh (§6) |
+| `FORBIDDEN` | Mensagem e volta |
+| `RATE_LIMITED` | "Você atingiu o limite de gerações de hoje" — mensagem específica, não erro genérico |
+| rede indisponível | Estado offline; cronograma em cache continua legível |
+
+---
+
+## 6. Autenticação e sessão
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as Teacher
+    participant A as App
+    participant S as SecureStore
+    participant API as Backend
+
+    U->>A: email + password
+    A->>API: POST /auth/token/
+    API-->>A: access (30min) + refresh (14d)
+    A->>S: store pair
+    A->>API: POST /notifications/devices/
+    Note over A,API: register push token<br/>right after login
+
+    Note over A,API: normal usage
+    A->>API: GET /schedule/lessons/ + Bearer
+    API-->>A: 200
+
+    Note over A,API: access expired
+    A->>API: request with expired access
+    API-->>A: 401
+    A->>A: hold new calls, enqueue them
+    A->>API: POST /auth/token/refresh/
+    alt refresh valid
+        API-->>A: new pair
+        A->>S: update
+        A->>API: replay queued calls
+    else refresh expired or revoked
+        API-->>A: 401
+        A->>S: clear
+        A->>U: back to login
+    end
+```
+
+**`expo-secure-store`, nunca `AsyncStorage` para token.** `AsyncStorage` é texto puro no sistema de arquivos do app — legível em aparelho com root ou por backup. `SecureStore` usa Keychain e Keystore. A diferença é uma linha de código.
+
+> `AsyncStorage` continua sendo usado — mas para o **cache de queries** (§8), que é dado já público para aquele usuário. Token e cache vão para lugares diferentes.
+
+**Fila de refresh é obrigatória.** A tela de cronograma dispara várias requisições ao abrir. Se todas tomarem 401 juntas, sem fila são vários refreshes concorrentes — e com `ROTATE_REFRESH_TOKENS` ativo no backend, o primeiro invalida os demais e o professor é deslogado sem motivo aparente. É intermitente, aparece só quando o token expira, e some no debug.
+
+**Cenário específico de mobile: app em background por dias.** O access expira sempre; o refresh (14 dias) é o que sustenta a sessão. Ao voltar do background, o app tenta a requisição, toma 401, renova e segue — o usuário não vê nada. **Só depois de 14 dias sem abrir** é que cai no login.
+
+---
+
+## 7. Fluxos
+
+### 7.1 Geração de plano de aula
+
+A geração é assíncrona no backend: o `POST` devolve `202` imediatamente e o app acompanha o status por polling.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as Teacher
+    participant A as App
+    participant API as Backend
+
+    U->>A: fills subject, grade, topic
+    A->>API: POST /lesson-plans/
+    API-->>A: 202 { id, status: PENDING }
+    A->>U: navigate to lesson-plans/[id]
+
+    loop every 3s while PENDING or PROCESSING
+        A->>API: GET /lesson-plans/{id}/
+        API-->>A: { status }
+    end
+
+    alt COMPLETED
+        API-->>A: { status, content }
+        A->>U: render the plan
+    else FAILED
+        API-->>A: { status, error_message }
+        A->>U: show message + retry button
+    else client timeout
+        A->>U: "Está demorando mais que o normal"<br/>keep screen refreshable
+    end
+```
+
+**Implementação — polling declarativo:**
+
+```ts
+export function useLessonPlan(id: string) {
+	return useQuery({
+		queryKey: queryKeys.lessonPlan(id),
+		queryFn: () => api.lessonPlans.detail(id),
+		refetchInterval: (query) => {
+			const status = query.state.data?.status
+			return status === "PENDING" || status === "PROCESSING" ? 3000 : false
+		},
+	})
+}
+```
+
+**Quatro cuidados que a tela precisa ter:**
+
+1. **Parar o polling ao sair da tela.** O TanStack Query já faz isso ao desmontar — mas só se o `refetchInterval` estiver na tela de detalhe, não num provider global.
+2. **Parar em background.** Polling com o app minimizado gasta bateria e dados sem ninguém olhando. `AppState` pausa e retoma.
+3. **Desistir depois de ~3 minutos.** Trocar a mensagem, parar o intervalo, oferecer recarga manual. Polling infinito é bateria queimando em silêncio.
+4. **Navegar imediatamente após o `202`.** A tela de detalhe é o lugar da espera. Segurar o usuário no formulário com spinner desperdiça a única vantagem real do fluxo assíncrono.
+
+**`FAILED` precisa de saída.** `error_message` sempre vem preenchida e existe `POST /lesson-plans/{id}/retry/`. Tela de erro sem botão de ação é onde a demonstração trava na frente da banca.
+
+### 7.2 Cronograma
+
+```ts
+useQuery({
+	queryKey: queryKeys.lessons(startsAfter, startsBefore),
+	queryFn: () => api.schedule.lessons({ startsAfter, startsBefore }),
+})
+```
+
+- **A janela é obrigatória** na API. O app pede uma semana por vez, nunca o histórico inteiro.
+- A chave de cache inclui a janela — semanas diferentes são entradas diferentes, e navegar para trás não refaz requisição.
+- **É a tela que precisa funcionar offline.** É o uso diário, e rede de escola é irregular.
+
+**Toda data que chega é UTC.** A conversão para o fuso local acontece **em `src/lib/dates.ts`, e só ali**:
+
+```ts
+export function toLocal(iso: string): Date { ... }
+export function shortTime(iso: string): string { ... }
+```
+
+Formatação de data espalhada pelas telas é como bug de fuso entra: uma tela converte, outra não, e a aula das 14h aparece às 17h em um lugar só.
+
+### 7.3 Bem-estar
+
+Lista e detalhe de módulos publicados. **A mídia é baixada direto do storage** — o backend nunca faz proxy de arquivo.
+
+- Imagem: `expo-image`, já no projeto, com cache e placeholder.
+- PDF e vídeo: abrir no visualizador do sistema via `expo-linking` ou `expo-web-browser`, ambos já instalados. Player embutido é escopo que não se justifica no MVP.
+- A URL vem pronta da API. **O app nunca monta caminho de arquivo.**
+
+### 7.4 Notificações push
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as Teacher
+    participant A as App
+    participant OS as Device OS
+    participant API as Backend
+    participant EX as Expo Push
+
+    Note over A: after first login
+    A->>OS: request notification permission
+    OS->>U: system dialog
+    U-->>OS: allow
+    A->>OS: getExpoPushToken(projectId)
+    OS-->>A: ExponentPushToken[...]
+    A->>API: POST /notifications/devices/
+    API-->>A: 201
+
+    Note over API,EX: 25 to 30 min before the activity
+    EX->>OS: push notification
+    OS->>U: display
+    U->>A: taps notification
+    A->>A: deep link to schedule/[id]
+```
+
+**Detalhes que costumam ser esquecidos:**
+
+- **`extra.eas.projectId` precisa existir no `app.json`.** Hoje não existe — sem ele, `getExpoPushToken` não funciona. Adicionar ao configurar o EAS.
+- **Adicionar o plugin `expo-notifications`** à lista de `plugins` do `app.json`.
+- **Pedir permissão depois do login, não na abertura.** Permissão pedida antes de o usuário entender o app é permissão negada — e no iOS, negada uma vez, só volta pelos ajustes do sistema.
+- **Registrar o token a cada login.** O backend faz `update_or_create` pelo token; ele muda em reinstalação e em troca de aparelho.
+- **Deep link ao tocar.** A notificação precisa levar o `activity_id` no payload e abrir a tela certa. O `scheme` já está configurado. Notificação que só abre a home desperdiça o propósito dela.
+- **Desregistrar no logout.** Sem isso, o próximo usuário do aparelho recebe as notificações do anterior.
+- **Testar em aparelho físico.** Simulador de iOS não recebe push, e o comportamento em Expo Go difere do de um development build — **conferir a documentação do SDK 57 antes de assumir que funciona**. Fazer esse teste na semana 5, não na 11.
+
+---
+
+## 8. Estado e offline
+
+```ts
+// src/lib/query-client.ts
+const persister = createAsyncStoragePersister({ storage: AsyncStorage })
+
+<PersistQueryClientProvider client={queryClient} persistOptions={{ persister }}>
+```
+
+**Cache persistido é o que faz o app abrir com conteúdo** em vez de tela vazia, mesmo sem rede.
+
+| Escopo | Comportamento offline |
+|---|---|
+| Cronograma da semana | **Legível do cache** — requisito |
+| Planos já gerados | Legíveis do cache |
+| Bem-estar | Lista legível; mídia depende de rede |
+| Criar aula, atividade, plano | **Requer rede.** Mensagem clara, sem fila de escrita |
+
+**Escrita offline com sincronização fica fora do MVP** — resolução de conflito é um projeto próprio. O que o app deve fazer é dizer isso ao usuário, não falhar em silêncio.
+
+**Chaves de cache em um lugar só:**
+
+```ts
+// src/api/query-keys.ts
+export const queryKeys = {
+	lessons: (after: string, before: string) => ["lessons", after, before] as const,
+	lessonPlans: ["lesson-plans"] as const,
+	lessonPlan: (id: string) => ["lesson-plans", id] as const,
+	wellbeingModules: ["wellbeing", "modules"] as const,
+}
+```
+
+Chave inline duplicada é cache que não invalida — e isso aparece como "criei a aula e ela não apareceu na lista".
+
+---
+
+## 9. Interface
+
+**NativeWind + Tailwind**, já configurado. O projeto tem `constants/theme.ts` e componentes `themed-text` / `themed-view` — manter esse padrão e crescer a partir dele.
+
+- **Tema em um arquivo.** Cor solta em `className` é o começo do design inconsistente. Estender `tailwind.config.js` com as cores do tema e usar os tokens.
+- **Componentes de domínio em `src/components/`** — `lesson-card.tsx`, `activity-item.tsx`, `plan-status-badge.tsx` — compostos sobre os primitivos de `components/ui/`.
+- **Estados vazios em toda lista.** "Nenhuma aula esta semana" é diferente de tela em branco, e é o que a banca vê se o seed estiver vazio.
+- **Área de toque mínima de 44pt.** É o defeito de usabilidade mais comum em app feito por quem desenvolve no simulador com mouse.
+- **Todo texto exibido é em português.** Só o código é em inglês.
+
+---
+
+## 10. Configuração
+
+O `app.json` atual está no padrão do template. **O que falta antes do primeiro build de verdade:**
+
+```jsonc
+{
+  "expo": {
+    "name": "Professores IA",              // hoje: "professores-ia-mobile"
+    "slug": "professores-ia-mobile",
+    "scheme": "professoresiamobile",       // já existe — usado pelo deep link
+    "extra": { "eas": { "projectId": "..." } },   // FALTA — push não funciona sem
+    "plugins": [
+      "expo-router",
+      "expo-splash-screen",
+      "expo-notifications",                // FALTA
+      "expo-secure-store"                  // FALTA
+    ],
+    "ios": { "bundleIdentifier": "br.edu.cesmac.professoresia" },   // FALTA
+    "android": { "package": "br.edu.cesmac.professoresia" }         // FALTA
+  }
+}
+```
+
+**`package` e `bundleIdentifier` são definitivos na prática.** Definir na semana 1 e não mexer.
+
+---
+
+## 11. Build e distribuição
+
+Sem loja de aplicativos.
+
+```jsonc
+// eas.json — a criar
+{
+  "build": {
+    "development": { "developmentClient": true, "distribution": "internal" },
+    "preview": {
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    }
+  }
+}
+```
+
+| Perfil | Gera | Para quê |
+|---|---|---|
+| `development` | Development build | Desenvolvimento com push funcionando |
+| `preview` | **APK** | Entrega, banca, instalação direta |
+
+```bash
+eas build -p android --profile preview     # APK
+bun run start                              # dev
+```
+
+**Cronograma de build — a parte que atrasa projeto:**
+
+| Semana | O quê | Por quê |
+|---|---|---|
+| **2** | Primeiro `eas build`, mesmo com o app vazio | Descobrir fila do plano gratuito e erro de configuração cedo |
+| **5** | Development build com push funcionando em aparelho físico | Push é a funcionalidade com mais partes móveis |
+| **11** | APK final | Semana 11, não 12 |
+
+> A fila do EAS no plano gratuito pode levar horas em horário de pico. Descobrir isso na véspera da apresentação é evitável por uma tarde de trabalho na semana 2.
+
+---
+
+## 12. Testes
+
+Teste de UI em React Native custa caro e rende pouco em um MVP de 3 meses. **Concentrar onde há lógica de verdade:**
+
+| Prioridade | O quê | Como |
+|---|---|---|
+| **Alta** | `src/lib/dates.ts` | Teste puro. É onde o bug de fuso mora |
+| **Alta** | `src/auth/refresh-queue.ts` | Simular 401 concorrentes e garantir um único refresh |
+| Média | Hooks de API | Mock do `client` |
+| Baixa | Telas | Só o caminho crítico de login |
+
+No CI: `biome ci` e `tsc --noEmit` em todo push — **isso pega mais defeito por minuto do que qualquer teste de tela**, principalmente com os tipos gerados do schema.
+
+---
+
+## 13. Riscos específicos do mobile
+
+Este repositório concentra o risco do projeto.
+
+| Risco | Probabilidade | Mitigação |
+|---|---|---|
+| Tipos de API escritos à mão divergirem do backend | **Alta** | `bun run gen:api` + `strict` no TS. Nunca editar `types.gen.ts` |
+| Push não funcionar até tarde | **Alta** | `projectId` e plugins no `app.json` na semana 1; development build em aparelho físico na semana 5 |
+| Bug de fuso na exibição de horário | **Alta** | Toda conversão em `src/lib/dates.ts`; testes com data fixa |
+| Fila do EAS atrasar a entrega | Média | Primeiro build na semana 2 |
+| Deslogar sozinho por refresh concorrente | Média | Fila de refresh (§6) |
+| Polling drenar bateria | Média | Pausa em background + desistência em ~3 min |
+| Backend não pronto e mobile parado | **Alta** | Contrato congelado na semana 3–4; desenvolver contra mock |
+
+**A mitigação mais importante é a última.** Com dois repositórios e dois desenvolvedores, esperar o backend ficar pronto custa um mês de três. Assim que o schema for publicado, o app trabalha contra mock.
+
+---
+
+## 14. Checklist inicial
+
+- [ ] `name`, `slug` e nome da pasta alinhados (§0.2)
+- [ ] `bundleIdentifier` e `package` definidos e congelados
+- [ ] `extra.eas.projectId` no `app.json`
+- [ ] Plugins `expo-notifications` e `expo-secure-store` adicionados
+- [ ] `strict: true` no `tsconfig.json`
+- [ ] Grupos `(auth)` e `(app)` criados em `src/app/`
+- [ ] `@tanstack/react-query` instalado, provider montado com persistência
+- [ ] `bun run gen:api` gerando `src/api/types.gen.ts` e commitado
+- [ ] `client.ts` com Bearer, tradução de erro e fila de refresh
+- [ ] Tokens em `expo-secure-store`; cache em `AsyncStorage`
+- [ ] `src/lib/dates.ts` como único ponto de conversão UTC → local
+- [ ] Tema em `tailwind.config.js` a partir de `constants/theme.ts`
+- [ ] Login funcionando contra o backend local pelo IP da LAN
+- [ ] Registro de token de push após o login
+- [ ] `eas.json` criado e primeiro `eas build --profile preview` executado
+- [ ] CI com `biome ci` e `tsc --noEmit`
+- [ ] `README` substituindo o template do `create-expo-app`
+
+---
+
+## 15. Pendências de projeto em aberto
+
+O app é a peça menos afetada — por construção, ele conhece uma URL e um schema.
+
+| Item | Impacto neste repo |
+|---|---|
+| Provedor de LLM | **Nenhum.** O app não conhece o LLM |
+| Infraestrutura de produção | Uma variável: `EXPO_PUBLIC_API_BASE_URL` |
+| Publicação em loja | Se virar exigência: contas, política de privacidade e revisão — replanejamento |
+| Provedor de storage de mídia | Nenhum. A URL vem pronta da API |
