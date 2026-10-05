@@ -2,7 +2,19 @@
 
 # Regras de desenvolvimento — professores-ia-mobile
 
-App mobile em Expo + React Native + TypeScript, com NativeWind, Biome e bun. A arquitetura está em [`docs/architecture/`](./docs/architecture) e as regras de git em [`.claude/rules/git.md`](./.claude/rules/git.md). Leia a arquitetura antes de qualquer decisão estrutural (pastas, camadas, bibliotecas, sessão, cache).
+App mobile em Expo + React Native + TypeScript, com NativeWind, Biome e bun.
+
+## Índice de docs
+
+| Documento | Conteúdo |
+|---|---|
+| [`docs/architecture/architecture-mobile.md`](./docs/architecture/architecture-mobile.md) | Arquitetura do app: navegação, camadas, API, sessão, cache, testes |
+| [`docs/architecture/architecture-core.md`](./docs/architecture/architecture-core.md) | Arquitetura geral do produto e decisões |
+| [`docs/git-workflow.md`](./docs/git-workflow.md) | Regras de git e GitHub |
+| [`docs/documentation-guidelines.md`](./docs/documentation-guidelines.md) | Regras de documentação |
+| [`docs/claude-code-agents-guide.md`](./docs/claude-code-agents-guide.md) | Como criar agentes e skills do Claude Code |
+
+Leia a arquitetura antes de qualquer decisão estrutural (pastas, camadas, bibliotecas, sessão, cache). Operações de git seguem `docs/git-workflow.md` e são delegadas ao agente `git`; documentação segue `docs/documentation-guidelines.md` e é delegada ao agente `docs`.
 
 ## 1. Idioma
 
@@ -13,7 +25,7 @@ App mobile em Expo + React Native + TypeScript, com NativeWind, Biome e bun. A a
 | Arquivos `.md` e toda a documentação do projeto | **pt-BR** |
 | Texto exibido ao usuário: telas, rótulos, mensagens de erro, rótulos de acessibilidade | **pt-BR** |
 | Códigos de erro (`code`), logs e mensagens internas de exceção | **Inglês** |
-| Commits, branches, título e descrição de PR | **Inglês** (ver regras de git) |
+| Commits, branches, título e descrição de PR | **Inglês** (ver `docs/git-workflow.md`) |
 
 Erro mostrado ao cliente é sempre em pt-BR, específico e acionável. Nunca exiba ao usuário mensagem técnica crua (stack trace, `code`, texto de exceção em inglês).
 
@@ -36,11 +48,12 @@ Erro mostrado ao cliente é sempre em pt-BR, específico e acionável. Nunca exi
 
 ## 4. Arquivos `.md`
 
+Resumo de [`docs/documentation-guidelines.md`](./docs/documentation-guidelines.md), que é a fonte da verdade:
+
 - Em pt-BR.
-- **Máximo de 300 linhas por arquivo.** Ao se aproximar do limite, divida por assunto.
-- **Exceção:** documentos de tomada de decisão (arquitetura, ADRs) podem ultrapassar.
-- Se outro arquivo precisar passar de 300 linhas, **avise o usuário antes** e aguarde a decisão. Não ultrapasse em silêncio.
-- Não crie `.md` que ninguém pediu (planos, resumos, relatórios de análise).
+- **Máximo de 300 linhas por arquivo**, exceto documentos de tomada de decisão (arquitetura, ADRs).
+- Se outro arquivo precisar passar de 300 linhas, **avise o usuário antes** e aguarde a decisão.
+- Não crie `.md` que ninguém pediu.
 
 ## 5. Testes e cobertura
 

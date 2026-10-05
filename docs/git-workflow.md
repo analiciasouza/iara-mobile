@@ -1,8 +1,14 @@
-# Git — Regras
+# Git — Fluxo de trabalho e regras
 
-Regras obrigatórias para qualquer operação de git ou GitHub neste repositório. Valem para o agente `git` e para a sessão principal.
+Fonte da verdade do fluxo de git e GitHub deste repositório. Vale para quem contribui, para o agente `git` do Claude Code e para a sessão principal. Os passo a passo derivados destas regras ficam nas skills em `.claude/skills/` (§6).
 
-O fluxo de commit e push fica na skill [`git`](../skills/git/SKILL.md) (`/git`) e o de pull request no comando [`/pr`](../commands/pr.md).
+```
+main      ●───────────────●        produção
+           \             /
+develop     ●──●──●──●──●          homologação
+                \     /
+feat/xyz         ●──●              trabalho (nasce da develop, volta por PR)
+```
 
 ---
 
@@ -72,3 +78,19 @@ Pare, não improvise, e relate o que encontrou quando:
 ## 5. Relato final
 
 Ao terminar, responda de forma curta com: branch, hash e mensagem de cada commit criado, resultado do push e, se houver, a URL do PR. Diga também o que **não** foi feito ou não pôde ser verificado (verificação pulada, arquivo deixado fora do commit, branch atrás da `develop`).
+
+## 6. Onde ficam os procedimentos
+
+| Arquivo | Papel |
+|---|---|
+| [`.claude/agents/git.md`](../.claude/agents/git.md) | Agente `git` |
+| `.claude/skills/branch-flow/` | Referência: criar, nomear, atualizar e limpar branch |
+| `.claude/skills/conventional-commits/` | Referência: escrever commits |
+| `.claude/skills/pull-request/` | Referência: abrir e atualizar PR, promoção `develop` → `main` |
+| `.claude/skills/git-checks/` | Referência: inspeção de stage, lint e typecheck |
+| `.claude/skills/git-hotfix/` | Referência: correção urgente em produção |
+| `.claude/skills/git-undo/` | Referência: desfazer, reverter e recuperar |
+| `.claude/skills/git/` | Ação `/git`: stage, commit e push |
+| `.claude/skills/pr/` | Ação `/pr`: commit, push e PR contra a `develop` |
+
+As skills de referência são pré-carregadas pelo agente `git` e não aparecem no menu `/`. As de ação só são disparadas pelo usuário.
