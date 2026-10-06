@@ -1,5 +1,3 @@
-@AGENTS.md
-
 # Regras de desenvolvimento — professores-ia-mobile
 
 App mobile em Expo + React Native + TypeScript, com NativeWind, Biome e bun.
@@ -13,8 +11,10 @@ App mobile em Expo + React Native + TypeScript, com NativeWind, Biome e bun.
 | [`docs/git-workflow.md`](./docs/git-workflow.md) | Regras de git e GitHub |
 | [`docs/documentation-guidelines.md`](./docs/documentation-guidelines.md) | Regras de documentação |
 | [`docs/claude-code-agents-guide.md`](./docs/claude-code-agents-guide.md) | Como criar agentes e skills do Claude Code |
+| [`TODO.md`](./TODO.md) | Pendências: ajustes na API, decisões de design a confirmar, ambiente |
+| `docs/design/IARA design app e gerenciador web.pdf` | Design do app (páginas 1 a 11); resumido na skill `iara-app-ui` |
 
-Leia a arquitetura antes de qualquer decisão estrutural (pastas, camadas, bibliotecas, sessão, cache). Operações de git seguem `docs/git-workflow.md` e são delegadas ao agente `git`; documentação segue `docs/documentation-guidelines.md` e é delegada ao agente `docs`.
+Leia a arquitetura antes de qualquer decisão estrutural (pastas, camadas, bibliotecas, sessão, cache). Código do app em `src/` segue `docs/architecture/architecture-mobile.md` e é delegado ao agente `mobile`; operações de git seguem `docs/git-workflow.md` e são delegadas ao agente `git`; documentação segue `docs/documentation-guidelines.md` e é delegada ao agente `docs`.
 
 ## 1. Idioma
 
@@ -71,7 +71,7 @@ Ficam fora da exigência apenas arquivos sem lógica executável: tipos puros, a
 
 Esta regra é mais rígida que a §12 de `architecture-mobile.md`, que prioriza testes só onde há lógica. Em caso de conflito, vale esta.
 
-> **Pendência:** o projeto ainda não tem ferramenta de teste instalada. Enquanto isso não for resolvido, a cobertura não pode ser medida: avise o usuário ao criar arquivo novo e nunca informe um percentual que não foi medido.
+Ferramenta: Jest com o preset `jest-expo` e Testing Library. `bun run test` roda os testes; `bun run test:coverage` mede a cobertura e falha se algum arquivo de `src/` coberto por teste ficar abaixo de 90%. Nunca informe um percentual que não foi medido.
 
 ## 6. TypeScript e API
 
@@ -96,7 +96,7 @@ Uma tarefa só está concluída quando:
 
 1. `bunx biome check .` passa;
 2. `bunx tsc --noEmit` passa;
-3. os testes passam e a cobertura da seção 5 foi atingida.
+3. `bun run test:coverage` passa, com a cobertura da seção 5 atingida.
 
 - Não enfraqueça a verificação para ela passar: sem `biome-ignore` sem motivo escrito, sem afrouxar `tsconfig.json` ou `biome.json`.
 - Relate com precisão: o que foi feito, o que foi verificado e o que **não** pôde ser verificado. Nunca descreva como testado algo que não foi executado.

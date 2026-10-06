@@ -1,0 +1,191 @@
+# Telas do app IARA
+
+Para cada tela: página do PDF, rota, o que entra, endpoints e o que é **mockado**. Campos conferidos contra o schema OpenAPI do backend — se `src/api/types.gen.ts` divergir, ele vence este arquivo.
+
+- ⚠️ = a confirmar com o usuário antes de fixar.
+- **Mockado** = o design mostra e a API ainda não atende. Construir como no design, com dado e ação de exemplo isolados em `src/mocks/`, conforme a regra 4 do `SKILL.md`. A lista do que falta na API está em `TODO.md` §1.
+- Rotas: as de `architecture-mobile.md` §2. Estados de tela seguem `screen-states`.
+
+## Mapa de rotas
+
+| Tela | Arquivo em `src/app/` | PDF |
+|---|---|---|
+| Login | `(auth)/login.tsx` | p. 4 |
+| Esqueceu a senha | `(auth)/forgot-password.tsx` | p. 4 |
+| E-mail enviado | `(auth)/email-sent.tsx` | p. 4 |
+| Nova senha | `(auth)/new-password.tsx` | p. 4 |
+| Início | `(app)/index.tsx` | p. 5 |
+| Ativar lembretes | `(app)/enable-reminders.tsx` | p. 5 |
+| Planos de Aula | `(app)/lesson-plans/index.tsx` | p. 6 |
+| Criar Plano com IARA | `(app)/lesson-plans/new.tsx` | p. 6 |
+| Detalhe do plano | `(app)/lesson-plans/[id].tsx` | não desenhada ⚠️ |
+| Minhas Aulas | `(app)/lesson-plans/lessons/index.tsx` | p. 7 |
+| Nova aula | `(app)/lesson-plans/lessons/new.tsx` | p. 7 |
+| Dados da aula | `(app)/lesson-plans/lessons/[id]/index.tsx` | p. 7 |
+| Editar aula | `(app)/lesson-plans/lessons/[id]/edit.tsx` | p. 7 |
+| Minhas Atividades | `(app)/lesson-plans/activities/index.tsx` | p. 8 |
+| Cadastro de atividade | `(app)/lesson-plans/activities/new.tsx` | p. 8 |
+| Detalhe da atividade | `(app)/lesson-plans/activities/[id]/index.tsx` | p. 8 |
+| Editar atividade | `(app)/lesson-plans/activities/[id]/edit.tsx` | p. 8 ⚠️ |
+| Agenda | `(app)/schedule/index.tsx` | p. 9 |
+| Bem-Estar | `(app)/wellbeing/index.tsx` | p. 10 |
+| Detalhe do conteúdo | `(app)/wellbeing/[id].tsx` | p. 10 |
+| Meu Perfil | `(app)/profile/index.tsx` | p. 11 |
+| Configurações | `(app)/profile/settings.tsx` | p. 11 |
+| Sobre o Aplicativo | `(app)/profile/about.tsx` | p. 11 |
+
+Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) não são rotas.
+
+## 1. Autenticação (p. 4)
+
+**Login** — logotipo; "Bem-Vindo"; "Conecte-se e retome sua jornada no seu próprio ritmo."; campos "Digite seu e-mail" e "Digite sua senha" (com olho); link "Esqueci minha senha"; botão "Entrar".
+
+- `POST /auth/token/` (`email`, `password`) → `GET /auth/me/` → segue a skill `auth-session`.
+- Credencial inválida: alerta no formulário. O app é do professor: ⚠️ comportamento para usuário `ADMIN` não definido.
+
+**Mockado:** "Esqueci minha senha" e as três telas seguintes. Não há endpoint de recuperação de senha (`architecture-core.md` §11.6: fora do MVP).
+
+| Tela | Conteúdo |
+|---|---|
+| Esqueceu a senha? | "Digite o e-mail cadastrado e enviaremos o link para você criar uma nova senha."; campo "Digite seu e-mail."; botão "Enviar" |
+| E-mail enviado | Ilustração de envelope; "Enviamos um link de confirmação para:"; e-mail; "Não recebeu o email? Clique aqui para reenviar" |
+| Nova senha | "Crie uma senha forte"; "Confirme sua senha"; checklist (mínimo de 8 caracteres, uma letra maiúscula, uma minúscula, um número, um caractere especial); "Criar nova senha"; "Cancelar" |
+
+## 2. Início (p. 5)
+
+- Saudação "Olá, {nome}!" → `GET /auth/me/` (`name`; `email` abaixo ⚠️).
+- Botão "Criar Plano com IARA" → `lesson-plans/new`.
+- "Planos recentes": cards com título e "disciplina • turma" → `GET /lesson-plans/` (primeira página; `title`, `subject`, `grade`). ⚠️ Quantos itens.
+- "Cuide-se": carrossel de `WellbeingCard` → `GET /wellbeing/modules/`.
+- "Atividade do dia": três contadores. ⚠️ O que cada um conta não está definido; o PDF (p. 17) aponta que dois têm o mesmo rótulo "Planos" e um deveria ser "Aulas" ou "Atividades". Perguntar antes de implementar.
+
+**Mockado:** foto do usuário (a API não tem foto), sino de notificações (não há lista de notificações), números dos contadores até a definição acima.
+
+**Ativar lembretes** — "Ative os lembretes de atividades do IARA"; três benefícios (lembretes pontuais, avisos prévios de planejamento, respeito ao seu descanso); "Permitir Notificações"; "Agora Não (Lembrar mais tarde)".
+
+- "Permitir Notificações" → permissão do sistema → `POST /notifications/devices/` (`expo_token`, `platform`). Seguir a skill `push-notifications`.
+- ⚠️ Quando a tela aparece e quando volta a aparecer depois de "Agora Não".
+
+## 3. Planos de Aula (p. 6)
+
+**Lista** — "Pronto para criar seu plano de aula?"; botão "Criar Plano com IARA"; atalhos "Minhas aulas" e "Minhas atividades"; "Meus Planos de Aula" com cards.
+
+- `GET /lesson-plans/` (paginada). Card: `title`, `subject`, `grade`, `status`.
+- Chip de status: `COMPLETED` → "Concluído"; `PENDING`/`PROCESSING` → "Em Andamento"; `FAILED` → "Erro ao Processar".
+- Menu (⋮) do card: ⚠️ ações não desenhadas. A API permite `DELETE /lesson-plans/{id}/` e `POST /lesson-plans/{id}/retry/`.
+
+**Mockado:** busca (lupa), chips de filtro por disciplina (a listagem só aceita `page` e `page_size`), "N Arquivos" (campo inexistente) e o **percentual** do chip ("100%", "40%") (campo inexistente).
+
+**Criar Plano com IARA** — conversa: balões da IARA e cartões de resposta com lápis; botão "Gerar Plano de Aula".
+
+| Pergunta no design | Campo da API |
+|---|---|
+| Disciplina | `subject` |
+| Turma e ano ("Selecione a turma") | `grade` — texto livre; ⚠️ a origem das opções da lista não existe na API |
+| Título da aula | `title` |
+| Conceito / objeto de conhecimento | `topic` ⚠️ |
+
+- `POST /lesson-plans/` → `202`. Seguir a skill `lesson-plan-polling`.
+- ⚠️ **`duration_minutes` e `notes` são obrigatórios na API e o design não os pergunta.** Não inventar valor padrão: perguntar ao usuário.
+- Modal "Seu plano de aula está sendo criado nesse momento!" / "Ok, Entendi." ⚠️ Destino após o botão não desenhado; a arquitetura (§7.1) manda acompanhar em `lesson-plans/[id]`.
+
+**Detalhe do plano** ⚠️ — tela **não desenhada**. A API devolve `content` sem formato documentado. Não inventar o layout: perguntar antes de implementar.
+
+## 4. Minhas Aulas (p. 7)
+
+**Lista** — seletor de data no cabeçalho; "Minhas aulas hoje"; botão "+"; `LessonCard`.
+
+- `GET /schedule/lessons/?starts_after=&starts_before=` com a janela do dia selecionado.
+
+**Nova aula / Editar aula** — blocos "Informações Básicas" e "Vincular Plano de aula"; botões "Criar aula" / "Salvar alterações".
+
+| Campo no design | Campo da API |
+|---|---|
+| Nome da disciplina | `subject` |
+| Turma | ⚠️ sem campo próprio; o exemplo "3º Médio B • Sala 14" sugere `location`, a confirmar |
+| Data da aula + Hora de Início | `starts_at` |
+| Data da aula + Hora de Término | `ends_at` |
+| Plano de aula (lista) | `lesson_plan_id` — opções de `GET /lesson-plans/` |
+| — | `title` é obrigatório na API e não tem campo no design ⚠️ |
+
+- `POST /schedule/lessons/`; `PATCH /schedule/lessons/{id}/`.
+
+**Dados da aula** — lápis para editar; "Plano Vinculado" com "Trocar Plano" e "Desvincular"; link "Cancelar ou Excluir esta aula".
+
+- `GET /schedule/lessons/{id}/`. "Trocar Plano" e "Desvincular": `PATCH` com `lesson_plan_id` (novo id ou `null`).
+- Modal "Tem certeza que deseja cancelar esta aula?" / "Ok, Cancelar aula." → `PATCH` com `is_canceled: true`.
+- ⚠️ "Excluir" (`DELETE /schedule/lessons/{id}/`) aparece no link, mas não tem modal próprio desenhado.
+- Chip de tema no card: ⚠️ origem do dado não definida.
+
+## 5. Minhas Atividades (p. 8)
+
+**Lista** — vazia: botão "Cadastrar Atividades" e título "Minhas Atividades". Com itens: "+ Nova atividade", filtros e `ActivityItem`.
+
+- `GET /schedule/activities/` (paginada).
+
+**Mockado:** filtros "Todas / Com aula / Avulsas" (a listagem não tem filtro).
+
+**Cadastro / edição** — botão "Salvar".
+
+| Campo no design | Campo da API |
+|---|---|
+| Título da atividade * | `title` |
+| Vincular a uma aula (opcional) | `lesson_id` — ⚠️ a lista de aulas exige janela de datas; qual janela usar |
+| Tipo: "Com aula" / "Avulsa" | Não é campo: decorre de `lesson_id` preenchido ou nulo |
+| Data e hora | `starts_at` |
+| Descrição (opcional) | `description` — ⚠️ **obrigatória na API** |
+
+- O segundo grupo aparece rotulado "Tipo de atividade" por engano: usar "Data e horário" (p. 17).
+- `POST /schedule/activities/`; `PATCH /schedule/activities/{id}/`.
+
+**Detalhe** — título, aula e turma, horário, chip do tipo, descrição; "Concluída" / "Marcar como não concluída"; ações Editar, Excluir, Lembrete.
+
+- Concluir: `PATCH` com `is_done`. Excluir: modal "Excluir esta atividade?" → `DELETE /schedule/activities/{id}/`.
+- ⚠️ Não há `GET /schedule/activities/{id}/` na API: o detalhe vem do item já carregado na lista.
+
+**Mockado:** ação "Lembrete" e modal "Lembrete ativado!". Não há endpoint de lembrete: quem decide quando notificar é o backend.
+
+## 6. Agenda (p. 9)
+
+- Resumo "Você possui o total de N aulas programadas para essa semana" → `count` de `GET /schedule/lessons/` na janela da semana. "Ver detalhes": ⚠️ destino não desenhado.
+- Mês e `WeekStrip` com o dia atual em destaque; seta para avançar ⚠️ (semana ou mês).
+- "Compromissos de hoje" e "Próximas aulas": cards de aula da mesma janela; tocar abre `lesson-plans/lessons/[id]`. ⚠️ Se atividades também entram em "Compromissos".
+- É a tela que precisa abrir sem conexão (skill `offline-cache`).
+
+## 7. Bem-Estar (p. 10)
+
+**Lista** — "Categorias" em chips; "Cuidar de você também é parte do ensino."; conteúdo em destaque; "Tópicos de saúde mental" com `WellbeingCard`.
+
+- `GET /wellbeing/categories/` (chips) e `GET /wellbeing/modules/` (`title`, `summary`, `category`, `media`).
+- ⚠️ A listagem de módulos não tem filtro por categoria no schema; como filtrar e qual é o conteúdo "em destaque".
+
+**Detalhe** — imagem, título, chip de categoria, texto, linhas de mídia.
+
+- `GET /wellbeing/modules/{id}/` (`body`, `media[]` com `kind`, `file`, `caption`). A URL de `file` vem pronta: o app nunca monta caminho de arquivo.
+- ⚠️ **Vídeo e PDF:** o design mostra player e prévia dentro do app; `architecture-mobile.md` §7.3 manda abrir no visualizador do sistema. Perguntar antes de implementar.
+
+**Mockado:** duração do vídeo ("5 min"), número de páginas e tamanho do PDF (campos inexistentes).
+
+## 8. Perfil (p. 11)
+
+**Meu Perfil** — nome e e-mail no cabeçalho → `GET /auth/me/`; botão "Configurações"; "Histórico".
+
+**Mockado:** foto, busca do histórico e a lista "Histórico" (não há endpoint de histórico; ⚠️ se ela deve ser alimentada por `GET /lesson-plans/`).
+
+**Configurações** — "Alterar Senha", "Alterar Meus Dados", "Sobre o Aplicativo", "Versão", "Sair".
+
+- "Versão": versão do app pela configuração do Expo, não texto fixo.
+- "Sair": fluxo de logout da skill `auth-session` (`POST /auth/logout/`, desregistro do aparelho, limpeza).
+
+**Mockado:** "Alterar Senha" e "Alterar Meus Dados" (sem endpoint).
+
+**Sobre o Aplicativo** — conteúdo estático: "Desenvolvido por" (CESMAC/CITEC), professores e pesquisadores, desenvolvedores, designers, colaboração. ⚠️ Os nomes estão como "Nome" no design.
+
+## Correções de texto (PDF p. 17)
+
+| Onde | Usar |
+|---|---|
+| Cancelar aula | "agenda", "permanecerá" |
+| Bem-Estar | "equilibrada", "escolhas", "você", "Equilíbrio" |
+| Sobre o aplicativo | "Desenvolvedores" |
+| Aulas | A data dos cards segue a data do seletor |
