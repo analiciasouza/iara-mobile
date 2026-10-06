@@ -12,7 +12,7 @@ App mobile em Expo + React Native + TypeScript, com NativeWind, Biome e bun.
 | [`docs/documentation-guidelines.md`](./docs/documentation-guidelines.md) | Regras de documentação |
 | [`docs/claude-code-agents-guide.md`](./docs/claude-code-agents-guide.md) | Como criar agentes e skills do Claude Code |
 | [`docs/ci.md`](./docs/ci.md) | Gate de CI: job e passos, cobertura por arquivo, proteção de branch |
-| [`TODO.md`](./TODO.md) | Pendências: ajustes na API, decisões de design a confirmar, ambiente |
+| [`TODO.md`](./TODO.md) | Pendências: ajustes na API, decisões de design a confirmar, ambiente; fases de implementação do app |
 | `docs/design/IARA design app e gerenciador web.pdf` | Design do app (páginas 1 a 11); resumido na skill `iara-app-ui` |
 
 Leia a arquitetura antes de qualquer decisão estrutural (pastas, camadas, bibliotecas, sessão, cache). Código do app em `src/` segue `docs/architecture/architecture-mobile.md` e é delegado ao agente `mobile`; operações de git seguem `docs/git-workflow.md` e são delegadas ao agente `git`; documentação segue `docs/documentation-guidelines.md` e é delegada ao agente `docs`.

@@ -1,6 +1,6 @@
 # TODO — iara-mobile
 
-Pendências levantadas ao cruzar o design do app (`docs/design/`, páginas 1 a 11) com a API do backend e com o estado atual deste repositório. Levantamento de 5 de outubro de 2026, atualizado em 6 de outubro de 2026. Item resolvido fica marcado com `[x]`.
+Pendências levantadas ao cruzar o design do app (`docs/design/`, páginas 1 a 11) com a API do backend e com o estado atual deste repositório. Levantamento de 5 de outubro de 2026, atualizado em 6 de outubro de 2026. Item resolvido fica marcado com `[x]`. As fases de implementação do app estão na [seção 6](#6-fases-de-implementação-do-app).
 
 **Regra enquanto a API não muda:** o app segue o design. O que o design mostra e a API ainda não tem fica **mockado** no app, isolado em um ponto só do código, até o item correspondente da seção 1 ser resolvido no backend.
 
@@ -58,7 +58,7 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [ ] 2.3 Tipografia. Resolvido em parte: a usuária confirmou a família **Albert Sans** e o estilo do título do cabeçalho (peso 500, 20px, altura de linha 100%, espaçamento entre letras -0,41%, alinhado à direita). Os demais tamanhos e pesos seguem a confirmar. A referência a `Spline Sans` saiu do `tailwind.config.js`.
 - [ ] 2.4 Raios dos cards, campos e modais, a curva do cabeçalho e a escala de espaçamento.
 - [ ] 2.5 Biblioteca de ícones.
-- [ ] 2.6 Tela de detalhe do plano de aula gerado: não foi desenhada.
+- [ ] 2.6 Tela de detalhe do plano de aula gerado: não foi desenhada. Enquanto isso, a tela mostra conteúdo de exemplo com layout provisório (5.14).
 - [ ] 2.7 Destino depois do "Ok, Entendi." no aviso de plano sendo criado.
 - [ ] 2.8 Ações do menu (⋮) nos cards de plano.
 - [ ] 2.9 Exclusão de aula: o link diz "Cancelar ou Excluir", mas só o cancelamento tem confirmação desenhada.
@@ -107,3 +107,154 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [ ] 5.11 `bun run gen:api` ainda não foi executado contra o backend no ar. O `types.gen.ts` atual veio de um schema exportado offline no repositório web (`manage.py spectacular`, branch `docs/todo-frontend-status`); gerar de novo quando a API estiver acessível.
 - [ ] 5.12 Ícone, splash e imagens de `assets/` ainda são do template do Expo (`icon.png`, `splash-icon.png`, `expo.icon`, `react-logo*.png`, `expo-logo.png`, `tabIcons/` e outros), assim como as cores de fundo do ícone e do splash no `app.json`.
 - [ ] 5.13 Dependências herdadas do template que nenhum arquivo de `src/` importa hoje: `@expo/ui`, `expo-constants`, `expo-device`, `expo-font`, `expo-glass-effect`, `expo-image`, `expo-linking`, `expo-status-bar`, `expo-symbols`, `expo-system-ui`, `expo-web-browser`, `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`. Decidir quais ficam (a arquitetura prevê algumas; outras podem ser exigidas pelo Expo Router). Remover depende de autorização.
+- [ ] 5.14 Geração de plano de aula mockada no app, por decisão da usuária em 6 de outubro de 2026: o envio de "Criar Plano com IARA", o acompanhamento do status e o detalhe do plano usam dado de exemplo em `src/mocks/` e não chamam a API. Falta integrar com `POST /lesson-plans/`, o polling de `architecture-mobile.md` §7.1 e `GET /lesson-plans/{id}/`; a integração depende dos itens de 1.3 (`duration_minutes` e `notes` obrigatórios, formato de `content`).
+
+## 6. Fases de implementação do app
+
+Plano de 6 de outubro de 2026. Tudo abaixo é **planejado**: nenhum item foi implementado. O ponto de partida é o esqueleto descrito em 5.1 e 5.2. As rotas e os arquivos citados são os de `architecture-mobile.md` §2; o conteúdo de cada tela está em `.claude/skills/iara-app-ui/references/screens.md`.
+
+**Regras de acompanhamento:**
+
+1. A ordem segue a dependência: cada fase usa o que a anterior entregou.
+2. Uma fase está concluída quando todos os itens estão marcados e a definição de pronto do `CLAUDE.md` §9 passa, com teste e 90% de cobertura por arquivo novo (§5).
+3. "Depende de" lista o que precisa de resposta antes do item correspondente. A decisão em aberto trava só esse item, não a fase.
+4. "Mockado" é o que a fase entrega com dado de exemplo em `src/mocks/`, até o item da seção 1 ser resolvido no backend.
+5. Ao concluir uma fase, atualize a tabela abaixo e os itens das seções 2 a 5 que ela resolveu.
+
+| Fase | Entrega | Estado |
+|---|---|---|
+| 1 | Base técnica e primeiro build | Não iniciada |
+| 2 | Layout e componentes base | Não iniciada |
+| 3 | Sessão e login | Não iniciada |
+| 4 | Bem-Estar | Não iniciada |
+| 5 | Planos de aula | Não iniciada |
+| 6 | Aulas | Não iniciada |
+| 7 | Atividades | Não iniciada |
+| 8 | Agenda e leitura offline | Não iniciada |
+| 9 | Início e Perfil | Não iniciada |
+| 10 | Notificações push | Não iniciada |
+| 11 | Fechamento e entrega | Não iniciada |
+
+### Fase 1 — Base técnica e primeiro build
+
+O que toda tela com dado vai usar, sem tela nova.
+
+- [ ] `src/lib/dates.ts` como único ponto de conversão UTC → local.
+- [ ] `src/api/client.ts`: URL de `EXPO_PUBLIC_API_BASE_URL`, cabeçalho Bearer e erro tipado.
+- [ ] `src/api/query-keys.ts`.
+- [ ] `src/lib/query-client.ts` e provider no layout raiz, com cache persistido em `AsyncStorage`.
+- [ ] Identificadores do app definidos e congelados: `scheme`, `bundleIdentifier` e `package`.
+- [ ] `eas.json` criado e primeiro `eas build --profile preview`, mesmo com o app vazio (`architecture-mobile.md` §11).
+
+**Depende de:** 3.4 e 5.6 (identificadores e projeto no EAS).
+
+### Fase 2 — Layout e componentes base
+
+A moldura do design e as peças que as telas repetem.
+
+- [ ] `TabBar`: cinco abas em `src/app/(app)/_layout.tsx`, com o círculo da aba ativa (5.7).
+- [ ] Rotas das cinco abas criadas com tela provisória.
+- [ ] `CurvedHeader` e `Screen`: cabeçalho curvo e moldura com área segura (`references/layout.md`).
+- [ ] Primitivos de `references/components.md` em `src/components/ui/`: `Button`, `TextField`, `PasswordField`, `SelectField`, `DateField`, `TimeField`, `Chip`, `IconButton`, `ConfirmModal`, `EmptyState` e `SectionTitle`.
+- [ ] Estados de tela que faltam nos primitivos: carregando, erro e sem conexão.
+
+**Depende de:** 2.3, 2.4, 2.5, 2.12 e 2.17. A biblioteca de ícones é dependência nova e precisa de aprovação.
+
+### Fase 3 — Sessão e login
+
+- [ ] `src/auth/token-storage.ts`, com os tokens em `expo-secure-store`.
+- [ ] `src/auth/refresh-queue.ts` ligado ao `client.ts`: fila única de refresh no 401.
+- [ ] `src/auth/auth-context.tsx` e auth gate no layout raiz.
+- [ ] Tela de login com `react-hook-form` e `zod`, com o erro da API levado ao campo.
+- [ ] Logout com limpeza completa da sessão e do cache.
+- [ ] Telas `forgot-password`, `email-sent` e `new-password`.
+- [ ] Login conferido contra o backend local pelo IP da LAN.
+
+**Depende de:** 3.3; comportamento para usuário `ADMIN`, ainda não definido (`screens.md` §1).
+**Mockado:** recuperação de senha inteira (1.1).
+
+### Fase 4 — Bem-Estar
+
+Primeiro recurso real, só de leitura: valida a camada de API de ponta a ponta.
+
+- [ ] `src/api/wellbeing.ts`.
+- [ ] Lista: chips de categoria, conteúdo em destaque e cards.
+- [ ] Detalhe: imagem, texto e linhas de mídia.
+
+**Depende de:** 3.1 (vídeo e PDF dentro do app ou no visualizador do sistema); 1.6 (filtro por categoria e destaque).
+**Mockado:** duração do vídeo, número de páginas e tamanho do PDF (1.6).
+
+### Fase 5 — Planos de aula
+
+- [ ] `src/api/lesson-plans.ts`: listar e excluir.
+- [ ] `src/components/plan-status-badge.tsx`.
+- [ ] Lista "Meus Planos de Aula", paginada, com os atalhos para aulas e atividades.
+- [ ] "Criar Plano com IARA": conversa, envio simulado e modal de plano sendo criado.
+- [ ] Acompanhamento da geração com status simulado, no mesmo formato de hook do polling de `architecture-mobile.md` §7.1.
+- [ ] Detalhe do plano com conteúdo de exemplo.
+
+**Depende de:** 2.6, 2.7 e 2.8; 1.3 (lista de turmas). O layout do detalhe do plano é provisório até a 2.6.
+**Mockado:** a geração inteira — criar, acompanhar o status e detalhar o plano (5.14); busca, filtro por disciplina, quantidade de arquivos e percentual de progresso (1.3).
+
+### Fase 6 — Aulas
+
+- [ ] Hooks de aulas em `src/api/schedule.ts`.
+- [ ] `src/components/lesson-card.tsx`.
+- [ ] "Minhas Aulas", com o seletor de data.
+- [ ] Nova aula e edição, com o vínculo ao plano de aula.
+- [ ] Dados da aula: trocar e desvincular plano, cancelar com modal de confirmação.
+
+**Depende de:** 2.9; 1.4 (campo de turma, `title` obrigatório e tema do card).
+
+### Fase 7 — Atividades
+
+- [ ] Hooks de atividades em `src/api/schedule.ts`.
+- [ ] `src/components/activity-item.tsx`.
+- [ ] "Minhas Atividades", vazia e com itens.
+- [ ] Cadastro e edição, com o vínculo opcional a uma aula.
+- [ ] Detalhe: concluir, desfazer e excluir com modal de confirmação.
+
+**Depende de:** 2.14; 1.5 (`description` obrigatória, detalhe por id e janela de datas para listar aulas).
+**Mockado:** filtros "Todas / Com aula / Avulsas" e a ação "Lembrete" (1.5).
+
+### Fase 8 — Agenda e leitura offline
+
+- [ ] Tela Agenda: resumo da semana, faixa de dias, "Compromissos de hoje" e "Próximas aulas".
+- [ ] Agenda abrindo sem conexão a partir do cache persistido.
+- [ ] Aviso de que criar e editar exigem conexão, nas telas das fases 5 a 7.
+
+**Depende de:** 2.10.
+
+### Fase 9 — Início e Perfil
+
+Telas que juntam o que as fases anteriores já buscam.
+
+- [ ] Início: saudação, "Criar Plano com IARA", "Planos recentes", "Cuide-se" e "Atividade do dia".
+- [ ] Meu Perfil: nome, e-mail e "Histórico".
+- [ ] Configurações: versão lida da configuração do Expo e "Sair".
+- [ ] Sobre o Aplicativo.
+
+**Depende de:** 2.1 e 2.13; 1.1 e 1.2.
+**Mockado:** foto, sino de notificações, contadores, histórico, "Alterar Senha" e "Alterar Meus Dados" (1.1 e 1.2).
+
+### Fase 10 — Notificações push
+
+- [ ] Plugin `expo-notifications` e `extra.eas.projectId` no `app.json` (5.6).
+- [ ] `src/api/push-devices.ts` e `src/push/register-device.ts`: token registrado a cada login.
+- [ ] `src/push/notification-handlers.ts`: deep link ao tocar na notificação.
+- [ ] Tela "Ativar lembretes" (`enable-reminders`).
+- [ ] Desregistro do aparelho no logout.
+- [ ] Development build com push conferido em aparelho físico.
+
+**Depende de:** 2.11; projeto no EAS (fase 1).
+
+### Fase 11 — Fechamento e entrega
+
+- [ ] `bun run gen:api` contra o backend no ar e ajuste do que mudar (5.11).
+- [ ] Geração de plano de aula integrada à API no lugar do mock (5.14).
+- [ ] Mocks trocados pela API nos itens da seção 1 já resolvidos; o que sobrar fica listado aqui.
+- [ ] Ícone, splash e imagens do app no lugar dos do template (5.12); `userInterfaceStyle` decidido (2.15).
+- [ ] Dependências sem uso resolvidas (5.13).
+- [ ] Cada tela comparada com a página do PDF, com as correções de texto da 2.16.
+- [ ] Revisão de acessibilidade: rótulos, área de toque de 44pt e contraste (2.17).
+- [ ] APK final com `eas build -p android --profile preview`.
