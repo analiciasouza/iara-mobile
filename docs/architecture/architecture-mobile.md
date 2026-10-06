@@ -1,11 +1,11 @@
-# Arquitetura — `professor-ia-mobile`
+# Arquitetura — `iara-mobile`
 
 **Repositório:** aplicativo do professor. React Native com Expo.
 
 | | |
 |---|---|
-| **Versão** | 2.0 |
-| **Data** | 25 de agosto de 2026 |
+| **Versão** | 2.1 |
+| **Data** | 5 de outubro de 2026 |
 | **Status** | Proposta para validação |
 
 ---
@@ -29,9 +29,9 @@ Este documento descreve **o interior do app**: navegação, telas, camadas, bibl
 
 ### 0.2 Convenção de nomes de arquivo
 
-O projeto já usa **kebab-case** (`themed-text.tsx`, `use-color-scheme.ts`, `app-tabs.tsx`). Manter. Componentes exportados continuam em `PascalCase`; o arquivo é kebab.
+O projeto já usa **kebab-case** (`placeholder-screen.tsx`, `types.gen.ts`). Manter. Componentes exportados continuam em `PascalCase`; o arquivo é kebab.
 
-> **Divergência a corrigir:** a pasta do repositório é `professor-ia-mobile` (singular) e o `name` do `package.json` e o `app.json` usam `professores-ia-mobile` (plural). Alinhar antes do primeiro build — `slug` e `scheme` são difíceis de mudar depois.
+> **Pendência de nome:** o repositório, o `name` do `package.json` e o `name` e `slug` do `app.json` usam `iara-mobile`; o `scheme` continua `professoresiamobile`. Decidir antes do primeiro build — `slug` e `scheme` são difíceis de mudar depois.
 
 ---
 
@@ -49,15 +49,15 @@ O projeto já está scaffoldado. Esta é a stack em uso:
 | Gerenciador | **bun** |
 | Compilador | React Compiler ligado (`experiments.reactCompiler`) |
 
-**A adicionar:**
+**Já instalados, ainda sem uso em `src/`** (as camadas que os usam são planejadas):
 
 | Pacote | Para quê |
 |---|---|
 | `@tanstack/react-query` | Estado de servidor. Mesmo modelo do painel web |
-| `@tanstack/query-async-storage-persister` + `@react-native-async-storage/async-storage` | Cronograma legível offline |
+| `@tanstack/query-async-storage-persister` + `@tanstack/react-query-persist-client` + `@react-native-async-storage/async-storage` | Cronograma legível offline |
 | `expo-secure-store` | Tokens. **Nunca `AsyncStorage` para token** |
 | `expo-notifications` | Push |
-| `react-hook-form` + `zod` | Formulários |
+| `react-hook-form` + `@hookform/resolvers` + `zod` | Formulários |
 | `date-fns` + `date-fns-tz` | Conversão UTC → local |
 | `openapi-typescript` | Gerar tipos do schema do backend |
 
@@ -70,25 +70,44 @@ O projeto já está scaffoldado. Esta é a stack em uso:
 ## 2. Estrutura
 
 ```
-professor-ia-mobile/
+iara-mobile/
 ├── src/
 │   ├── app/                          # rotas — Expo Router
 │   │   ├── _layout.tsx               # providers + auth gate
 │   │   ├── (auth)/
-│   │   │   └── login.tsx
+│   │   │   ├── login.tsx
+│   │   │   ├── forgot-password.tsx   # mockado — sem endpoint
+│   │   │   ├── email-sent.tsx        # mockado — sem endpoint
+│   │   │   └── new-password.tsx      # mockado — sem endpoint
 │   │   └── (app)/
-│   │       ├── _layout.tsx           # tabs
-│   │       ├── schedule/
-│   │       │   ├── index.tsx         # semana
-│   │       │   └── [id].tsx          # detalhe da aula
+│   │       ├── _layout.tsx           # tabs — cinco abas
+│   │       ├── index.tsx             # Início (home)
+│   │       ├── enable-reminders.tsx  # permissão de notificações
 │   │       ├── lesson-plans/
 │   │       │   ├── index.tsx
-│   │       │   ├── new.tsx
-│   │       │   └── [id].tsx          # detalhe + polling
+│   │       │   ├── new.tsx           # conversa com a IARA
+│   │       │   ├── [id].tsx          # detalhe + polling
+│   │       │   ├── lessons/
+│   │       │   │   ├── index.tsx     # Minhas Aulas
+│   │       │   │   ├── new.tsx
+│   │       │   │   └── [id]/
+│   │       │   │       ├── index.tsx # dados da aula
+│   │       │   │       └── edit.tsx
+│   │       │   └── activities/
+│   │       │       ├── index.tsx     # Minhas Atividades
+│   │       │       ├── new.tsx
+│   │       │       └── [id]/
+│   │       │           ├── index.tsx # detalhe da atividade
+│   │       │           └── edit.tsx
+│   │       ├── schedule/
+│   │       │   └── index.tsx         # Agenda — semana
 │   │       ├── wellbeing/
 │   │       │   ├── index.tsx
 │   │       │   └── [id].tsx
-│   │       └── profile.tsx
+│   │       └── profile/
+│   │           ├── index.tsx         # Meu Perfil
+│   │           ├── settings.tsx
+│   │           └── about.tsx
 │   │
 │   ├── api/
 │   │   ├── client.ts                 # fetch + auth + refresh + erro
@@ -126,6 +145,8 @@ professor-ia-mobile/
 └── package.json
 ```
 
+> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about`, `enable-reminders` e as três de recuperação de senha) são proposta, a confirmar na implementação. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
+
 **`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
 
 ---
@@ -140,24 +161,35 @@ flowchart TB
 
     login -->|"authenticated"| tabs
 
-    subgraph tabs["(app) — tab navigator"]
-        sch["Schedule<br/><i>home</i>"]
+    subgraph tabs["(app) — tab navigator, five tabs"]
+        hom["Home<br/><i>initial</i>"]
         pln["Lesson plans"]
+        sch["Schedule"]
         wbg["Wellbeing"]
         prf["Profile"]
     end
 
-    sch --> schD["schedule/[id]<br/>lesson detail"]
-    pln --> plnN["lesson-plans/new<br/>form"]
+    hom -.-> rem["enable-reminders<br/>notification permission"]
+    hom --> plnN
+    pln --> plnN["lesson-plans/new<br/>chat with IARA"]
     pln --> plnD["lesson-plans/[id]<br/>detail + polling"]
     plnN -->|"202 Accepted"| plnD
+    pln --> les["lesson-plans/lessons<br/>lessons CRUD"]
+    pln --> act["lesson-plans/activities<br/>activities CRUD"]
+    sch --> lesD["lesson-plans/lessons/[id]<br/>lesson detail"]
     wbg --> wbgD["wellbeing/[id]<br/>content + media"]
+    prf --> set["profile/settings"]
+    set --> abt["profile/about"]
 
     classDef t fill:#eef2ff,stroke:#4f46e5,color:#312e81
-    class sch,pln,wbg,prf t
+    class hom,pln,sch,wbg,prf t
 ```
 
-**`schedule` é a tela inicial**, não a lista de planos. É o que o professor abre o app para ver no dia a dia; geração de plano é ação pontual.
+**São cinco abas, na ordem do design:** Início, Planos de Aula, Agenda, Bem-Estar e Perfil.
+
+**`Início` é a tela inicial.** Ela resume o dia e dá atalho para criar plano, para os planos recentes e para o bem-estar. A agenda da semana passou a ser uma aba própria (`schedule`). Aulas e atividades são gerenciadas a partir da aba Planos de Aula, como no design, e por isso suas rotas ficam sob `lesson-plans/`.
+
+> **Alterado na versão 2.1.** A versão 2.0 previa quatro abas, com `schedule` como tela inicial e o detalhe da aula em `schedule/[id]`. O design do app (outubro de 2026) definiu cinco abas com `Início` como home, e este documento passou a segui-lo.
 
 **O auth gate vive no `src/app/_layout.tsx` raiz**, não em cada tela. Uma decisão, um lugar — tela protegida esquecida é falha silenciosa.
 
@@ -394,7 +426,7 @@ sequenceDiagram
     EX->>OS: push notification
     OS->>U: display
     U->>A: taps notification
-    A->>A: deep link to schedule/[id]
+    A->>A: deep link to lesson-plans/activities/[id]
 ```
 
 **Detalhes que costumam ser esquecidos:**
@@ -447,13 +479,14 @@ Chave inline duplicada é cache que não invalida — e isso aparece como "criei
 
 ## 9. Interface
 
-**NativeWind + Tailwind**, já configurado. O projeto tem `constants/theme.ts` e componentes `themed-text` / `themed-view` — manter esse padrão e crescer a partir dele.
+**NativeWind + Tailwind**, já configurado. Os tokens do design ficam em `constants/theme.ts` e são espelhados em `tailwind.config.js`; os componentes do template (`themed-text`, `themed-view`) foram removidos, e os primitivos crescem em `components/ui/`.
 
 - **Tema em um arquivo.** Cor solta em `className` é o começo do design inconsistente. Estender `tailwind.config.js` com as cores do tema e usar os tokens.
 - **Componentes de domínio em `src/components/`** — `lesson-card.tsx`, `activity-item.tsx`, `plan-status-badge.tsx` — compostos sobre os primitivos de `components/ui/`.
 - **Estados vazios em toda lista.** "Nenhuma aula esta semana" é diferente de tela em branco, e é o que a banca vê se o seed estiver vazio.
 - **Área de toque mínima de 44pt.** É o defeito de usabilidade mais comum em app feito por quem desenvolve no simulador com mouse.
 - **Todo texto exibido é em português.** Só o código é em inglês.
+- **Só o tema claro por enquanto.** O design não define tema escuro. O `app.json` ainda está com `userInterfaceStyle: "automatic"`, herdado do template.
 
 ---
 
@@ -464,15 +497,15 @@ O `app.json` atual está no padrão do template. **O que falta antes do primeiro
 ```jsonc
 {
   "expo": {
-    "name": "Professores IA",              // hoje: "professores-ia-mobile"
-    "slug": "professores-ia-mobile",
+    "name": "Professores IA",              // hoje: "iara-mobile"
+    "slug": "iara-mobile",
     "scheme": "professoresiamobile",       // já existe — usado pelo deep link
     "extra": { "eas": { "projectId": "..." } },   // FALTA — push não funciona sem
     "plugins": [
       "expo-router",
       "expo-splash-screen",
       "expo-notifications",                // FALTA
-      "expo-secure-store"                  // FALTA
+      "expo-secure-store"                  // já adicionado
     ],
     "ios": { "bundleIdentifier": "br.edu.cesmac.professoresia" },   // FALTA
     "android": { "package": "br.edu.cesmac.professoresia" }         // FALTA
@@ -534,7 +567,11 @@ Teste de UI em React Native custa caro e rende pouco em um MVP de 3 meses. **Con
 | Média | Hooks de API | Mock do `client` |
 | Baixa | Telas | Só o caminho crítico de login |
 
-No CI: `biome ci` e `tsc --noEmit` em todo push — **isso pega mais defeito por minuto do que qualquer teste de tela**, principalmente com os tipos gerados do schema.
+No CI: `biome ci` e `tsc --noEmit` — **isso pega mais defeito por minuto do que qualquer teste de tela**, principalmente com os tipos gerados do schema. O workflow roda em pull request e inclui os testes com cobertura: ver [`docs/ci.md`](../ci.md).
+
+> **Regra de cobertura vigente.** A tabela acima indica onde o risco se concentra, mas a exigência em vigor é a da [§5 do `CLAUDE.md`](../../CLAUDE.md#5-testes-e-cobertura): todo arquivo de código novo nasce com teste e com no mínimo 90% de cobertura. Em caso de conflito, vale o `CLAUDE.md`.
+
+**Onde fica o teste.** Ao lado do arquivo testado (`nome.test.ts` ou `nome.test.tsx`). A exceção são os arquivos de rota: o Expo Router trata todo `.tsx` dentro de `src/app/` como rota, então os testes de rota ficam em `src/__tests__/app/`.
 
 ---
 
@@ -561,20 +598,20 @@ Este repositório concentra o risco do projeto.
 - [ ] `name`, `slug` e nome da pasta alinhados (§0.2)
 - [ ] `bundleIdentifier` e `package` definidos e congelados
 - [ ] `extra.eas.projectId` no `app.json`
-- [ ] Plugins `expo-notifications` e `expo-secure-store` adicionados
-- [ ] `strict: true` no `tsconfig.json`
-- [ ] Grupos `(auth)` e `(app)` criados em `src/app/`
-- [ ] `@tanstack/react-query` instalado, provider montado com persistência
-- [ ] `bun run gen:api` gerando `src/api/types.gen.ts` e commitado
+- [ ] Plugins `expo-notifications` e `expo-secure-store` adicionados — só `expo-secure-store` está no `app.json`
+- [x] `strict: true` no `tsconfig.json`
+- [x] Grupos `(auth)` e `(app)` criados em `src/app/`
+- [ ] `@tanstack/react-query` instalado, provider montado com persistência — instalado; provider ainda não montado
+- [ ] `bun run gen:api` gerando `src/api/types.gen.ts` e commitado — script e arquivo existem; falta o commit e rodar contra o backend no ar
 - [ ] `client.ts` com Bearer, tradução de erro e fila de refresh
 - [ ] Tokens em `expo-secure-store`; cache em `AsyncStorage`
 - [ ] `src/lib/dates.ts` como único ponto de conversão UTC → local
-- [ ] Tema em `tailwind.config.js` a partir de `constants/theme.ts`
+- [x] Tema em `tailwind.config.js` a partir de `constants/theme.ts` — os dois arquivos repetem os mesmos valores, e `theme.test.ts` confere a concordância
 - [ ] Login funcionando contra o backend local pelo IP da LAN
 - [ ] Registro de token de push após o login
 - [ ] `eas.json` criado e primeiro `eas build --profile preview` executado
-- [ ] CI com `biome ci` e `tsc --noEmit`
-- [ ] `README` substituindo o template do `create-expo-app`
+- [x] CI com `biome ci` e `tsc --noEmit`
+- [x] `README` substituindo o template do `create-expo-app`
 
 ---
 
