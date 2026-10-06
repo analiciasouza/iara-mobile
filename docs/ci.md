@@ -81,6 +81,7 @@ Repita o passo a passo para `develop` e para `main`, em **Settings → Branches*
 
 ## 7. Estado atual
 
-> **Pendência.** Hoje o gate reprova qualquer PR.
-
-`src/` ainda contém o template inicial do Expo e não há nenhum arquivo de teste. Nessa situação, `jest --coverage` falha com "No tests found" e o passo 7 do job reprova. O gate só passa depois que o template for removido ou testado.
+- O template inicial do Expo foi removido de `src/`, e os arquivos que entram na medição têm teste. O motivo que fazia o gate reprovar qualquer PR (nenhum arquivo de teste) não existe mais.
+- Testes de arquivo de rota ficam em `src/__tests__/app/`, e não ao lado, porque o Expo Router trata todo `.tsx` de `src/app/` como rota. Os demais testes ficam ao lado do arquivo testado.
+- Nos testes, o import de `.css` é trocado por um módulo vazio (`moduleNameMapper` do `jest` no `package.json`, apontando para `jest/css-stub.js`).
+- **Pendente:** a proteção de branch da §6. Sem ela, o resultado do gate é só informativo.

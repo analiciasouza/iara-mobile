@@ -60,7 +60,7 @@ Resumo de [`docs/documentation-guidelines.md`](./docs/documentation-guidelines.m
 
 **Todo arquivo de código novo nasce com testes e com no mínimo 90% de cobertura.**
 
-1. Ao criar um arquivo em `src/`, crie o teste junto, ao lado dele: `nome.test.ts` ou `nome.test.tsx`.
+1. Ao criar um arquivo em `src/`, crie o teste junto, ao lado dele: `nome.test.ts` ou `nome.test.tsx`. Exceção: arquivo de rota em `src/app/` tem o teste em `src/__tests__/app/`, porque o Expo Router trata todo `.tsx` de `src/app/` como rota.
 2. Rode a bateria de testes com cobertura antes de considerar a tarefa concluída.
 3. O mínimo de 90% vale **para o arquivo novo, individualmente**, em linhas, branches, funções e statements. Média global alta não compensa arquivo abaixo do mínimo.
 4. Rigor: cubra caminho feliz, caminhos de erro e casos de borda. Teste comportamento, não detalhe de implementação. Todo teste tem asserção significativa.

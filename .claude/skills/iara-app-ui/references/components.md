@@ -4,15 +4,15 @@ Fonte: PDF de design, páginas 2 a 11. Os nomes são proposta, em inglês e `Pas
 
 Primitivos ficam em `src/components/ui/`; componentes de domínio em `src/components/`. Bloco visual que aparece pela segunda vez vira componente; variação visual vira `variant`, não componente novo.
 
-## Já existem no template
+## Já existem
+
+Os componentes do template do Expo foram removidos. Hoje `src/components/` só tem:
 
 | Arquivo | Situação |
 |---|---|
-| `themed-text.tsx`, `themed-view.tsx` | Manter o padrão e crescer a partir deles (`architecture-mobile.md` §9) |
-| `ui/collapsible.tsx` | Primitivo do template; usar se o design pedir |
-| `animated-icon.tsx` | Splash do Expo — será substituído pelo da IARA |
-| `app-tabs.tsx` | Barra com duas abas do template — será substituída pela de cinco abas |
-| `hint-row.tsx`, `web-badge.tsx`, `external-link.tsx` | Do template; sem uso no design |
+| `ui/placeholder-screen.tsx` | Tela provisória ("Tela em construção.") usada pelas rotas ainda não implementadas |
+
+Os componentes das tabelas abaixo são planejados: nenhum existe ainda.
 
 ## Primitivos (`src/components/ui/`)
 

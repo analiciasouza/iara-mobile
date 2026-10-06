@@ -1,56 +1,80 @@
-# Welcome to your Expo app 👋
+# professores-ia-mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicativo do professor do projeto IARA, em React Native com Expo e TypeScript. O app não tem regra de negócio: exibe, coleta entrada e chama a API do backend, que fica em repositório próprio.
 
-## Get started
+Este documento explica como instalar, configurar e rodar o projeto. É para quem vai desenvolver neste repositório.
 
-1. Install dependencies
+## 1. Estado atual
 
-   ```bash
-   npm install
-   ```
+O repositório está no esqueleto inicial: as rotas `(auth)/login` e `(app)/index` existem e exibem uma tela provisória ("Tela em construção."). As telas do design, a camada de API, a sessão e as notificações ainda não foram implementadas. As pendências estão em [`TODO.md`](./TODO.md).
 
-2. Start the app
+## 2. Pré-requisitos
 
-   ```bash
-   npx expo start
-   ```
+- [bun](https://bun.sh), o único gerenciador de pacotes do projeto.
+- Para abrir o app: um emulador Android, um simulador iOS ou um celular físico.
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## 3. Instalação
 
 ```bash
-npm run reset-project
+bun install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## 4. Configuração
 
-### Other setup steps
+Copie o arquivo de exemplo e ajuste a URL da API:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+cp .env.example .env
+```
 
-## Learn more
+| Variável | Conteúdo |
+|---|---|
+| `EXPO_PUBLIC_API_BASE_URL` | URL base da API, terminada em `/api/v1` |
 
-To learn more about developing your project with Expo, look at the following resources:
+- Em celular físico, use o IP da máquina na rede local: `localhost` aponta para o próprio aparelho. O `.env.example` lista a URL para cada caso.
+- Variáveis `EXPO_PUBLIC_*` vão para o bundle e são públicas. Nunca coloque segredo nelas.
+- O `.env` é ignorado pelo git.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## 5. Como rodar
 
-## Join the community
+```bash
+bun run start
+```
 
-Join our community of developers creating universal apps.
+## 6. Scripts
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+| Script | Comando | Para quê |
+|---|---|---|
+| `bun run start` | `expo start` | Inicia o servidor de desenvolvimento |
+| `bun run android` | `expo start --android` | Inicia e abre no Android |
+| `bun run ios` | `expo start --ios` | Inicia e abre no iOS |
+| `bun run web` | `expo start --web` | Inicia e abre no navegador |
+| `bun run lint` | `biome check .` | Lint e formatação |
+| `bun run typecheck` | `tsc --noEmit` | Checagem de tipos |
+| `bun run test` | `jest` | Testes |
+| `bun run test:coverage` | `jest --coverage` | Testes com cobertura; falha se um arquivo de `src/` ficar abaixo de 90% |
+| `bun run gen:api` | `openapi-typescript ... -o src/api/types.gen.ts` | Gera os tipos da API a partir do schema OpenAPI; exige o backend rodando em `http://localhost:8000` |
+
+`src/api/types.gen.ts` é gerado: não edite à mão.
+
+## 7. Verificações antes de entregar
+
+```bash
+bun run lint
+bun run typecheck
+bun run test:coverage
+```
+
+As três precisam passar (definição de pronto, [`CLAUDE.md`](./CLAUDE.md) §9). O CI roda as mesmas verificações em todo pull request: ver [`docs/ci.md`](./docs/ci.md).
+
+## 8. Documentação
+
+| Documento | Conteúdo |
+|---|---|
+| [`CLAUDE.md`](./CLAUDE.md) | Regras de desenvolvimento |
+| [`docs/architecture/architecture-mobile.md`](./docs/architecture/architecture-mobile.md) | Arquitetura do app |
+| [`docs/architecture/architecture-core.md`](./docs/architecture/architecture-core.md) | Arquitetura geral do produto |
+| [`docs/ci.md`](./docs/ci.md) | Gate de qualidade do CI |
+| [`docs/git-workflow.md`](./docs/git-workflow.md) | Regras de git e GitHub |
+| [`docs/documentation-guidelines.md`](./docs/documentation-guidelines.md) | Regras de documentação |
+| [`TODO.md`](./TODO.md) | Pendências |

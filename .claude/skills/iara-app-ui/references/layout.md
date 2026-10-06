@@ -40,7 +40,7 @@ Nenhuma tela monta cabeçalho ou barra de abas próprios: os dois vêm do layout
 - ⚠️ O design mostra só ícones, sem rótulo de texto visível. Cada aba precisa de `accessibilityLabel` com o nome dela, com ou sem rótulo visual.
 - Fundo claro, presa ao rodapé, respeitando a área segura inferior.
 - Telas de segundo nível mantêm a aba de origem ativa (ex.: "Minhas Aulas" e "Minhas Atividades" com a aba Planos de Aula ativa).
-- ⚠️ O template atual usa `NativeTabs` (`expo-router/unstable-native-tabs`), com aparência do sistema. Se ele não permitir o círculo da aba ativa, **pare e pergunte** antes de trocar o componente de abas.
+- ⚠️ A barra de abas ainda não existe: `src/app/(app)/_layout.tsx` é um `Stack`. O componente de abas não está definido; se a opção escolhida não permitir o círculo da aba ativa, **pare e pergunte**.
 
 ## Área segura
 
@@ -63,4 +63,4 @@ Nenhuma tela monta cabeçalho ou barra de abas próprios: os dois vêm do layout
 
 ## Splash
 
-Sequência de 10 quadros em que a estrela do logotipo gira e muda de cor até se encaixar ao lado do nome "IARA". O template já tem `src/components/animated-icon.tsx` com a animação do Expo: ela é substituída pela da IARA, respeitando "reduzir movimento".
+Sequência de 10 quadros em que a estrela do logotipo gira e muda de cor até se encaixar ao lado do nome "IARA". A animação do template do Expo (`animated-icon.tsx`) foi removida; a da IARA ainda não foi implementada e deve respeitar "reduzir movimento". O splash estático do `app.json` ainda usa a imagem do template.

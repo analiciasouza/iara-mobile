@@ -1,6 +1,6 @@
 # TODO — professores-ia-mobile
 
-Pendências levantadas ao cruzar o design do app (`docs/design/`, páginas 1 a 11) com a API do backend e com o estado atual deste repositório. Levantamento de 5 de outubro de 2026.
+Pendências levantadas ao cruzar o design do app (`docs/design/`, páginas 1 a 11) com a API do backend e com o estado atual deste repositório. Levantamento de 5 de outubro de 2026, atualizado em 6 de outubro de 2026. Item resolvido fica marcado com `[x]`.
 
 **Regra enquanto a API não muda:** o app segue o design. O que o design mostra e a API ainda não tem fica **mockado** no app, isolado em um ponto só do código, até o item correspondente da seção 1 ser resolvido no backend.
 
@@ -54,8 +54,8 @@ Conferido contra o schema OpenAPI gerado no repositório `professores-ia-web`. C
 ## 2. Decisões de design a confirmar
 
 - [ ] 2.1 Início: o que cada contador de "Atividade do dia" conta. Dois têm o mesmo rótulo "Planos"; um deveria ser "Aulas" ou "Atividades" (PDF, p. 17).
-- [ ] 2.2 Cores sem valor no PDF: "Verde claro", "Laranja/vermelho", as cores dos chips de status, dos contadores e do bloco "6 Aulas".
-- [ ] 2.3 Tipografia: família, tamanhos e pesos. O `tailwind.config.js` cita `Spline Sans`, mas a fonte não está instalada.
+- [ ] 2.2 Cores sem valor no PDF. Resolvido em parte: a usuária confirmou em 6 de outubro de 2026 o laranja (`destructive` e `status-error`, `#FD5E34`) e o verde claro (`surface-mint`, `#72CCC5`). As demais cores de `src/constants/theme.ts` que não estão no PDF foram medidas nas imagens das telas e seguem a confirmar (origem de cada uma em `.claude/skills/iara-app-ui/references/tokens.md`).
+- [ ] 2.3 Tipografia. Resolvido em parte: a usuária confirmou a família **Albert Sans** e o estilo do título do cabeçalho (peso 500, 20px, altura de linha 100%, espaçamento entre letras -0,41%, alinhado à direita). Os demais tamanhos e pesos seguem a confirmar. A referência a `Spline Sans` saiu do `tailwind.config.js`.
 - [ ] 2.4 Raios dos cards, campos e modais, a curva do cabeçalho e a escala de espaçamento.
 - [ ] 2.5 Biblioteca de ícones.
 - [ ] 2.6 Tela de detalhe do plano de aula gerado: não foi desenhada.
@@ -69,11 +69,12 @@ Conferido contra o schema OpenAPI gerado no repositório `professores-ia-web`. C
 - [ ] 2.14 Tela de edição de atividade: o design mostra a ação "Editar", mas não a tela.
 - [ ] 2.15 Tema escuro: por enquanto só o claro. O `app.json` continua com `userInterfaceStyle: "automatic"`.
 - [ ] 2.16 Correções de texto da página 17 do PDF: "agenda", "permanecerá", "equilibrada", "escolhas", "você", "Equilíbrio", "Desenvolvedores"; segundo grupo do cadastro de atividade como "Data e horário"; data dos cards de aula igual à do seletor.
+- [ ] 2.17 Contraste: `text-muted` (`#B6B3C2`) sobre branco e branco sobre `primary` (`#0D9488`) parecem ficar abaixo de 4,5:1. É estimativa, não foi medido com ferramenta. Medir e, se confirmar, ajustar a cor com o design.
 
 ## 3. Divergências entre documentos
 
 - [ ] 3.1 Vídeo e PDF de bem-estar: o design mostra player e prévia dentro do app; `architecture-mobile.md` §7.3 manda abrir no visualizador do sistema.
-- [ ] 3.2 Testes: o `CLAUDE.md` exige 90% de cobertura por arquivo novo; `architecture-mobile.md` §12 diz para testar só onde há lógica e trata teste de tela como baixa prioridade. Hoje vale o `CLAUDE.md`; a §12 não foi atualizada.
+- [x] 3.2 Testes: o `CLAUDE.md` exige 90% de cobertura por arquivo novo; `architecture-mobile.md` §12 dizia para testar só onde há lógica. A §12 agora registra que vale a §5 do `CLAUDE.md`.
 - [ ] 3.3 Nomes das rotas novas em `architecture-mobile.md` §2 (`lessons/`, `activities/`, `profile/settings`, `profile/about`, `enable-reminders` e as três de recuperação de senha): são proposta, a confirmar na implementação.
 - [ ] 3.4 Nome do repositório: `architecture-mobile.md` e o `CLAUDE.md` do repositório web dizem `professor-ia-mobile`; a pasta e o `package.json` usam `professores-ia-mobile`.
 - [ ] 3.5 `docs/claude-code-agents-guide.md` §9 descreve agentes `backend` e `frontend` e três skills de git; aqui os agentes são `git`, `docs` e `mobile`, e o `git` tem seis skills de referência.
@@ -81,24 +82,28 @@ Conferido contra o schema OpenAPI gerado no repositório `professores-ia-web`. C
 
 ## 4. Ambiente e ferramentas
 
-- [ ] 4.1 `bun` não está instalado na máquina de desenvolvimento. Os comandos do projeto e do agente `mobile` (`bunx`, `bun run`) dependem dele.
-- [ ] 4.2 `bunx tsc --noEmit` falha com três erros de import de CSS: `global.css` em `src/app/_layout.tsx` e em `src/constants/theme.ts`, e `animated-icon.module.css` em `src/components/animated-icon.web.tsx`.
-- [ ] 4.3 `bunx biome check .` falha por causa da indentação de `.claude/settings.json` (espaços em vez de tabs).
-- [ ] 4.4 O script `lint` do `package.json` chama `expo lint`, mas o projeto usa Biome. O `CLAUDE.md` usa `biome check` e a arquitetura cita `biome ci`.
+- [x] 4.1 `bun` instalado na máquina de desenvolvimento.
+- [x] 4.2 `bunx tsc --noEmit` falhava com erros de import de CSS. Os arquivos do template que importavam CSS foram removidos; o import de `global.css` em `src/app/_layout.tsx` depende do `expo-env.d.ts`, que é gerado (ver `docs/ci.md` §2).
+- [x] 4.3 `bunx biome check .` falhava por causa da indentação de `.claude/settings.json`; o arquivo foi reformatado com tabs.
+- [x] 4.4 O script `lint` do `package.json` agora é `biome check .`, e existe o script `typecheck`.
 - [ ] 4.5 Aviso na instalação da ferramenta de teste: `incorrect peer dependency "react@19.2.3"`. Causa não investigada.
-- [ ] 4.6 `bun run test:coverage` termina com erro enquanto nenhum arquivo de `src/` tiver teste.
-- [ ] 4.7 Não há CI nem hooks de git: nada roda Biome, `tsc` ou testes automaticamente.
-- [ ] 4.8 Não há proteção de branch no GitHub para `main` e `develop`.
-- [ ] 4.9 O `.gitignore` cobre `.env*.local`, mas não um `.env` simples.
+- [x] 4.6 `bun run test:coverage` terminava com erro por não haver teste; os arquivos de `src/` agora têm teste.
+- [x] 4.7 CI criado em `.github/workflows/ci.yml` (ver `docs/ci.md`). Hooks de git locais continuam não existindo.
+- [ ] 4.8 Não há proteção de branch no GitHub para `main` e `develop`. Passo a passo em `docs/ci.md` §6.
+- [x] 4.9 O `.gitignore` agora cobre `.env`. Existe `.env.example` com `EXPO_PUBLIC_API_BASE_URL`.
 
 ## 5. Código e configuração do app
 
-- [ ] 5.1 `src/` ainda é o template do Expo: duas abas ("Home" e "Explore"), telas de exemplo e componentes sem uso no design (`hint-row`, `web-badge`, `external-link`).
-- [ ] 5.2 `tailwind.config.js` tem as cores de exemplo `teste` e `teste2`; `src/constants/theme.ts` tem as cores do template.
-- [ ] 5.3 Nenhum pacote da lista "A adicionar" de `architecture-mobile.md` §1 está instalado (TanStack Query, persister, AsyncStorage, SecureStore, Notifications, react-hook-form, zod, date-fns, openapi-typescript). Cada instalação depende de autorização.
-- [ ] 5.4 Não existem `src/api/`, `src/auth/`, `src/push/` nem `src/lib/`, e os arquivos de rota de §2 da arquitetura ainda não foram criados.
-- [ ] 5.5 Falta o script `gen:api` e o `src/api/types.gen.ts` gerado do schema do backend.
-- [ ] 5.6 Itens de configuração do `app.json` e do EAS: ver o checklist de `architecture-mobile.md` §14 (`projectId`, plugins, `bundleIdentifier`, `package`, `eas.json`).
-- [ ] 5.7 A barra de abas atual usa `NativeTabs`; confirmar se ela permite o círculo da aba ativa do design antes de trocar o componente.
-- [ ] 5.8 O PDF de design não está versionado e o nome do arquivo tem espaços (`IARA design app e gerenciador web.pdf`); no repositório web ele se chama `iara-design.pdf`.
-- [ ] 5.9 O `README.md` ainda é o do template do `create-expo-app`.
+- [x] 5.1 Template do Expo removido de `src/`. Ficou o esqueleto: layouts raiz, `(auth)` e `(app)`, as rotas `login` e `index` com tela provisória, `components/ui/placeholder-screen.tsx` e `constants/theme.ts`.
+- [x] 5.2 `tailwind.config.js` e `src/constants/theme.ts` têm os tokens do design, com os mesmos valores (conferido em `src/constants/theme.test.ts`).
+- [x] 5.3 Pacotes de `architecture-mobile.md` §1 instalados, mais `@tanstack/react-query-persist-client` e `@hookform/resolvers`. Nenhum deles é usado em `src/` ainda.
+- [ ] 5.4 `src/api/` só tem `types.gen.ts`; não existem `src/auth/`, `src/push/` nem `src/lib/`. Em `src/app/` existem os grupos `(auth)` e `(app)` com `login.tsx` e `index.tsx`; as demais rotas de §2 da arquitetura ainda não foram criadas.
+- [x] 5.5 Script `gen:api` criado e `src/api/types.gen.ts` gerado. O arquivo fica fora do Biome (`biome.json`).
+- [ ] 5.6 Itens de configuração do `app.json` e do EAS: ver o checklist de `architecture-mobile.md` §14 (`projectId`, plugin `expo-notifications`, `bundleIdentifier`, `package`, `eas.json`). O plugin `expo-secure-store` já está no `app.json`.
+- [ ] 5.7 A barra de cinco abas ainda não existe: `src/app/(app)/_layout.tsx` é um `Stack`. Ao criá-la, confirmar que o componente escolhido permite o círculo da aba ativa do design.
+- [ ] 5.8 O PDF de design não está versionado, por decisão da usuária, e o nome do arquivo tem espaços (`IARA design app e gerenciador web.pdf`); no repositório web ele se chama `iara-design.pdf`.
+- [x] 5.9 `README.md` do template substituído.
+- [x] 5.10 Fonte **Albert Sans** instalada (`@expo-google-fonts/albert-sans`) e carregada no layout raiz, nos pesos 400, 500, 600 e 700. Falta conferir a renderização em aparelho ou emulador.
+- [ ] 5.11 `bun run gen:api` ainda não foi executado contra o backend no ar. O `types.gen.ts` atual veio de um schema exportado offline no repositório web (`manage.py spectacular`, branch `docs/todo-frontend-status`); gerar de novo quando a API estiver acessível.
+- [ ] 5.12 Ícone, splash e imagens de `assets/` ainda são do template do Expo (`icon.png`, `splash-icon.png`, `expo.icon`, `react-logo*.png`, `expo-logo.png`, `tabIcons/` e outros), assim como as cores de fundo do ícone e do splash no `app.json`.
+- [ ] 5.13 Dependências herdadas do template que nenhum arquivo de `src/` importa hoje: `@expo/ui`, `expo-constants`, `expo-device`, `expo-font`, `expo-glass-effect`, `expo-image`, `expo-linking`, `expo-status-bar`, `expo-symbols`, `expo-system-ui`, `expo-web-browser`, `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`. Decidir quais ficam (a arquitetura prevê algumas; outras podem ser exigidas pelo Expo Router). Remover depende de autorização.
