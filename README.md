@@ -31,7 +31,7 @@ cp .env.example .env
 |---|---|
 | `EXPO_PUBLIC_API_BASE_URL` | URL base da API, terminada em `/api/v1` |
 
-- Em celular físico, use o IP da máquina na rede local: `localhost` aponta para o próprio aparelho. O `.env.example` lista a URL para cada caso.
+- Em celular físico, use o IP da máquina na rede local: `localhost` aponta para o próprio aparelho. No emulador Android use `http://10.0.2.2:8000/api/v1`; no simulador iOS, `http://localhost:8000/api/v1`.
 - Variáveis `EXPO_PUBLIC_*` vão para o bundle e são públicas. Nunca coloque segredo nelas.
 - O `.env` é ignorado pelo git.
 
