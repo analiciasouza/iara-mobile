@@ -19,7 +19,7 @@ Fonte da verdade das regras de documentação deste repositório. Vale para quem
 |---|---|
 | `docs/` | Toda a documentação do projeto, um arquivo ou pasta por assunto |
 | `docs/architecture/` | Documentos de arquitetura e de decisão |
-| Raiz | Apenas `README.md`, `CLAUDE.md` e `LICENSE` |
+| Raiz | Apenas `README.md`, `CLAUDE.md`, `TODO.md` e `LICENSE` |
 
 - Nomes de arquivo em `kebab-case`.
 - Um documento de regras novo entra no índice do topo do `CLAUDE.md`.

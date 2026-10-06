@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Versão** | 2.0 |
-| **Data** | 25 de agosto de 2026 |
+| **Versão** | 2.1 |
+| **Data** | 5 de outubro de 2026 |
 | **Status** | Proposta para validação |
 
 ---
@@ -75,20 +75,39 @@ professor-ia-mobile/
 │   ├── app/                          # rotas — Expo Router
 │   │   ├── _layout.tsx               # providers + auth gate
 │   │   ├── (auth)/
-│   │   │   └── login.tsx
+│   │   │   ├── login.tsx
+│   │   │   ├── forgot-password.tsx   # mockado — sem endpoint
+│   │   │   ├── email-sent.tsx        # mockado — sem endpoint
+│   │   │   └── new-password.tsx      # mockado — sem endpoint
 │   │   └── (app)/
-│   │       ├── _layout.tsx           # tabs
-│   │       ├── schedule/
-│   │       │   ├── index.tsx         # semana
-│   │       │   └── [id].tsx          # detalhe da aula
+│   │       ├── _layout.tsx           # tabs — cinco abas
+│   │       ├── index.tsx             # Início (home)
+│   │       ├── enable-reminders.tsx  # permissão de notificações
 │   │       ├── lesson-plans/
 │   │       │   ├── index.tsx
-│   │       │   ├── new.tsx
-│   │       │   └── [id].tsx          # detalhe + polling
+│   │       │   ├── new.tsx           # conversa com a IARA
+│   │       │   ├── [id].tsx          # detalhe + polling
+│   │       │   ├── lessons/
+│   │       │   │   ├── index.tsx     # Minhas Aulas
+│   │       │   │   ├── new.tsx
+│   │       │   │   └── [id]/
+│   │       │   │       ├── index.tsx # dados da aula
+│   │       │   │       └── edit.tsx
+│   │       │   └── activities/
+│   │       │       ├── index.tsx     # Minhas Atividades
+│   │       │       ├── new.tsx
+│   │       │       └── [id]/
+│   │       │           ├── index.tsx # detalhe da atividade
+│   │       │           └── edit.tsx
+│   │       ├── schedule/
+│   │       │   └── index.tsx         # Agenda — semana
 │   │       ├── wellbeing/
 │   │       │   ├── index.tsx
 │   │       │   └── [id].tsx
-│   │       └── profile.tsx
+│   │       └── profile/
+│   │           ├── index.tsx         # Meu Perfil
+│   │           ├── settings.tsx
+│   │           └── about.tsx
 │   │
 │   ├── api/
 │   │   ├── client.ts                 # fetch + auth + refresh + erro
@@ -126,6 +145,8 @@ professor-ia-mobile/
 └── package.json
 ```
 
+> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about`, `enable-reminders` e as três de recuperação de senha) são proposta, a confirmar na implementação. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
+
 **`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
 
 ---
@@ -140,24 +161,35 @@ flowchart TB
 
     login -->|"authenticated"| tabs
 
-    subgraph tabs["(app) — tab navigator"]
-        sch["Schedule<br/><i>home</i>"]
+    subgraph tabs["(app) — tab navigator, five tabs"]
+        hom["Home<br/><i>initial</i>"]
         pln["Lesson plans"]
+        sch["Schedule"]
         wbg["Wellbeing"]
         prf["Profile"]
     end
 
-    sch --> schD["schedule/[id]<br/>lesson detail"]
-    pln --> plnN["lesson-plans/new<br/>form"]
+    hom -.-> rem["enable-reminders<br/>notification permission"]
+    hom --> plnN
+    pln --> plnN["lesson-plans/new<br/>chat with IARA"]
     pln --> plnD["lesson-plans/[id]<br/>detail + polling"]
     plnN -->|"202 Accepted"| plnD
+    pln --> les["lesson-plans/lessons<br/>lessons CRUD"]
+    pln --> act["lesson-plans/activities<br/>activities CRUD"]
+    sch --> lesD["lesson-plans/lessons/[id]<br/>lesson detail"]
     wbg --> wbgD["wellbeing/[id]<br/>content + media"]
+    prf --> set["profile/settings"]
+    set --> abt["profile/about"]
 
     classDef t fill:#eef2ff,stroke:#4f46e5,color:#312e81
-    class sch,pln,wbg,prf t
+    class hom,pln,sch,wbg,prf t
 ```
 
-**`schedule` é a tela inicial**, não a lista de planos. É o que o professor abre o app para ver no dia a dia; geração de plano é ação pontual.
+**São cinco abas, na ordem do design:** Início, Planos de Aula, Agenda, Bem-Estar e Perfil.
+
+**`Início` é a tela inicial.** Ela resume o dia e dá atalho para criar plano, para os planos recentes e para o bem-estar. A agenda da semana passou a ser uma aba própria (`schedule`). Aulas e atividades são gerenciadas a partir da aba Planos de Aula, como no design, e por isso suas rotas ficam sob `lesson-plans/`.
+
+> **Alterado na versão 2.1.** A versão 2.0 previa quatro abas, com `schedule` como tela inicial e o detalhe da aula em `schedule/[id]`. O design do app (outubro de 2026) definiu cinco abas com `Início` como home, e este documento passou a segui-lo.
 
 **O auth gate vive no `src/app/_layout.tsx` raiz**, não em cada tela. Uma decisão, um lugar — tela protegida esquecida é falha silenciosa.
 
@@ -394,7 +426,7 @@ sequenceDiagram
     EX->>OS: push notification
     OS->>U: display
     U->>A: taps notification
-    A->>A: deep link to schedule/[id]
+    A->>A: deep link to lesson-plans/activities/[id]
 ```
 
 **Detalhes que costumam ser esquecidos:**
@@ -454,6 +486,7 @@ Chave inline duplicada é cache que não invalida — e isso aparece como "criei
 - **Estados vazios em toda lista.** "Nenhuma aula esta semana" é diferente de tela em branco, e é o que a banca vê se o seed estiver vazio.
 - **Área de toque mínima de 44pt.** É o defeito de usabilidade mais comum em app feito por quem desenvolve no simulador com mouse.
 - **Todo texto exibido é em português.** Só o código é em inglês.
+- **Só o tema claro por enquanto.** O design não define tema escuro. O `app.json` ainda está com `userInterfaceStyle: "automatic"`, herdado do template.
 
 ---
 
