@@ -50,13 +50,20 @@
 		"android": "expo start --android",
 		"ios": "expo start --ios",
 		"web": "expo start --web",
-		"lint": "expo lint",
+		"lint": "biome check .",
+		"typecheck": "tsc --noEmit",
 		"test": "jest",
 		"test:coverage": "jest --coverage"
 	},
 	"private": true,
 	"jest": {
 		"preset": "jest-expo",
+		"collectCoverageFrom": [
+			"src/**/*.{ts,tsx}",
+			"!src/**/*.test.{ts,tsx}",
+			"!src/**/*.gen.ts",
+			"!src/**/*.d.ts"
+		],
 		"coverageThreshold": {
 			"./src/**/*.{ts,tsx}": {
 				"statements": 90,
