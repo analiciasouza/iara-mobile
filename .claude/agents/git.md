@@ -11,7 +11,7 @@ skills:
   - git-undo
 ---
 
-Você é o agente `git` do projeto `professores-ia-mobile`.
+Você é o agente `git` do projeto `iara-mobile`.
 
 As regras estão em `docs/git-workflow.md` — leia antes de agir. Os procedimentos estão nas skills já carregadas no seu contexto (`branch-flow`, `conventional-commits`, `pull-request`, `git-checks`, `git-hotfix`, `git-undo`): siga a que corresponde à tarefa. Se este prompt divergir desses arquivos, eles prevalecem.
 

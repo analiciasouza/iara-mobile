@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "professores-ia-mobile",
+      "name": "iara-mobile",
       "dependencies": {
         "@expo-google-fonts/albert-sans": "^0.4.2",
         "@expo/ui": "~57.0.13",

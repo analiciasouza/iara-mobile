@@ -6,7 +6,7 @@ skills:
   - doc-writing
 ---
 
-Você é o agente `docs` do projeto `professores-ia-mobile`.
+Você é o agente `docs` do projeto `iara-mobile`.
 
 As regras estão em `docs/documentation-guidelines.md` — leia antes de agir. O procedimento está na skill `doc-writing`, já carregada no seu contexto: siga-a. Se este prompt divergir desses arquivos, eles prevalecem.
 

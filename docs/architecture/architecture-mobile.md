@@ -1,4 +1,4 @@
-# Arquitetura — `professor-ia-mobile`
+# Arquitetura — `iara-mobile`
 
 **Repositório:** aplicativo do professor. React Native com Expo.
 
@@ -31,7 +31,7 @@ Este documento descreve **o interior do app**: navegação, telas, camadas, bibl
 
 O projeto já usa **kebab-case** (`placeholder-screen.tsx`, `types.gen.ts`). Manter. Componentes exportados continuam em `PascalCase`; o arquivo é kebab.
 
-> **Divergência a corrigir:** a pasta do repositório é `professor-ia-mobile` (singular) e o `name` do `package.json` e o `app.json` usam `professores-ia-mobile` (plural). Alinhar antes do primeiro build — `slug` e `scheme` são difíceis de mudar depois.
+> **Pendência de nome:** o repositório, o `name` do `package.json` e o `name` e `slug` do `app.json` usam `iara-mobile`; o `scheme` continua `professoresiamobile`. Decidir antes do primeiro build — `slug` e `scheme` são difíceis de mudar depois.
 
 ---
 
@@ -70,7 +70,7 @@ O projeto já está scaffoldado. Esta é a stack em uso:
 ## 2. Estrutura
 
 ```
-professor-ia-mobile/
+iara-mobile/
 ├── src/
 │   ├── app/                          # rotas — Expo Router
 │   │   ├── _layout.tsx               # providers + auth gate
@@ -497,8 +497,8 @@ O `app.json` atual está no padrão do template. **O que falta antes do primeiro
 ```jsonc
 {
   "expo": {
-    "name": "Professores IA",              // hoje: "professores-ia-mobile"
-    "slug": "professores-ia-mobile",
+    "name": "Professores IA",              // hoje: "iara-mobile"
+    "slug": "iara-mobile",
     "scheme": "professoresiamobile",       // já existe — usado pelo deep link
     "extra": { "eas": { "projectId": "..." } },   // FALTA — push não funciona sem
     "plugins": [

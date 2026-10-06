@@ -1,4 +1,4 @@
-# Regras de desenvolvimento — professores-ia-mobile
+# Regras de desenvolvimento — iara-mobile
 
 App mobile em Expo + React Native + TypeScript, com NativeWind, Biome e bun.
 

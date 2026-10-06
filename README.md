@@ -1,4 +1,4 @@
-# professores-ia-mobile
+# iara-mobile
 
 Aplicativo do professor do projeto IARA, em React Native com Expo e TypeScript. O app não tem regra de negócio: exibe, coleta entrada e chama a API do backend, que fica em repositório próprio.
 

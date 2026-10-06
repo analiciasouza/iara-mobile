@@ -1,4 +1,4 @@
-# TODO — professores-ia-mobile
+# TODO — iara-mobile
 
 Pendências levantadas ao cruzar o design do app (`docs/design/`, páginas 1 a 11) com a API do backend e com o estado atual deste repositório. Levantamento de 5 de outubro de 2026, atualizado em 6 de outubro de 2026. Item resolvido fica marcado com `[x]`.
 
@@ -6,7 +6,7 @@ Pendências levantadas ao cruzar o design do app (`docs/design/`, páginas 1 a 1
 
 ## 1. Ajustes na API (backend)
 
-Conferido contra o schema OpenAPI gerado no repositório `professores-ia-web`. Cada item é algo que o design do app usa e a API não entrega hoje.
+Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item é algo que o design do app usa e a API não entrega hoje.
 
 ### 1.1 Autenticação e perfil
 
@@ -76,7 +76,7 @@ Conferido contra o schema OpenAPI gerado no repositório `professores-ia-web`. C
 - [ ] 3.1 Vídeo e PDF de bem-estar: o design mostra player e prévia dentro do app; `architecture-mobile.md` §7.3 manda abrir no visualizador do sistema.
 - [x] 3.2 Testes: o `CLAUDE.md` exige 90% de cobertura por arquivo novo; `architecture-mobile.md` §12 dizia para testar só onde há lógica. A §12 agora registra que vale a §5 do `CLAUDE.md`.
 - [ ] 3.3 Nomes das rotas novas em `architecture-mobile.md` §2 (`lessons/`, `activities/`, `profile/settings`, `profile/about`, `enable-reminders` e as três de recuperação de senha): são proposta, a confirmar na implementação.
-- [ ] 3.4 Nome do repositório: `architecture-mobile.md` e o `CLAUDE.md` do repositório web dizem `professor-ia-mobile`; a pasta e o `package.json` usam `professores-ia-mobile`.
+- [ ] 3.4 Nome do repositório: agora é `iara-mobile` (pasta, `package.json` e `app.json`). O `CLAUDE.md` e o `architecture-core.md` do repositório `iara-web` ainda dizem `professor-ia-mobile`, e o `scheme` do `app.json` continua `professoresiamobile`.
 - [ ] 3.5 `docs/claude-code-agents-guide.md` §9 descreve agentes `backend` e `frontend` e três skills de git; aqui os agentes são `git`, `docs` e `mobile`, e o `git` tem seis skills de referência.
 - [ ] 3.6 A skill `/git` (`.claude/skills/git/SKILL.md`) cita a branch `homolog`, que não existe neste repositório.
 
