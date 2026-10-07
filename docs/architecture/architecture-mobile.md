@@ -601,11 +601,11 @@ Este repositório concentra o risco do projeto.
 - [ ] Plugins `expo-notifications` e `expo-secure-store` adicionados — só `expo-secure-store` está no `app.json`
 - [x] `strict: true` no `tsconfig.json`
 - [x] Grupos `(auth)` e `(app)` criados em `src/app/`
-- [ ] `@tanstack/react-query` instalado, provider montado com persistência — instalado; provider ainda não montado
+- [x] `@tanstack/react-query` instalado, provider montado com persistência
 - [ ] `bun run gen:api` gerando `src/api/types.gen.ts` e commitado — script e arquivo existem; falta o commit e rodar contra o backend no ar
-- [ ] `client.ts` com Bearer, tradução de erro e fila de refresh
+- [ ] `client.ts` com Bearer, tradução de erro e fila de refresh — a tradução de erro e o ponto de ligação do Bearer existem; token e fila de refresh ainda não
 - [ ] Tokens em `expo-secure-store`; cache em `AsyncStorage`
-- [ ] `src/lib/dates.ts` como único ponto de conversão UTC → local
+- [x] `src/lib/dates.ts` como único ponto de conversão UTC → local
 - [x] Tema em `tailwind.config.js` a partir de `constants/theme.ts` — os dois arquivos repetem os mesmos valores, e `theme.test.ts` confere a concordância
 - [ ] Login funcionando contra o backend local pelo IP da LAN
 - [ ] Registro de token de push após o login

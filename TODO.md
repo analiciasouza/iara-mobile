@@ -29,12 +29,15 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [ ] Quantidade de arquivos do plano ("3 Arquivos" no card).
 - [ ] Percentual de progresso da geração ("Em Andamento 40%", "Concluído 100%"). Hoje só existe `status`.
 - [ ] Documentar o formato de `content` do plano gerado. No schema ele não tem estrutura definida, o que impede montar a tela de detalhe.
+- [ ] No schema, `POST /lesson-plans/` responde `201` com `LessonPlanCreate`, sem `id` nem `status`; `architecture-mobile.md` §7.1 conta com `202` e `{ id, status }`. Sem o `id` na resposta tipada, o app não consegue navegar para o plano criado.
 
 ### 1.4 Aulas
 
 - [ ] Campo de turma na aula. O design tem "Turma" ("3º Médio B • Sala 14"); a API só tem `location`.
 - [ ] `title` é obrigatório no `POST /schedule/lessons/` e o design não tem esse campo (só "Nome da disciplina"). Tornar opcional ou derivar no backend.
 - [ ] Tema da aula, exibido como chip no card de "Minhas Aulas".
+- [ ] `starts_after` e `starts_before` não estão no schema de `GET /schedule/lessons/` (só `page` e `page_size`). Como o `client.ts` é tipado pelo schema, passar a janela hoje é erro de compilação: trava as fases 6 e 8 até o backend publicar os parâmetros e o `gen:api` rodar de novo. Documentar também se os limites são inclusivos; `toUtcWindow` em `src/lib/dates.ts` usa 00:00:00.000 e 23:59:59.999.
+- [ ] No schema, `POST /schedule/lessons/` responde com `LessonCreate`, sem `id`.
 
 ### 1.5 Atividades
 
@@ -50,6 +53,10 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [ ] Marcar o conteúdo em destaque ("Respire", no topo da tela).
 - [ ] Duração do vídeo ("5 min") em `WellbeingMedia`.
 - [ ] Número de páginas e tamanho do PDF em `WellbeingMedia`.
+
+### 1.7 Contrato geral
+
+- [ ] Publicar o formato de erro (`error.code`, `error.message`, `error.details`, de `architecture-core.md` §7.9) no schema OpenAPI. Hoje o schema não tem resposta 4xx, e por isso o `src/api/client.ts` declara e valida esse formato com `zod`, por decisão da usuária em 6 de outubro de 2026. Quando o schema trouxer o erro, trocar pelo tipo gerado.
 
 ## 2. Decisões de design a confirmar
 
@@ -70,6 +77,7 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [ ] 2.15 Tema escuro: por enquanto só o claro. O `app.json` continua com `userInterfaceStyle: "automatic"`.
 - [ ] 2.16 Correções de texto da página 17 do PDF: "agenda", "permanecerá", "equilibrada", "escolhas", "você", "Equilíbrio", "Desenvolvedores"; segundo grupo do cadastro de atividade como "Data e horário"; data dos cards de aula igual à do seletor.
 - [ ] 2.17 Contraste: `text-muted` (`#B6B3C2`) sobre branco e branco sobre `primary` (`#0D9488`) parecem ficar abaixo de 4,5:1. É estimativa, não foi medido com ferramenta. Medir e, se confirmar, ajustar a cor com o design.
+- [ ] 2.18 Agenda: se a semana começa no domingo ou na segunda. Por isso `src/lib/dates.ts` ainda não tem uma função de "janela da semana".
 
 ## 3. Divergências entre documentos
 
@@ -97,7 +105,7 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [x] 5.1 Template do Expo removido de `src/`. Ficou o esqueleto: layouts raiz, `(auth)` e `(app)`, as rotas `login` e `index` com tela provisória, `components/ui/placeholder-screen.tsx` e `constants/theme.ts`.
 - [x] 5.2 `tailwind.config.js` e `src/constants/theme.ts` têm os tokens do design, com os mesmos valores (conferido em `src/constants/theme.test.ts`).
 - [x] 5.3 Pacotes de `architecture-mobile.md` §1 instalados, mais `@tanstack/react-query-persist-client` e `@hookform/resolvers`. Nenhum deles é usado em `src/` ainda.
-- [ ] 5.4 `src/api/` só tem `types.gen.ts`; não existem `src/auth/`, `src/push/` nem `src/lib/`. Em `src/app/` existem os grupos `(auth)` e `(app)` com `login.tsx` e `index.tsx`; as demais rotas de §2 da arquitetura ainda não foram criadas.
+- [ ] 5.4 `src/api/` tem `types.gen.ts`, `client.ts` e `query-keys.ts`, e `src/lib/` tem `dates.ts` e `query-client.ts`; não existem `src/auth/`, `src/push/` nem os hooks de recurso. Em `src/app/` existem os grupos `(auth)` e `(app)` com `login.tsx` e `index.tsx`; as demais rotas de §2 da arquitetura ainda não foram criadas.
 - [x] 5.5 Script `gen:api` criado e `src/api/types.gen.ts` gerado. O arquivo fica fora do Biome (`biome.json`).
 - [ ] 5.6 Itens de configuração do `app.json` e do EAS: ver o checklist de `architecture-mobile.md` §14 (`projectId`, plugin `expo-notifications`, `bundleIdentifier`, `package`, `eas.json`). O plugin `expo-secure-store` já está no `app.json`.
 - [ ] 5.7 A barra de cinco abas ainda não existe: `src/app/(app)/_layout.tsx` é um `Stack`. Ao criá-la, confirmar que o componente escolhido permite o círculo da aba ativa do design.
@@ -108,10 +116,13 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [ ] 5.12 Ícone, splash e imagens de `assets/` ainda são do template do Expo (`icon.png`, `splash-icon.png`, `expo.icon`, `react-logo*.png`, `expo-logo.png`, `tabIcons/` e outros), assim como as cores de fundo do ícone e do splash no `app.json`.
 - [ ] 5.13 Dependências herdadas do template que nenhum arquivo de `src/` importa hoje: `@expo/ui`, `expo-constants`, `expo-device`, `expo-font`, `expo-glass-effect`, `expo-image`, `expo-linking`, `expo-status-bar`, `expo-symbols`, `expo-system-ui`, `expo-web-browser`, `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`. Decidir quais ficam (a arquitetura prevê algumas; outras podem ser exigidas pelo Expo Router). Remover depende de autorização.
 - [ ] 5.14 Geração de plano de aula mockada no app, por decisão da usuária em 6 de outubro de 2026: o envio de "Criar Plano com IARA", o acompanhamento do status e o detalhe do plano usam dado de exemplo em `src/mocks/` e não chamam a API. Falta integrar com `POST /lesson-plans/`, o polling de `architecture-mobile.md` §7.1 e `GET /lesson-plans/{id}/`; a integração depende dos itens de 1.3 (`duration_minutes` e `notes` obrigatórios, formato de `content`).
+- [x] 5.15 Detecção de rede: `@react-native-community/netinfo` instalado com autorização da usuária em 6 de outubro de 2026 e ligado ao `onlineManager` em `src/lib/query-client.ts`. Sem rede a busca fica pausada e o cache continua legível; ao reconectar, ela roda de novo. Estado de rede desconhecido conta como online, e `isInternetReachable` é ignorado, porque a API pode estar em rede local sem internet.
+- [ ] 5.16 Pendências da base da Fase 1, a resolver nas fases que as usam: `apiRequest` não aceita `AbortSignal`; `focusManager` não está ligado ao `AppState` (a pausa do polling em background depende disso); `query-keys.ts` só tem as quatro chaves de `architecture-mobile.md` §8; `clearPersistedCache()` com o provider montado deixa um cache vazio regravado na mesma chave; o envelope de erro é validado de forma estrita (`code` fora dos seis de `architecture-core.md` §7.9 ou `details` fora de `{ campo: string[] }` vira `UNEXPECTED_RESPONSE`).
+- [ ] 5.17 A base da Fase 1 só rodou no Jest. Falta conferir em aparelho ou emulador (fuso do aparelho via `Intl` no Hermes) e contra o backend no ar (formato real do erro). A detecção de rede usa módulo nativo: só entra no app depois de um novo build nativo, e o comportamento ao desligar e religar a rede não foi conferido. Os tempos de cache em `src/lib/query-client.ts` (1 minuto de `staleTime`, 7 dias de cache persistido, 2 tentativas) foram confirmados pela usuária em 6 de outubro de 2026.
 
 ## 6. Fases de implementação do app
 
-Plano de 6 de outubro de 2026. Tudo abaixo é **planejado**: nenhum item foi implementado. O ponto de partida é o esqueleto descrito em 5.1 e 5.2. As rotas e os arquivos citados são os de `architecture-mobile.md` §2; o conteúdo de cada tela está em `.claude/skills/iara-app-ui/references/screens.md`.
+Plano de 6 de outubro de 2026. Item sem `[x]` é **planejado**, ainda não implementado. O ponto de partida é o esqueleto descrito em 5.1 e 5.2. As rotas e os arquivos citados são os de `architecture-mobile.md` §2; o conteúdo de cada tela está em `.claude/skills/iara-app-ui/references/screens.md`.
 
 **Regras de acompanhamento:**
 
@@ -123,7 +134,7 @@ Plano de 6 de outubro de 2026. Tudo abaixo é **planejado**: nenhum item foi imp
 
 | Fase | Entrega | Estado |
 |---|---|---|
-| 1 | Base técnica e primeiro build | Não iniciada |
+| 1 | Base técnica e primeiro build | Em andamento: falta o build |
 | 2 | Layout e componentes base | Não iniciada |
 | 3 | Sessão e login | Não iniciada |
 | 4 | Bem-Estar | Não iniciada |
@@ -139,14 +150,25 @@ Plano de 6 de outubro de 2026. Tudo abaixo é **planejado**: nenhum item foi imp
 
 O que toda tela com dado vai usar, sem tela nova.
 
-- [ ] `src/lib/dates.ts` como único ponto de conversão UTC → local.
-- [ ] `src/api/client.ts`: URL de `EXPO_PUBLIC_API_BASE_URL`, cabeçalho Bearer e erro tipado.
-- [ ] `src/api/query-keys.ts`.
-- [ ] `src/lib/query-client.ts` e provider no layout raiz, com cache persistido em `AsyncStorage`.
-- [ ] Identificadores do app definidos e congelados: `scheme`, `bundleIdentifier` e `package`.
-- [ ] `eas.json` criado e primeiro `eas build --profile preview`, mesmo com o app vazio (`architecture-mobile.md` §11).
+**Feito em 6 de outubro de 2026**, na branch `feat/phase-1-foundation`. `bunx biome check .`, `bunx tsc --noEmit` e `bun run test:coverage` passam, com 113 testes e 100% de cobertura em todos os arquivos de `src/`. Só rodou no Jest (5.17).
 
-**Depende de:** 3.4 e 5.6 (identificadores e projeto no EAS).
+- [x] `src/lib/dates.ts`, único ponto de conversão de data: `toLocal` e `shortTime` (UTC → fuso do aparelho, hora em pt-BR), `toUtcIso` (data local → UTC para enviar à API) e `toUtcWindow` (janela de datas da listagem de aulas). Fuso do aparelho por decisão da usuária.
+- [x] `src/api/client.ts`: `apiRequest` monta a URL de `EXPO_PUBLIC_API_BASE_URL` e tem caminho, parâmetros, corpo e resposta tipados pelo `types.gen.ts`. Todo erro vira `ApiError`, com o formato da API validado por `zod` (1.7); falha de rede vira `NETWORK_UNAVAILABLE` e resposta fora do contrato, `UNEXPECTED_RESPONSE`.
+- [x] Ponto de ligação da sessão no `client.ts`: `bindApiAuth` recebe quem fornece o token e quem trata o 401, e a requisição é reenviada uma vez depois do refresh. Sem ligação, sai sem Bearer; a fase 3 faz a ligação.
+- [x] `src/api/query-keys.ts`, com as quatro chaves de `architecture-mobile.md` §8.
+- [x] `src/lib/query-client.ts`: cache persistido em `AsyncStorage` (1 minuto de `staleTime`, 7 dias de cache, 2 tentativas só para falha de rede e erro interno), `clearPersistedCache` para o logout e mutações que falham na hora sem rede, sem fila de escrita.
+- [x] Provider do cache montado em `src/app/_layout.tsx`, com teste de que o cache é restaurado ao abrir o app e gravado quando chega dado novo.
+- [x] Detecção de rede com `@react-native-community/netinfo` (5.15).
+- [x] Mocks de módulo nativo para o Jest em `__mocks__/`: `AsyncStorage` e `NetInfo`, reexportando os mocks dos próprios pacotes.
+
+**Falta — os dois itens de build.** Não são código: preparam o app para virar um arquivo instalável (APK), gerado pelo EAS, o serviço de build do Expo. Hoje o app só roda pelo `bun run start`.
+
+- [ ] Identificadores do app definidos e congelados no `app.json`: `scheme` (hoje `professoresiamobile`), `package` do Android e `bundleIdentifier` do iOS (não definidos; a arquitetura sugere `br.edu.cesmac.professoresia`). Carregam o nome antigo e são difíceis de trocar depois do primeiro build: mudar o `package` faz o Android tratar como outro app. **Aguarda a escolha da usuária.**
+- [ ] `eas.json` criado e primeiro `eas build --profile preview`, mesmo com o app quase vazio (`architecture-mobile.md` §11), para descobrir erro de configuração e tempo de fila cedo. **Aguarda conta no Expo e projeto no EAS**, que gera o `projectId`; o login é feito pela usuária (`eas login`).
+
+Estes dois itens não travam as fases 2 a 9. O build só é obrigatório na fase 10 (push exige build em aparelho físico) e na fase 11 (APK final); a detecção de rede também só vale em build nativo.
+
+**Depende de:** 3.4 e 5.6 (identificadores e projeto no EAS). Pendências que a fase deixou: 1.3 e 1.4 (schema), 1.7, 2.18, 5.16 e 5.17.
 
 ### Fase 2 — Layout e componentes base
 
