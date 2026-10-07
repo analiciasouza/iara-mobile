@@ -84,7 +84,7 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [ ] 3.1 Vídeo e PDF de bem-estar: o design mostra player e prévia dentro do app; `architecture-mobile.md` §7.3 manda abrir no visualizador do sistema.
 - [x] 3.2 Testes: o `CLAUDE.md` exige 90% de cobertura por arquivo novo; `architecture-mobile.md` §12 dizia para testar só onde há lógica. A §12 agora registra que vale a §5 do `CLAUDE.md`.
 - [ ] 3.3 Nomes das rotas novas em `architecture-mobile.md` §2 (`lessons/`, `activities/`, `profile/settings`, `profile/about`, `enable-reminders` e as três de recuperação de senha): são proposta, a confirmar na implementação.
-- [ ] 3.4 Nome do repositório: agora é `iara-mobile` (pasta, `package.json` e `app.json`). O `CLAUDE.md` e o `architecture-core.md` do repositório `iara-web` ainda dizem `professor-ia-mobile`, e o `scheme` do `app.json` continua `professoresiamobile`.
+- [ ] 3.4 Nome do repositório: agora é `iara-mobile` (pasta, `package.json` e `app.json`). O `CLAUDE.md` e o `architecture-core.md` do repositório `iara-web` ainda dizem `professor-ia-mobile`. O `scheme` do `app.json` passou a `iara` em 7 de outubro de 2026.
 - [ ] 3.5 `docs/claude-code-agents-guide.md` §9 descreve agentes `backend` e `frontend` e três skills de git; aqui os agentes são `git`, `docs` e `mobile`, e o `git` tem seis skills de referência.
 - [ ] 3.6 A skill `/git` (`.claude/skills/git/SKILL.md`) cita a branch `homolog`, que não existe neste repositório.
 
@@ -107,7 +107,7 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 - [x] 5.3 Pacotes de `architecture-mobile.md` §1 instalados, mais `@tanstack/react-query-persist-client` e `@hookform/resolvers`. Nenhum deles é usado em `src/` ainda.
 - [ ] 5.4 `src/api/` tem `types.gen.ts`, `client.ts` e `query-keys.ts`, e `src/lib/` tem `dates.ts` e `query-client.ts`; não existem `src/auth/`, `src/push/` nem os hooks de recurso. Em `src/app/` existem os grupos `(auth)` e `(app)` com `login.tsx` e `index.tsx`; as demais rotas de §2 da arquitetura ainda não foram criadas.
 - [x] 5.5 Script `gen:api` criado e `src/api/types.gen.ts` gerado. O arquivo fica fora do Biome (`biome.json`).
-- [ ] 5.6 Itens de configuração do `app.json` e do EAS: ver o checklist de `architecture-mobile.md` §14 (`projectId`, plugin `expo-notifications`, `bundleIdentifier`, `package`, `eas.json`). O plugin `expo-secure-store` já está no `app.json`.
+- [ ] 5.6 Itens de configuração do `app.json` e do EAS: ver o checklist de `architecture-mobile.md` §14. Feitos em 7 de outubro de 2026: `projectId` (projeto `@anabispo/iara-mobile` no EAS), `bundleIdentifier`, `package` e `eas.json`. Falta o plugin `expo-notifications` (fase 10). O perfil `development` do `eas.json` exige `expo-dev-client`, que ainda não é dependência do projeto.
 - [ ] 5.7 A barra de cinco abas ainda não existe: `src/app/(app)/_layout.tsx` é um `Stack`. Ao criá-la, confirmar que o componente escolhido permite o círculo da aba ativa do design.
 - [ ] 5.8 O PDF de design não está versionado, por decisão da usuária, e o nome do arquivo tem espaços (`IARA design app e gerenciador web.pdf`); no repositório web ele se chama `iara-design.pdf`.
 - [x] 5.9 `README.md` do template substituído.
@@ -163,7 +163,7 @@ O que toda tela com dado vai usar, sem tela nova.
 
 **Falta — os dois itens de build.** Não são código: preparam o app para virar um arquivo instalável (APK), gerado pelo EAS, o serviço de build do Expo. Hoje o app só roda pelo `bun run start`.
 
-- [ ] Identificadores do app definidos e congelados no `app.json`: `scheme` (hoje `professoresiamobile`), `package` do Android e `bundleIdentifier` do iOS (não definidos; a arquitetura sugere `br.edu.cesmac.professoresia`). Carregam o nome antigo e são difíceis de trocar depois do primeiro build: mudar o `package` faz o Android tratar como outro app. **Aguarda a escolha da usuária.**
+- [x] Identificadores do app definidos e congelados no `app.json` em 7 de outubro de 2026, por escolha da usuária: `package` do Android e `bundleIdentifier` do iOS são `br.edu.cesmac.iara`, e o `scheme` é `iara`. Mudar o `package` depois do primeiro build faz o Android tratar como outro app.
 - [ ] `eas.json` criado e primeiro `eas build --profile preview`, mesmo com o app quase vazio (`architecture-mobile.md` §11), para descobrir erro de configuração e tempo de fila cedo. **Aguarda conta no Expo e projeto no EAS**, que gera o `projectId`; o login é feito pela usuária (`eas login`).
 
 Estes dois itens não travam as fases 2 a 9. O build só é obrigatório na fase 10 (push exige build em aparelho físico) e na fase 11 (APK final); a detecção de rede também só vale em build nativo.
