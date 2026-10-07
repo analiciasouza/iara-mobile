@@ -1,9 +1,11 @@
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useFonts } from "expo-font";
 import { Slot } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
 import { AppFonts } from "@/constants/fonts";
+import { queryClient, queryPersistOptions } from "@/lib/query-client";
 
 import "../global.css";
 
@@ -25,5 +27,12 @@ export default function RootLayout() {
 		return null;
 	}
 
-	return <Slot />;
+	return (
+		<PersistQueryClientProvider
+			client={queryClient}
+			persistOptions={queryPersistOptions}
+		>
+			<Slot />
+		</PersistQueryClientProvider>
+	);
 }
