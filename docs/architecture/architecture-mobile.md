@@ -609,7 +609,7 @@ Este repositório concentra o risco do projeto.
 - [x] Tema em `tailwind.config.js` a partir de `constants/theme.ts` — os dois arquivos repetem os mesmos valores, e `theme.test.ts` confere a concordância
 - [ ] Login funcionando contra o backend local pelo IP da LAN
 - [ ] Registro de token de push após o login
-- [ ] `eas.json` criado e primeiro `eas build --profile preview` executado
+- [x] `eas.json` criado e primeiro `eas build --profile preview` executado
 - [x] CI com `biome ci` e `tsc --noEmit`
 - [x] `README` substituindo o template do `create-expo-app`
 

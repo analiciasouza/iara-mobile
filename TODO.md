@@ -134,7 +134,7 @@ Plano de 6 de outubro de 2026. Item sem `[x]` é **planejado**, ainda não imple
 
 | Fase | Entrega | Estado |
 |---|---|---|
-| 1 | Base técnica e primeiro build | Em andamento: falta o build |
+| 1 | Base técnica e primeiro build | Concluída em 7 de outubro de 2026 |
 | 2 | Layout e componentes base | Não iniciada |
 | 3 | Sessão e login | Não iniciada |
 | 4 | Bem-Estar | Não iniciada |
@@ -161,12 +161,12 @@ O que toda tela com dado vai usar, sem tela nova.
 - [x] Detecção de rede com `@react-native-community/netinfo` (5.15).
 - [x] Mocks de módulo nativo para o Jest em `__mocks__/`: `AsyncStorage` e `NetInfo`, reexportando os mocks dos próprios pacotes.
 
-**Falta — os dois itens de build.** Não são código: preparam o app para virar um arquivo instalável (APK), gerado pelo EAS, o serviço de build do Expo. Hoje o app só roda pelo `bun run start`.
+**Itens de build, feitos em 7 de outubro de 2026.** Não são código: preparam o app para virar um arquivo instalável (APK), gerado pelo EAS, o serviço de build do Expo.
 
 - [x] Identificadores do app definidos e congelados no `app.json` em 7 de outubro de 2026, por escolha da usuária: `package` do Android e `bundleIdentifier` do iOS são `br.edu.cesmac.iara`, e o `scheme` é `iara`. Mudar o `package` depois do primeiro build faz o Android tratar como outro app.
-- [ ] `eas.json` criado e primeiro `eas build --profile preview`, mesmo com o app quase vazio (`architecture-mobile.md` §11), para descobrir erro de configuração e tempo de fila cedo. **Aguarda conta no Expo e projeto no EAS**, que gera o `projectId`; o login é feito pela usuária (`eas login`).
+- [x] `eas.json` criado e primeiro `eas build -p android --profile preview` concluído no projeto `@anabispo/iara-mobile`, sem erro de configuração e em cerca de 19 minutos, sem espera perceptível em fila. Um segundo build, do commit `c5edd85`, já traz o `scheme` `iara` e as dependências atualizadas, e levou cerca de 18 minutos; é o APK que vale. Nenhum dos dois foi instalado em aparelho (5.17). Sem `EXPO_PUBLIC_API_BASE_URL`, que não vai para o EAS pelo `.env`: configurar no EAS antes de um build que fale com o backend.
 
-Estes dois itens não travam as fases 2 a 9. O build só é obrigatório na fase 10 (push exige build em aparelho físico) e na fase 11 (APK final); a detecção de rede também só vale em build nativo.
+O próximo build só é obrigatório na fase 10 (push exige build em aparelho físico) e na fase 11 (APK final); a detecção de rede também só vale em build nativo.
 
 **Depende de:** 3.4 e 5.6 (identificadores e projeto no EAS). Pendências que a fase deixou: 1.3 e 1.4 (schema), 1.7, 2.18, 5.16 e 5.17.
 
