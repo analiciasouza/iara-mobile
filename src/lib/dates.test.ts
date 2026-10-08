@@ -1,4 +1,11 @@
-import { shortTime, toLocal, toUtcIso, toUtcWindow } from "./dates";
+import {
+	localShortDate,
+	localShortTime,
+	shortTime,
+	toLocal,
+	toUtcIso,
+	toUtcWindow,
+} from "./dates";
 
 const MACEIO = "America/Maceio";
 const SAO_PAULO = "America/Sao_Paulo";
@@ -114,6 +121,47 @@ describe("dates", () => {
 
 		it("fails on a text that is not a date instead of showing a wrong time", () => {
 			expect(() => shortTime("not-a-date", MACEIO)).toThrow(RangeError);
+		});
+	});
+
+	describe("localShortDate", () => {
+		it("formats day, month and year of the wall clock, as the form fields show", () => {
+			expect(localShortDate(wallClock(2026, 8, 24, 10, 0))).toBe("24/09/2026");
+		});
+
+		it("pads day and month with leading zeros", () => {
+			expect(localShortDate(wallClock(2026, 0, 5))).toBe("05/01/2026");
+		});
+
+		it("keeps the day of the wall clock at the edges of the day", () => {
+			expect(localShortDate(wallClock(2026, 11, 31, 23, 59))).toBe(
+				"31/12/2026",
+			);
+			expect(localShortDate(wallClock(2027, 0, 1, 0, 0))).toBe("01/01/2027");
+		});
+
+		it("formats the local day of an instant converted by toLocal", () => {
+			expect(localShortDate(toLocal(LESSON_START_UTC, TOKYO))).toBe(
+				"07/10/2026",
+			);
+		});
+	});
+
+	describe("localShortTime", () => {
+		it("formats hours and minutes of the wall clock", () => {
+			expect(localShortTime(wallClock(2026, 8, 24, 10, 0))).toBe("10:00");
+		});
+
+		it("uses the 24-hour clock with leading zeros", () => {
+			expect(localShortTime(wallClock(2026, 8, 24, 7, 5))).toBe("07:05");
+			expect(localShortTime(wallClock(2026, 8, 24, 23, 45))).toBe("23:45");
+			expect(localShortTime(wallClock(2026, 8, 24, 0, 0))).toBe("00:00");
+		});
+
+		it("agrees with shortTime for an instant converted by toLocal", () => {
+			expect(localShortTime(toLocal(LESSON_START_UTC, MACEIO))).toBe(
+				shortTime(LESSON_START_UTC, MACEIO),
+			);
 		});
 	});
 

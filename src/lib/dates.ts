@@ -1,8 +1,9 @@
-import { endOfDay, startOfDay } from "date-fns";
+import { endOfDay, format, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
 
 const SHORT_TIME_PATTERN = "HH:mm";
+const SHORT_DATE_PATTERN = "dd/MM/yyyy";
 
 export type UtcWindow = {
 	startsAfter: string;
@@ -33,6 +34,19 @@ export function shortTime(
 	return formatInTimeZone(utcIso, timeZone, SHORT_TIME_PATTERN, {
 		locale: ptBR,
 	});
+}
+
+/**
+ * Data no padrão dos campos de formulário (`24/09/2026`), lida dos campos de relógio local de `localDate`.
+ * Serve para a data que sai de um seletor ou de `toLocal`; um instante UTC da API passa antes por `toLocal`.
+ */
+export function localShortDate(localDate: Date): string {
+	return format(localDate, SHORT_DATE_PATTERN, { locale: ptBR });
+}
+
+/** Horário (`10:00`) lido dos campos de relógio local de `localDate`; para um instante UTC da API, use `shortTime`. */
+export function localShortTime(localDate: Date): string {
+	return format(localDate, SHORT_TIME_PATTERN, { locale: ptBR });
 }
 
 /** Lê os campos da data como horário de relógio local e devolve o instante em ISO 8601 UTC. */
