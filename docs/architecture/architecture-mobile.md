@@ -31,7 +31,7 @@ Este documento descreve **o interior do app**: navegação, telas, camadas, bibl
 
 O projeto já usa **kebab-case** (`placeholder-screen.tsx`, `types.gen.ts`). Manter. Componentes exportados continuam em `PascalCase`; o arquivo é kebab.
 
-> **Pendência de nome:** o repositório, o `name` do `package.json` e o `name` e `slug` do `app.json` usam `iara-mobile`; o `scheme` continua `professoresiamobile`. Decidir antes do primeiro build — `slug` e `scheme` são difíceis de mudar depois.
+> **Nomes:** o repositório, o `name` do `package.json` e o `name` e `slug` do `app.json` usam `iara-mobile`; o `scheme` é `iara`. O `slug` ficou preso ao projeto `@anabispo/iara-mobile` no EAS, e o `scheme` muda só com novo build nativo.
 
 ---
 
@@ -431,7 +431,7 @@ sequenceDiagram
 
 **Detalhes que costumam ser esquecidos:**
 
-- **`extra.eas.projectId` precisa existir no `app.json`.** Hoje não existe — sem ele, `getExpoPushToken` não funciona. Adicionar ao configurar o EAS.
+- **`extra.eas.projectId` precisa existir no `app.json`.** Sem ele, `getExpoPushToken` não funciona. Gravado pelo `eas init`.
 - **Adicionar o plugin `expo-notifications`** à lista de `plugins` do `app.json`.
 - **Pedir permissão depois do login, não na abertura.** Permissão pedida antes de o usuário entender o app é permissão negada — e no iOS, negada uma vez, só volta pelos ajustes do sistema.
 - **Registrar o token a cada login.** O backend faz `update_or_create` pelo token; ele muda em reinstalação e em troca de aparelho.
@@ -499,16 +499,16 @@ O `app.json` atual está no padrão do template. **O que falta antes do primeiro
   "expo": {
     "name": "Professores IA",              // hoje: "iara-mobile"
     "slug": "iara-mobile",
-    "scheme": "professoresiamobile",       // já existe — usado pelo deep link
-    "extra": { "eas": { "projectId": "..." } },   // FALTA — push não funciona sem
+    "scheme": "iara",                      // já existe — usado pelo deep link
+    "extra": { "eas": { "projectId": "..." } },   // já definido — push não funciona sem
     "plugins": [
       "expo-router",
       "expo-splash-screen",
       "expo-notifications",                // FALTA
       "expo-secure-store"                  // já adicionado
     ],
-    "ios": { "bundleIdentifier": "br.edu.cesmac.professoresia" },   // FALTA
-    "android": { "package": "br.edu.cesmac.professoresia" }         // FALTA
+    "ios": { "bundleIdentifier": "br.edu.cesmac.iara" },   // já definido
+    "android": { "package": "br.edu.cesmac.iara" }         // já definido
   }
 }
 ```
@@ -522,7 +522,7 @@ O `app.json` atual está no padrão do template. **O que falta antes do primeiro
 Sem loja de aplicativos.
 
 ```jsonc
-// eas.json — a criar
+// eas.json
 {
   "build": {
     "development": { "developmentClient": true, "distribution": "internal" },
@@ -596,20 +596,20 @@ Este repositório concentra o risco do projeto.
 ## 14. Checklist inicial
 
 - [ ] `name`, `slug` e nome da pasta alinhados (§0.2)
-- [ ] `bundleIdentifier` e `package` definidos e congelados
-- [ ] `extra.eas.projectId` no `app.json`
+- [x] `bundleIdentifier` e `package` definidos e congelados
+- [x] `extra.eas.projectId` no `app.json`
 - [ ] Plugins `expo-notifications` e `expo-secure-store` adicionados — só `expo-secure-store` está no `app.json`
 - [x] `strict: true` no `tsconfig.json`
 - [x] Grupos `(auth)` e `(app)` criados em `src/app/`
-- [ ] `@tanstack/react-query` instalado, provider montado com persistência — instalado; provider ainda não montado
+- [x] `@tanstack/react-query` instalado, provider montado com persistência
 - [ ] `bun run gen:api` gerando `src/api/types.gen.ts` e commitado — script e arquivo existem; falta o commit e rodar contra o backend no ar
-- [ ] `client.ts` com Bearer, tradução de erro e fila de refresh
+- [ ] `client.ts` com Bearer, tradução de erro e fila de refresh — a tradução de erro e o ponto de ligação do Bearer existem; token e fila de refresh ainda não
 - [ ] Tokens em `expo-secure-store`; cache em `AsyncStorage`
-- [ ] `src/lib/dates.ts` como único ponto de conversão UTC → local
+- [x] `src/lib/dates.ts` como único ponto de conversão UTC → local
 - [x] Tema em `tailwind.config.js` a partir de `constants/theme.ts` — os dois arquivos repetem os mesmos valores, e `theme.test.ts` confere a concordância
 - [ ] Login funcionando contra o backend local pelo IP da LAN
 - [ ] Registro de token de push após o login
-- [ ] `eas.json` criado e primeiro `eas build --profile preview` executado
+- [x] `eas.json` criado e primeiro `eas build --profile preview` executado
 - [x] CI com `biome ci` e `tsc --noEmit`
 - [x] `README` substituindo o template do `create-expo-app`
 
