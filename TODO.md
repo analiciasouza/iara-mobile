@@ -1,6 +1,6 @@
 # TODO — iara-mobile
 
-Pendências levantadas ao cruzar o design do app (`docs/design/`, páginas 1 a 11) com a API do backend e com o estado atual deste repositório. Levantamento de 5 de outubro de 2026, atualizado em 6 de outubro de 2026. Item resolvido fica marcado com `[x]`. As fases de implementação do app estão na [seção 6](#6-fases-de-implementação-do-app).
+Pendências levantadas ao cruzar o design do app (`docs/design/`, páginas 1 a 11) com a API do backend e com o estado atual deste repositório. Levantamento de 5 de outubro de 2026, atualizado em 8 de outubro de 2026. Item resolvido fica marcado com `[x]`. As fases de implementação do app estão na [seção 6](#6-fases-de-implementação-do-app).
 
 **Regra enquanto a API não muda:** o app segue o design. O que o design mostra e a API ainda não tem fica **mockado** no app, isolado em um ponto só do código, até o item correspondente da seção 1 ser resolvido no backend.
 
@@ -61,29 +61,32 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 ## 2. Decisões de design a confirmar
 
 - [ ] 2.1 Início: o que cada contador de "Atividade do dia" conta. Dois têm o mesmo rótulo "Planos"; um deveria ser "Aulas" ou "Atividades" (PDF, p. 17).
-- [ ] 2.2 Cores sem valor no PDF. Resolvido em parte: a usuária confirmou em 6 de outubro de 2026 o laranja (`destructive` e `status-error`, `#FD5E34`) e o verde claro (`surface-mint`, `#72CCC5`). As demais cores de `src/constants/theme.ts` que não estão no PDF foram medidas nas imagens das telas e seguem a confirmar (origem de cada uma em `.claude/skills/iara-app-ui/references/tokens.md`).
-- [ ] 2.3 Tipografia. Resolvido em parte: a usuária confirmou a família **Albert Sans** e o estilo do título do cabeçalho (peso 500, 20px, altura de linha 100%, espaçamento entre letras -0,41%, alinhado à direita). Os demais tamanhos e pesos seguem a confirmar. A referência a `Spline Sans` saiu do `tailwind.config.js`.
-- [ ] 2.4 Raios dos cards, campos e modais, a curva do cabeçalho e a escala de espaçamento.
-- [ ] 2.5 Biblioteca de ícones.
+- [ ] 2.2 Cores sem valor no PDF. Resolvido em parte: a usuária confirmou em 6 de outubro de 2026 o laranja (`destructive` e `status-error`, `#FD5E34`) e o verde claro (`surface-mint`, `#72CCC5`) e, em 8 de outubro de 2026, três cores novas: `neutral` `#535757` (botão cinza "Cancelar" do modal) e `border` `#E0E0E0` (borda dos campos e linha do topo da barra de abas), medidas no PDF, e `scrim` `#131B2E80` (a cor `text` a 50%, película dos modais). As demais cores de `src/constants/theme.ts` que não estão no PDF foram medidas nas imagens das telas e seguem a confirmar (origem de cada uma em `.claude/skills/iara-app-ui/references/tokens.md`).
+- [ ] 2.3 Tipografia. Resolvido para os primitivos. Vieram do Figma a família **Albert Sans** e o título do cabeçalho (peso 500, 20px, altura de linha 100%, espaçamento entre letras -0,41%, alinhado à direita). Em 8 de outubro de 2026 a usuária confirmou `title` 18/24 semibold, `body` 16/24 regular, `button` 16/20 semibold, `label` 14/20 medium, `input` 14/20 regular e `caption` 12/16 regular. Esses seis **não vêm do Figma**: o tamanho foi estimado pela altura das letras no PDF, calibrada no título de 20px, e a altura de linha é proposta. Estilo que as próximas telas exigirem fora desses segue a confirmar.
+- [x] 2.4 Raios, curva do cabeçalho e espaçamento, medidos no PDF e confirmados pela usuária em 8 de outubro de 2026: raio 8 no campo (`rounded-field`), 12 em card, bloco de formulário e modal (`rounded-card`) e pílula `rounded-full`; grupo `Sizes` de `theme.ts`: `field` 44, `button` 48, `tab-bar` 64, `tab-indicator` 44, `icon` 24, `header` 88 (abaixo da área segura), `header-curve` 20 e `touch` 44. No PDF a curva varia entre 17 (telas de Aulas) e 27 (Atividades). Escala de espaçamento inalterada; margem lateral das telas de 32 (`px-five`).
+- [x] 2.5 Ícones: Lucide (`lucide-react-native`) sobre `react-native-svg`, por decisão da usuária em 8 de outubro de 2026, com um import por ícone (`lucide-react-native/icons/<nome>`). O Lucide não tem lótus (2.20).
 - [ ] 2.6 Tela de detalhe do plano de aula gerado: não foi desenhada. Enquanto isso, a tela mostra conteúdo de exemplo com layout provisório (5.14).
 - [ ] 2.7 Destino depois do "Ok, Entendi." no aviso de plano sendo criado.
 - [ ] 2.8 Ações do menu (⋮) nos cards de plano.
 - [ ] 2.9 Exclusão de aula: o link diz "Cancelar ou Excluir", mas só o cancelamento tem confirmação desenhada.
 - [ ] 2.10 Agenda: destino de "Ver detalhes", se a seta avança semana ou mês, e se atividades entram em "Compromissos de hoje".
 - [ ] 2.11 Quando a tela "Ativar lembretes" aparece e quando volta depois de "Agora Não".
-- [ ] 2.12 Barra de abas só com ícones ou com rótulo de texto.
+- [x] 2.12 Barra de abas só com ícones, com rótulo acessível em cada aba (decisão da usuária em 8 de outubro de 2026).
 - [ ] 2.13 "Sobre o Aplicativo": os nomes ainda estão como "Nome".
 - [ ] 2.14 Tela de edição de atividade: o design mostra a ação "Editar", mas não a tela.
 - [ ] 2.15 Tema escuro: por enquanto só o claro. O `app.json` continua com `userInterfaceStyle: "automatic"`.
 - [ ] 2.16 Correções de texto da página 17 do PDF: "agenda", "permanecerá", "equilibrada", "escolhas", "você", "Equilíbrio", "Desenvolvedores"; segundo grupo do cadastro de atividade como "Data e horário"; data dos cards de aula igual à do seletor.
-- [ ] 2.17 Contraste: `text-muted` (`#B6B3C2`) sobre branco e branco sobre `primary` (`#0D9488`) parecem ficar abaixo de 4,5:1. É estimativa, não foi medido com ferramenta. Medir e, se confirmar, ajustar a cor com o design.
+- [ ] 2.17 Contraste, medido (WCAG 2.x) e resolvido em parte em 8 de outubro de 2026. `text-muted` `#B6B3C2` dava 2,06:1 sobre branco e 1,86:1 sobre `surface-form` e passou a `#6B6880` (5,36:1 e 4,86:1); branco sobre `primary` `#0D9488` dava 3,74:1, e `primary` passou a `#0B7F75` (4,88:1). O PDF documenta `#0D9488`: o app diverge dele de propósito. Continuam abaixo de 4,5:1 e sem troca, por decisão da usuária: branco sobre `destructive` `#FD5E34` (3,08:1) e texto `destructive` sobre branco. Ícone branco sobre o círculo `accent` da aba ativa dá 3,00:1, no limite exigido para ícone.
 - [ ] 2.18 Agenda: se a semana começa no domingo ou na segunda. Por isso `src/lib/dates.ts` ainda não tem uma função de "janela da semana".
+- [ ] 2.19 Estados que o design não desenhou e a Fase 2 entregou com visual provisório: desabilitado e pressionado (botão) e foco, erro e desabilitado (caixa do campo) não mudam a aparência, e o botão desabilitado parece habilitado; `Skeleton` usa a cor `border`, é estático e tem alturas emprestadas do espaçamento; o aviso sem conexão usa fundo `status-warning`; a lista aberta do `SelectField` abre em cartão centralizado, e não há como limpar a seleção de um campo opcional; o modal do seletor de data e hora no iOS ("Confirmar"/"Cancelar") é desenho próprio.
+- [ ] 2.20 Diferenças entre os componentes da Fase 2 e o PDF: aba Bem-Estar com o ícone `sprout` no lugar do lótus; círculo branco com sombra da aba Início inativa não feito; chip de filtro selecionado com texto `text` sobre `accent` (5,71:1; o PDF usa branco, 3,00:1); `ConfirmModal` em cartão `surface-form` sobre película `scrim` escura, sem desfoque e sem `expo-blur` (decisão da usuária em 8 de outubro de 2026; o PDF mostra fundo claro desfocado), com ícone de 24px (o PDF mostra bem maior), mensagem na cor `text` (o PDF parece mais claro) e botões sem sombra; variante `text` do `Button` só em `primary` (o PDF tem botões de texto em `error`, `destructive` e `link`); seta do `SelectField` sempre `chevron-down` (o PDF alterna com triângulo); borda `border` sobre branco com contraste de cerca de 1,3:1 como contorno de campo.
+- [ ] 2.21 Moldura e mensagens: no `CurvedHeader` o conteúdo extra fica abaixo da linha do título, e o avatar da IARA ao lado da seta ("Criar Plano com IARA") vai exigir outro espaço; o `Screen` não aplica espaçamento vertical entre a curva e o conteúdo (valor não definido); a barra de status clara é declarada dentro do `CurvedHeader`, e as telas de autenticação precisarão declarar a escura; os textos de `src/lib/api-error-message.ts` por `code` são do app (só o de `RATE_LIMITED` vem de `architecture-mobile.md`), e a mensagem do backend tem precedência sobre eles.
 
 ## 3. Divergências entre documentos
 
 - [ ] 3.1 Vídeo e PDF de bem-estar: o design mostra player e prévia dentro do app; `architecture-mobile.md` §7.3 manda abrir no visualizador do sistema.
 - [x] 3.2 Testes: o `CLAUDE.md` exige 90% de cobertura por arquivo novo; `architecture-mobile.md` §12 dizia para testar só onde há lógica. A §12 agora registra que vale a §5 do `CLAUDE.md`.
-- [ ] 3.3 Nomes das rotas novas em `architecture-mobile.md` §2 (`lessons/`, `activities/`, `profile/settings`, `profile/about`, `enable-reminders` e as três de recuperação de senha): são proposta, a confirmar na implementação.
+- [ ] 3.3 Nomes das rotas de `architecture-mobile.md` §2. As pastas das abas (`lesson-plans/`, `schedule/`, `wellbeing/` e `profile/`) foram criadas na Fase 2 com os nomes do documento. As demais (`lessons/`, `activities/`, `profile/settings`, `profile/about`, `enable-reminders` e as três de recuperação de senha) seguem como proposta, a confirmar na implementação.
 - [ ] 3.4 Nome do repositório: agora é `iara-mobile` (pasta, `package.json` e `app.json`). O `CLAUDE.md` e o `architecture-core.md` do repositório `iara-web` ainda dizem `professor-ia-mobile`. O `scheme` do `app.json` passou a `iara` em 7 de outubro de 2026.
 - [ ] 3.5 `docs/claude-code-agents-guide.md` §9 descreve agentes `backend` e `frontend` e três skills de git; aqui os agentes são `git`, `docs` e `mobile`, e o `git` tem seis skills de referência.
 - [ ] 3.6 A skill `/git` (`.claude/skills/git/SKILL.md`) cita a branch `homolog`, que não existe neste repositório.
@@ -102,23 +105,26 @@ Conferido contra o schema OpenAPI gerado no repositório `iara-web`. Cada item �
 
 ## 5. Código e configuração do app
 
-- [x] 5.1 Template do Expo removido de `src/`. Ficou o esqueleto: layouts raiz, `(auth)` e `(app)`, as rotas `login` e `index` com tela provisória, `components/ui/placeholder-screen.tsx` e `constants/theme.ts`.
+- [x] 5.1 Template do Expo removido de `src/`. Ficou o esqueleto: layouts raiz, `(auth)` e `(app)`, as rotas `login` e `index` com tela provisória, `components/ui/placeholder-screen.tsx` e `constants/theme.ts`. Era o estado ao fim da remoção; o atual está em 5.4.
 - [x] 5.2 `tailwind.config.js` e `src/constants/theme.ts` têm os tokens do design, com os mesmos valores (conferido em `src/constants/theme.test.ts`).
 - [x] 5.3 Pacotes de `architecture-mobile.md` §1 instalados, mais `@tanstack/react-query-persist-client` e `@hookform/resolvers`. Nenhum deles é usado em `src/` ainda.
-- [ ] 5.4 `src/api/` tem `types.gen.ts`, `client.ts` e `query-keys.ts`, e `src/lib/` tem `dates.ts` e `query-client.ts`; não existem `src/auth/`, `src/push/` nem os hooks de recurso. Em `src/app/` existem os grupos `(auth)` e `(app)` com `login.tsx` e `index.tsx`; as demais rotas de §2 da arquitetura ainda não foram criadas.
+- [ ] 5.4 Estado de `src/` em 8 de outubro de 2026. `api/`: `types.gen.ts`, `client.ts` e `query-keys.ts`. `lib/`: `dates.ts` (agora com `localShortDate` e `localShortTime`), `query-client.ts` e `api-error-message.ts`, único ponto que traduz `ApiError` em mensagem de tela. `hooks/`: `use-is-online.ts` e `use-ios-announcement.ts`. `components/`: `tab-bar.tsx`, `curved-header.tsx`, `screen.tsx`, `component-showcase.tsx` (5.18) e os primitivos de `ui/`, listados em `.claude/skills/iara-app-ui/references/components.md`. `app/`: `(auth)/login.tsx` e, em `(app)/`, o layout de abas, `index.tsx` e as pastas `lesson-plans/`, `schedule/`, `wellbeing/` e `profile/`, cada uma com `_layout.tsx` de pilha e `index.tsx`. Não existem `src/auth/`, `src/push/`, `src/mocks/`, os hooks de recurso nem as demais rotas de §2 da arquitetura.
 - [x] 5.5 Script `gen:api` criado e `src/api/types.gen.ts` gerado. O arquivo fica fora do Biome (`biome.json`).
 - [ ] 5.6 Itens de configuração do `app.json` e do EAS: ver o checklist de `architecture-mobile.md` §14. Feitos em 7 de outubro de 2026: `projectId` (projeto `@anabispo/iara-mobile` no EAS), `bundleIdentifier`, `package` e `eas.json`. Falta o plugin `expo-notifications` (fase 10). O perfil `development` do `eas.json` exige `expo-dev-client`, que ainda não é dependência do projeto.
-- [ ] 5.7 A barra de cinco abas ainda não existe: `src/app/(app)/_layout.tsx` é um `Stack`. Ao criá-la, confirmar que o componente escolhido permite o círculo da aba ativa do design.
+- [x] 5.7 Barra de cinco abas criada em 8 de outubro de 2026: `src/app/(app)/_layout.tsx` usa `Tabs` do `expo-router` com o `TabBar` próprio (`src/components/tab-bar.tsx`) na prop `tabBar`, o que permite o círculo da aba ativa. O círculo é `accent` (`#17A4B2`), não `primary`, como medido nas telas do PDF. Cada pasta de aba tem um `_layout.tsx` de pilha, para as telas de segundo nível manterem a aba de origem ativa.
 - [ ] 5.8 O PDF de design não está versionado, por decisão da usuária, e o nome do arquivo tem espaços (`IARA design app e gerenciador web.pdf`); no repositório web ele se chama `iara-design.pdf`.
 - [x] 5.9 `README.md` do template substituído.
 - [x] 5.10 Fonte **Albert Sans** instalada (`@expo-google-fonts/albert-sans`) e carregada no layout raiz, nos pesos 400, 500, 600 e 700. Falta conferir a renderização em aparelho ou emulador.
 - [ ] 5.11 `bun run gen:api` ainda não foi executado contra o backend no ar. O `types.gen.ts` atual veio de um schema exportado offline no repositório web (`manage.py spectacular`, branch `docs/todo-frontend-status`); gerar de novo quando a API estiver acessível.
 - [ ] 5.12 Ícone, splash e imagens de `assets/` ainda são do template do Expo (`icon.png`, `splash-icon.png`, `expo.icon`, `react-logo*.png`, `expo-logo.png`, `tabIcons/` e outros), assim como as cores de fundo do ícone e do splash no `app.json`.
-- [ ] 5.13 Dependências herdadas do template que nenhum arquivo de `src/` importa hoje: `@expo/ui`, `expo-constants`, `expo-device`, `expo-font`, `expo-glass-effect`, `expo-image`, `expo-linking`, `expo-status-bar`, `expo-symbols`, `expo-system-ui`, `expo-web-browser`, `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`. Decidir quais ficam (a arquitetura prevê algumas; outras podem ser exigidas pelo Expo Router). Remover depende de autorização.
+- [ ] 5.13 Dependências herdadas do template que nenhum arquivo de `src/` importa hoje: `@expo/ui`, `expo-constants`, `expo-device`, `expo-glass-effect`, `expo-image`, `expo-linking`, `expo-symbols`, `expo-system-ui`, `expo-web-browser`, `react-native-gesture-handler`, `react-native-reanimated`, `react-native-worklets`. Saíram da lista por terem import em `src/`: `expo-font` (layout raiz) e `expo-status-bar` (`CurvedHeader`). Decidir quais ficam (a arquitetura prevê algumas; outras podem ser exigidas pelo Expo Router). Remover depende de autorização.
 - [ ] 5.14 Geração de plano de aula mockada no app, por decisão da usuária em 6 de outubro de 2026: o envio de "Criar Plano com IARA", o acompanhamento do status e o detalhe do plano usam dado de exemplo em `src/mocks/` e não chamam a API. Falta integrar com `POST /lesson-plans/`, o polling de `architecture-mobile.md` §7.1 e `GET /lesson-plans/{id}/`; a integração depende dos itens de 1.3 (`duration_minutes` e `notes` obrigatórios, formato de `content`).
 - [x] 5.15 Detecção de rede: `@react-native-community/netinfo` instalado com autorização da usuária em 6 de outubro de 2026 e ligado ao `onlineManager` em `src/lib/query-client.ts`. Sem rede a busca fica pausada e o cache continua legível; ao reconectar, ela roda de novo. Estado de rede desconhecido conta como online, e `isInternetReachable` é ignorado, porque a API pode estar em rede local sem internet.
 - [ ] 5.16 Pendências da base da Fase 1, a resolver nas fases que as usam: `apiRequest` não aceita `AbortSignal`; `focusManager` não está ligado ao `AppState` (a pausa do polling em background depende disso); `query-keys.ts` só tem as quatro chaves de `architecture-mobile.md` §8; `clearPersistedCache()` com o provider montado deixa um cache vazio regravado na mesma chave; o envelope de erro é validado de forma estrita (`code` fora dos seis de `architecture-core.md` §7.9 ou `details` fora de `{ campo: string[] }` vira `UNEXPECTED_RESPONSE`).
 - [ ] 5.17 A base da Fase 1 só rodou no Jest. Falta conferir em aparelho ou emulador (fuso do aparelho via `Intl` no Hermes) e contra o backend no ar (formato real do erro). A detecção de rede usa módulo nativo: só entra no app depois de um novo build nativo, e o comportamento ao desligar e religar a rede não foi conferido. Os tempos de cache em `src/lib/query-client.ts` (1 minuto de `staleTime`, 7 dias de cache persistido, 2 tentativas) foram confirmados pela usuária em 6 de outubro de 2026.
+- [ ] 5.18 Vitrine provisória de componentes na aba Perfil (`src/components/component-showcase.tsx`, exibida por `src/app/(app)/profile/index.tsx`): existe só para a conferência visual da Fase 2 e sai quando a tela Meu Perfil for implementada (fase 9). Para abrir: `bun run android` (ou `bun run start`) e tocar na aba Perfil, a última.
+- [ ] 5.19 A Fase 2 só rodou no Jest, mais um `expo export --platform android` que fechou o bundle: nada foi visto em aparelho ou emulador. Falta conferir a aparência (as classes NativeWind não viram estilo no Jest), a curva do cabeçalho, os seletores nativos de data e hora, o teclado com `KeyboardAvoidingView` no Android (se não ficar bom, a alternativa `react-native-keyboard-controller` é dependência nova e exige aprovação), a área segura, o leitor de tela e a fonte ampliada. `react-native-svg` e `@react-native-community/datetimepicker` são módulos nativos: só entram no APK com novo build do EAS, e o APK atual não os tem. O config plugin do datetimepicker ficou fora do `app.json` (só serve para tematizar o diálogo no Android).
+- [ ] 5.20 Pendências técnicas da Fase 2: `enable-reminders.tsx` direto em `(app)/` seria rota irmã das abas (barra visível, nenhuma aba selecionada), e a estrutura fica para decidir na fase 10; quando houver telas de segundo nível, definir `initialRouteName` nas pilhas das abas, para o voltar de um deep link cair na lista; o efeito de anúncio de erro de `src/components/ui/field-shell.tsx` duplica o hook `src/hooks/use-ios-announcement.ts` e deve ser unificado; o ícone de lixeira no Lucide 1.53 é `trash` (não existe `trash-2`).
 
 ## 6. Fases de implementação do app
 
@@ -135,7 +141,7 @@ Plano de 6 de outubro de 2026. Item sem `[x]` é **planejado**, ainda não imple
 | Fase | Entrega | Estado |
 |---|---|---|
 | 1 | Base técnica e primeiro build | Concluída em 7 de outubro de 2026 |
-| 2 | Layout e componentes base | Não iniciada |
+| 2 | Layout e componentes base | Concluída em 8 de outubro de 2026 |
 | 3 | Sessão e login | Não iniciada |
 | 4 | Bem-Estar | Não iniciada |
 | 5 | Planos de aula | Não iniciada |
@@ -166,7 +172,7 @@ O que toda tela com dado vai usar, sem tela nova.
 - [x] Identificadores do app definidos e congelados no `app.json` em 7 de outubro de 2026, por escolha da usuária: `package` do Android e `bundleIdentifier` do iOS são `br.edu.cesmac.iara`, e o `scheme` é `iara`. Mudar o `package` depois do primeiro build faz o Android tratar como outro app.
 - [x] `eas.json` criado e primeiro `eas build -p android --profile preview` concluído no projeto `@anabispo/iara-mobile`, sem erro de configuração e em cerca de 19 minutos, sem espera perceptível em fila. Um segundo build, do commit `c5edd85`, já traz o `scheme` `iara` e as dependências atualizadas, e levou cerca de 18 minutos; é o APK que vale. Nenhum dos dois foi instalado em aparelho (5.17). Sem `EXPO_PUBLIC_API_BASE_URL`, que não vai para o EAS pelo `.env`: configurar no EAS antes de um build que fale com o backend.
 
-O próximo build só é obrigatório na fase 10 (push exige build em aparelho físico) e na fase 11 (APK final); a detecção de rede também só vale em build nativo.
+O próximo build só é obrigatório na fase 10 (push exige build em aparelho físico) e na fase 11 (APK final); a detecção de rede e os módulos nativos da Fase 2 (5.19) também só valem em build nativo.
 
 **Depende de:** 3.4 e 5.6 (identificadores e projeto no EAS). Pendências que a fase deixou: 1.3 e 1.4 (schema), 1.7, 2.18, 5.16 e 5.17.
 
@@ -174,13 +180,15 @@ O próximo build só é obrigatório na fase 10 (push exige build em aparelho f�
 
 A moldura do design e as peças que as telas repetem.
 
-- [ ] `TabBar`: cinco abas em `src/app/(app)/_layout.tsx`, com o círculo da aba ativa (5.7).
-- [ ] Rotas das cinco abas criadas com tela provisória.
-- [ ] `CurvedHeader` e `Screen`: cabeçalho curvo e moldura com área segura (`references/layout.md`).
-- [ ] Primitivos de `references/components.md` em `src/components/ui/`: `Button`, `TextField`, `PasswordField`, `SelectField`, `DateField`, `TimeField`, `Chip`, `IconButton`, `ConfirmModal`, `EmptyState` e `SectionTitle`.
-- [ ] Estados de tela que faltam nos primitivos: carregando, erro e sem conexão.
+**Feito em 8 de outubro de 2026**, na branch `feat/phase-2-layout`. `bunx biome check .`, `bunx tsc --noEmit` e `bun run test:coverage` passam, com 35 suítes, 446 testes e 100% de cobertura em todos os arquivos de `src/`. Só rodou no Jest (5.19). Dependências novas, aprovadas pela usuária: `lucide-react-native`, `react-native-svg` e `@react-native-community/datetimepicker`.
 
-**Depende de:** 2.3, 2.4, 2.5, 2.12 e 2.17. A biblioteca de ícones é dependência nova e precisa de aprovação.
+- [x] `TabBar`: cinco abas em `src/app/(app)/_layout.tsx`, só com ícones, com o círculo `accent` na aba ativa (5.7).
+- [x] Rotas das cinco abas criadas. Início, Planos de Aula, Agenda e Bem-Estar mostram a tela provisória; Perfil mostra a vitrine provisória de componentes (5.18).
+- [x] `CurvedHeader` e `Screen`: cabeçalho curvo em SVG e moldura com área segura, rolagem e teclado (`references/layout.md`).
+- [x] Primitivos de `references/components.md` em `src/components/ui/`: `Button`, `TextField`, `PasswordField`, `SelectField`, `DateField`, `TimeField` (os dois com seletor nativo), `Chip`, `IconButton`, `ConfirmModal`, `EmptyState` e `SectionTitle`.
+- [x] Estados de tela: `LoadingState` com `Skeleton`, `ErrorState` e `OfflineNotice`, mais `useIsOnline` e `apiErrorMessage`.
+
+**Depende de:** 2.3, 2.4, 2.5, 2.12 e 2.17, respondidas em 8 de outubro de 2026. Pendências que a fase deixou: 2.2, 2.3, 2.17, 2.19 a 2.21 e 5.18 a 5.20.
 
 ### Fase 3 — Sessão e login
 
@@ -252,7 +260,7 @@ Primeiro recurso real, só de leitura: valida a camada de API de ponta a ponta.
 Telas que juntam o que as fases anteriores já buscam.
 
 - [ ] Início: saudação, "Criar Plano com IARA", "Planos recentes", "Cuide-se" e "Atividade do dia".
-- [ ] Meu Perfil: nome, e-mail e "Histórico".
+- [ ] Meu Perfil: nome, e-mail e "Histórico", no lugar da vitrine provisória (5.18).
 - [ ] Configurações: versão lida da configuração do Expo e "Sair".
 - [ ] Sobre o Aplicativo.
 
@@ -268,7 +276,7 @@ Telas que juntam o que as fases anteriores já buscam.
 - [ ] Desregistro do aparelho no logout.
 - [ ] Development build com push conferido em aparelho físico.
 
-**Depende de:** 2.11; projeto no EAS (fase 1).
+**Depende de:** 2.11; 5.20 (lugar da rota `enable-reminders`); projeto no EAS (fase 1).
 
 ### Fase 11 — Fechamento e entrega
 

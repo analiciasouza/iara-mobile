@@ -1,44 +1,83 @@
 # Componentes recorrentes do app IARA
 
-Fonte: PDF de design, páginas 2 a 11. Os nomes são proposta, em inglês e `PascalCase` (arquivo em `kebab-case`). ⚠️ = a confirmar.
+Fonte: PDF de design, páginas 2 a 11, e o código em `src/components/`. Os nomes são em inglês e `PascalCase` (arquivo em `kebab-case`). ⚠️ = a confirmar. Em caso de diferença entre esta referência e o código, vale o código.
 
-Primitivos ficam em `src/components/ui/`; componentes de domínio em `src/components/`. Bloco visual que aparece pela segunda vez vira componente; variação visual vira `variant`, não componente novo.
+Primitivos ficam em `src/components/ui/`; componentes de layout e de domínio em `src/components/`. Bloco visual que aparece pela segunda vez vira componente; variação visual vira `variant`, não componente novo.
 
-## Já existem
+## Situação
 
-Os componentes do template do Expo foram removidos. Hoje `src/components/` só tem:
-
-| Arquivo | Situação |
+| Grupo | Situação |
 |---|---|
-| `ui/placeholder-screen.tsx` | Tela provisória ("Tela em construção.") usada pelas rotas ainda não implementadas |
+| Primitivos, estados de tela, `TabBar`, `CurvedHeader` e `Screen` | **Existem** desde a Fase 2 (8 de outubro de 2026), todos com teste ao lado |
+| `HomeHeader` e os componentes de domínio | **Planejados**: nenhum existe ainda |
 
-Os componentes das tabelas abaixo são planejados: nenhum existe ainda.
+Nada disto foi visto em aparelho ou emulador: os componentes só rodaram no Jest (`TODO.md` 5.19). As pendências de design de cada um estão em `TODO.md` 2.19 a 2.21.
 
 ## Primitivos (`src/components/ui/`)
 
-| Componente | Descrição | Onde aparece |
+| Componente | Arquivo | Props principais | O que faz |
+|---|---|---|---|
+| `Button` | `button.tsx` | `label`, `onPress`, `variant`, `disabled`, `loading` | Pílula de altura mínima `button`, na largura do contêiner. `variant`: `primary` (padrão), `outline`, `destructive`, `destructive-outline` ("Sair"), `neutral` (cinza, "Cancelar" do modal) e `text` (só texto, em `primary`). `loading` troca o rótulo pelo indicador de progresso e bloqueia o toque |
+| `IconButton` | `icon-button.tsx` | `icon`, `accessibilityLabel` (obrigatório), `onPress`, `color`, `disabled` | Só ícone, de 24px, com área de toque de 44pt. `color` é um token de cor (padrão `text`) |
+| `TextField` | `text-field.tsx` | `label`, `required`, `optional`, `error`, `variant`, `trailing`, `ref` e as props de `TextInput` | Rótulo acima, caixa e mensagem de erro abaixo. `variant`: `outlined` (padrão; fundo branco com borda `border`, para blocos `surface-form`) e `filled` (fundo `surface-input`, das telas de autenticação) |
+| `PasswordField` | `password-field.tsx` | As de `TextField`, menos `secureTextEntry` e `trailing` | `TextField` com olho para mostrar e ocultar a senha; sem maiúscula automática nem corretor |
+| `SelectField` | `select-field.tsx` | `label`, `required`, `optional`, `error`, `options` (`{ label, value }`), `value` (ou `null`), `onChange`, `placeholder`, `disabled` | Caixa com `chevron-down`; abre a lista de opções em cartão centralizado, com marca de seleção |
+| `DateField` | `date-field.tsx` | `label`, `required`, `optional`, `error`, `value` (`Date` ou `null`), `onChange`, `placeholder`, `disabled` | Caixa com ícone de calendário que abre o seletor **nativo** de data. Mostra o valor com `localShortDate` |
+| `TimeField` | `time-field.tsx` | As mesmas de `DateField` | Caixa com ícone de relógio que abre o seletor nativo de hora. Mostra o valor com `localShortTime` |
+| `Chip` | `chip.tsx` | `variant` e `label`; `filter` pede `selected` e `onPress`; `status` pede `tone` | Pílula pequena. `filter`: selecionável (`chip-neutral`, ou `accent` quando selecionado); `status`: `tone` `success`, `warning` ou `error`; `tag`: categoria (`chip-tag`). O texto é sempre `text` |
+| `ConfirmModal` | `confirm-modal.tsx` | `visible`, `title`, `message`, `icon`, `iconColor`, `primaryAction`, `secondaryAction`, `onRequestClose` | Cartão centralizado com ícone opcional, título, texto e ações. `primaryAction` aceita `variant` `primary` ou `destructive` e `loading`; `secondaryAction` é sempre `neutral` |
+| `EmptyState` | `empty-state.tsx` | `message`, `action` (`{ label, onPress }`) | Mensagem centralizada e ação opcional |
+| `SectionTitle` | `section-title.tsx` | `title` | Título de bloco, no estilo `title`, com papel de cabeçalho |
+| `PlaceholderScreen` | `placeholder-screen.tsx` | `title` | Tela provisória ("Tela em construção.") das rotas ainda não implementadas |
+
+`DateField` e `TimeField` entregam uma `Date` com os campos do relógio local. A conversão para UTC é de `src/lib/dates.ts`, feita por quem envia à API.
+
+### Estados de tela
+
+| Componente | Arquivo | Props | O que faz |
+|---|---|---|---|
+| `LoadingState` | `loading-state.tsx` | `label` (padrão "Carregando"), `children` | Estado de carregando com um único anúncio acessível. Sem `children`, mostra três `Skeleton` em bloco |
+| `Skeleton` | `skeleton.tsx` | `shape`: `block` (padrão) ou `line` | Bloco estático que guarda o lugar do conteúdo; usar dentro de `LoadingState` |
+| `ErrorState` | `error-state.tsx` | `message`, `onRetry` (obrigatório), `retryLabel` (padrão "Tentar novamente"), `retrying` | Mensagem de erro e botão de nova tentativa |
+| `OfflineNotice` | `offline-notice.tsx` | Nenhuma | Aviso fixo de que o conteúdo pode estar desatualizado e de que criar ou editar exige conexão |
+
+Apoio a esses estados, fora de `components/`:
+
+- `src/lib/api-error-message.ts` — `apiErrorMessage(error)` é o único ponto que transforma um erro em texto de tela. A mensagem do backend tem precedência; sem ela, vale o texto do app para o `code`. O `message` de `ErrorState` vem daqui.
+- `src/hooks/use-is-online.ts` — `useIsOnline()` lê a rede do `onlineManager` do TanStack Query; estado desconhecido conta como online. A tela decide quando mostrar o `OfflineNotice`.
+- `src/hooks/use-ios-announcement.ts` — anuncia no leitor de tela do iOS uma mensagem que apareceu sem ação do usuário.
+
+### Internos
+
+Base de outros primitivos. Tela não importa estes arquivos direto.
+
+| Arquivo | Exporta | Quem usa |
 |---|---|---|
-| `Button` | Pílula, largura do conteúdo. `variant`: `primary` (fundo `primary`), `outline` (contorno), `destructive` (fundo `destructive`), `destructive-outline` ("Sair"), `neutral` (cinza, "Cancelar" do modal), `text` (só texto) | Todas as telas |
-| `TextField` | Rótulo acima, campo com fundo `surface-form`, mensagem de erro abaixo | Formulários |
-| `PasswordField` | `TextField` com ícone de olho para mostrar/ocultar | Login, Nova senha |
-| `SelectField` | Campo com seta, abre lista de opções | Turma, "Vincular Plano de aula", "Vincular a uma aula" |
-| `DateField` / `TimeField` | Campo com ícone de calendário ou relógio. ⚠️ Seletor nativo ou próprio não definido | Aulas, Atividades |
-| `Chip` | Pílula pequena. `variant`: `filter` (selecionável), `status`, `tag` (categoria) | Filtros, status do plano, categoria de bem-estar |
-| `IconButton` | Só ícone, com área de toque de 44pt e rótulo acessível | Voltar, lápis, lixeira, olho, sino, lupa, "+" |
-| `ConfirmModal` | Cartão centralizado sobre conteúdo desfocado, título, texto e ação | Confirmações e avisos |
-| `EmptyState` | Mensagem e ação opcional | Listas vazias |
-| `SectionTitle` | Título de bloco ("Planos recentes", "Cuide-se", "Compromissos de hoje") | Início, Agenda, Bem-Estar |
+| `field-shell.tsx` | `FieldShell` (rótulo, asterisco, "(opcional)" e erro), `FIELD_BOX_CLASS` (caixa `outlined` e `filled`) e `fieldAccessibilityProps` | `TextField`, `SelectField`, `DateTimeField` |
+| `modal-card.tsx` | `ModalCard`: cartão `surface-form` centralizado sobre a película `scrim`; `onBackdropPress` opcional fecha ao tocar fora | `ConfirmModal`, lista do `SelectField`, seletor de data e hora no iOS |
+| `date-time-field.tsx` | `DateTimeField`: campo que abre o seletor nativo (`@react-native-community/datetimepicker`). No Android é o diálogo do sistema; no iOS, a roda dentro de um `ModalCard` com "Confirmar" e "Cancelar" | `DateField`, `TimeField` |
+
+### Limites conhecidos
+
+- Desabilitado, pressionado, foco e erro na caixa do campo **não mudam a aparência**: o design não os define. Esses estados só mudam o comportamento e o estado de acessibilidade ⚠️.
+- `Skeleton` usa a cor `border`, não tem animação e tem alturas emprestadas do espaçamento; `OfflineNotice` usa fundo `status-warning`. O design não desenhou carregando, erro nem sem conexão ⚠️.
+- `SelectField` não tem como limpar a seleção de um campo opcional, e a lista aberta não foi desenhada ⚠️.
+- `Button` `text` só existe em `primary`; o PDF tem botões de texto em `error`, `destructive` e `link` ⚠️.
+- `ConfirmModal` usa ícone de 24px (o PDF mostra maior) e não tem sombra nos botões ⚠️.
 
 ## Layout (`src/components/`)
 
-| Componente | Descrição |
-|---|---|
-| `CurvedHeader` | Cabeçalho `primary-dark` de borda curva: voltar à esquerda, título à direita, área opcional para conteúdo extra (avatar, seletor de data, perfil) |
-| `HomeHeader` | Variante da aba Início: saudação, sino e contadores |
-| `TabBar` | Cinco abas, círculo `primary` na ativa |
-| `Screen` | Moldura com área segura, rolagem e folga para a barra de abas |
+| Componente | Arquivo | Situação | Descrição |
+|---|---|---|---|
+| `TabBar` | `tab-bar.tsx` | Existe | Cinco abas só com ícones, círculo `accent` na ativa. Recebe `state` e `navigation` da prop `tabBar` de `Tabs` |
+| `CurvedHeader` | `curved-header.tsx` | Existe | Cabeçalho `primary-dark` de borda curva. Props: `title`, `onBackPress` (sem ela, a seta não aparece) e `children`, exibido abaixo da linha do título |
+| `Screen` | `screen.tsx` | Existe | Moldura de tela. Props: `header`, `scrollable` (padrão `true`) e `children`. Trata área segura, rolagem e teclado |
+| `ComponentShowcase` | `component-showcase.tsx` | Provisório | Vitrine dos componentes da Fase 2, exibida na aba Perfil. Sai na Fase 9 (`TODO.md` 5.18); não reutilizar |
+| `HomeHeader` | — | Planejado | Variante da aba Início: saudação, sino e contadores |
 
-## Domínio (`src/components/`)
+Medidas e comportamento de `TabBar`, `CurvedHeader` e `Screen` estão em [`layout.md`](./layout.md).
+
+## Domínio (`src/components/`) — planejados
 
 | Componente | Descrição | Dados |
 |---|---|---|
@@ -64,3 +103,4 @@ Os componentes das tabelas abaixo são planejados: nenhum existe ainda.
 3. Componente não busca dado: recebe por `props`. Quem chama a API é o hook da tela (skill `mobile-api-layer`).
 4. Componente não formata data: recebe o texto pronto ou usa `src/lib/dates.ts`.
 5. Componente que o design não mostra não é criado por antecipação.
+6. Ícone vem do Lucide, um import por ícone (`lucide-react-native/icons/<nome>`): ver `tokens.md`.
