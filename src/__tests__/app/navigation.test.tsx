@@ -2,20 +2,34 @@ import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
 const APP_DIRECTORY = "./src/app";
 
+// `header` é o título da tela que a aba abre; só difere do rótulo da aba no Perfil, que por
+// enquanto mostra a vitrine provisória de componentes (TODO.md 5.18).
 const TABS = [
-	{ label: "Início", pathname: "/", segments: ["(app)"] },
+	{ label: "Início", header: "Início", pathname: "/", segments: ["(app)"] },
 	{
 		label: "Planos de Aula",
+		header: "Planos de Aula",
 		pathname: "/lesson-plans",
 		segments: ["(app)", "lesson-plans"],
 	},
-	{ label: "Agenda", pathname: "/schedule", segments: ["(app)", "schedule"] },
+	{
+		label: "Agenda",
+		header: "Agenda",
+		pathname: "/schedule",
+		segments: ["(app)", "schedule"],
+	},
 	{
 		label: "Bem-Estar",
+		header: "Bem-Estar",
 		pathname: "/wellbeing",
 		segments: ["(app)", "wellbeing"],
 	},
-	{ label: "Perfil", pathname: "/profile", segments: ["(app)", "profile"] },
+	{
+		label: "Perfil",
+		header: "Componentes",
+		pathname: "/profile",
+		segments: ["(app)", "profile"],
+	},
 ];
 const SECOND_LEVEL_TABS = TABS.filter(({ pathname }) => pathname !== "/");
 
@@ -69,13 +83,13 @@ describe("app navigation", () => {
 
 	it.each(SECOND_LEVEL_TABS)(
 		"opens the $label screen when its tab is pressed",
-		async ({ label, pathname, segments }) => {
+		async ({ label, header, pathname, segments }) => {
 			const router = renderRouter(APP_DIRECTORY);
 			await router;
 
 			await fireEvent.press(screen.getByRole("tab", { name: label }));
 
-			expect(screen.getByRole("header", { name: label })).toBeOnTheScreen();
+			expect(screen.getByRole("header", { name: header })).toBeOnTheScreen();
 			expect(selectedTabLabels()).toEqual([label]);
 			expect(router.getPathname()).toBe(pathname);
 			expect(router.getSegments()).toEqual(segments);
@@ -95,10 +109,10 @@ describe("app navigation", () => {
 
 	it.each(SECOND_LEVEL_TABS)(
 		"opens at $pathname with the $label tab selected",
-		async ({ label, pathname, segments }) => {
+		async ({ label, header, pathname, segments }) => {
 			const route = await openApp(pathname);
 
-			expect(screen.getByRole("header", { name: label })).toBeOnTheScreen();
+			expect(screen.getByRole("header", { name: header })).toBeOnTheScreen();
 			expect(selectedTabLabels()).toEqual([label]);
 			expect(route).toEqual({ pathname, segments });
 		},
