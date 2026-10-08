@@ -1,6 +1,33 @@
-import { renderRouter, screen } from "expo-router/testing-library";
+import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
 
 const APP_DIRECTORY = "./src/app";
+
+const TABS = [
+	{ label: "Início", pathname: "/", segments: ["(app)"] },
+	{
+		label: "Planos de Aula",
+		pathname: "/lesson-plans",
+		segments: ["(app)", "lesson-plans"],
+	},
+	{ label: "Agenda", pathname: "/schedule", segments: ["(app)", "schedule"] },
+	{
+		label: "Bem-Estar",
+		pathname: "/wellbeing",
+		segments: ["(app)", "wellbeing"],
+	},
+	{ label: "Perfil", pathname: "/profile", segments: ["(app)", "profile"] },
+];
+const SECOND_LEVEL_TABS = TABS.filter(({ pathname }) => pathname !== "/");
+
+function tabLabels() {
+	return screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel);
+}
+
+function selectedTabLabels() {
+	return screen
+		.getAllByRole("tab", { selected: true })
+		.map((tab) => tab.props.accessibilityLabel);
+}
 
 // Com a Testing Library 14 o `renderRouter` devolve uma promise, e é nela que o Expo Router
 // pendura `getPathname` e `getSegments`: por isso o retorno é guardado antes do `await`.
@@ -26,5 +53,60 @@ describe("app navigation", () => {
 			pathname: "/login",
 			segments: ["(auth)", "login"],
 		});
+	});
+
+	it("shows the five tabs in the order of the design", async () => {
+		await openApp();
+
+		expect(tabLabels()).toEqual(TABS.map(({ label }) => label));
+	});
+
+	it("starts with the Início tab selected", async () => {
+		await openApp();
+
+		expect(selectedTabLabels()).toEqual(["Início"]);
+	});
+
+	it.each(SECOND_LEVEL_TABS)(
+		"opens the $label screen when its tab is pressed",
+		async ({ label, pathname, segments }) => {
+			const router = renderRouter(APP_DIRECTORY);
+			await router;
+
+			await fireEvent.press(screen.getByRole("tab", { name: label }));
+
+			expect(screen.getByRole("header", { name: label })).toBeOnTheScreen();
+			expect(selectedTabLabels()).toEqual([label]);
+			expect(router.getPathname()).toBe(pathname);
+			expect(router.getSegments()).toEqual(segments);
+		},
+	);
+
+	it("goes back to Início when its tab is pressed from another tab", async () => {
+		const router = renderRouter(APP_DIRECTORY, { initialUrl: "/profile" });
+		await router;
+
+		await fireEvent.press(screen.getByRole("tab", { name: "Início" }));
+
+		expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+		expect(selectedTabLabels()).toEqual(["Início"]);
+		expect(router.getPathname()).toBe("/");
+	});
+
+	it.each(SECOND_LEVEL_TABS)(
+		"opens at $pathname with the $label tab selected",
+		async ({ label, pathname, segments }) => {
+			const route = await openApp(pathname);
+
+			expect(screen.getByRole("header", { name: label })).toBeOnTheScreen();
+			expect(selectedTabLabels()).toEqual([label]);
+			expect(route).toEqual({ pathname, segments });
+		},
+	);
+
+	it("shows no tab bar on the login screen", async () => {
+		await openApp("/login");
+
+		expect(screen.queryAllByRole("tab")).toHaveLength(0);
 	});
 });

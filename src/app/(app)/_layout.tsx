@@ -1,5 +1,14 @@
-import { Stack } from "expo-router";
+import { Tabs } from "expo-router";
+
+import { TabBar } from "@/components/tab-bar";
 
 export default function AppLayout() {
-	return <Stack screenOptions={{ headerShown: false }} />;
+	return (
+		<Tabs
+			screenOptions={{ headerShown: false }}
+			tabBar={({ state, navigation }) => (
+				<TabBar state={state} navigation={navigation} />
+			)}
+		/>
+	);
 }
