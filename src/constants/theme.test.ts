@@ -10,6 +10,9 @@ import {
 } from "./theme";
 
 const HEX_COLOR = /^#[0-9A-F]{6}$/;
+const HALF_OPACITY_ALPHA = "80";
+// A película é a única cor com canal alfa; todas as outras são opacas.
+const TRANSLUCENT_COLORS = ["scrim"];
 const DIMENSION_KEYS = [
 	"height",
 	"width",
@@ -131,8 +134,15 @@ describe("theme tokens", () => {
 		});
 	});
 
-	it("declares every color as a six-digit uppercase hex value", () => {
-		for (const [name, value] of Object.entries(Colors)) {
+	it("declares every opaque color as a six-digit uppercase hex value", () => {
+		const opaqueColors = Object.entries(Colors).filter(
+			([name]) => !TRANSLUCENT_COLORS.includes(name),
+		);
+
+		expect(opaqueColors).toHaveLength(
+			Object.keys(Colors).length - TRANSLUCENT_COLORS.length,
+		);
+		for (const [name, value] of opaqueColors) {
 			expect({ name, valid: HEX_COLOR.test(value) }).toEqual({
 				name,
 				valid: true,
@@ -148,6 +158,15 @@ describe("theme tokens", () => {
 	it("uses the colors adjusted for contrast against white", () => {
 		expect(Colors.primary).toBe("#0B7F75");
 		expect(Colors["text-muted"]).toBe("#6B6880");
+	});
+
+	it("defines the neutral button and the field border colors", () => {
+		expect(Colors.neutral).toBe("#535757");
+		expect(Colors.border).toBe("#E0E0E0");
+	});
+
+	it("defines the scrim as the text color at half opacity", () => {
+		expect(Colors.scrim).toBe(`${Colors.text}${HALF_OPACITY_ALPHA}`);
 	});
 
 	it("keeps the spacing scale 2, 4, 8, 16, 24, 32, 64", () => {

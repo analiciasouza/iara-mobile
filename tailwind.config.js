@@ -49,6 +49,11 @@ module.exports = {
 				"counter-2": "#3525CD",
 				"counter-3": "#E11D48",
 				info: "#0A6BB0",
+				neutral: "#535757",
+				border: "#E0E0E0",
+				// Única cor translúcida: é `text` com 50% de opacidade (canal alfa `80`), a
+				// película atrás dos modais.
+				scrim: "#131B2E80",
 			},
 			spacing: {
 				half: "2px",

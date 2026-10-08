@@ -35,7 +35,10 @@ export function TabBar({ state, navigation }: TabBarProps) {
 	const focusedRouteKey = state.routes[state.index].key;
 
 	return (
-		<View className="bg-background" style={{ paddingBottom: bottomInset }}>
+		<View
+			className="border-border border-t bg-background"
+			style={{ paddingBottom: bottomInset }}
+		>
 			<View accessibilityRole="tablist" className="h-tab-bar flex-row">
 				{TABS.map(({ routeName, label, Icon }) => {
 					const route = state.routes.find(({ name }) => name === routeName);

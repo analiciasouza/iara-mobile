@@ -162,6 +162,17 @@ describe("TabBar", () => {
 		expect(tabLabels()).toEqual(["Início", "Agenda"]);
 	});
 
+	it("separates the bar from the screen with a thin top line in the border color", async () => {
+		await renderRouter(FIVE_TAB_ROUTES);
+
+		const bar = screen.getAllByRole("tab")[0].parent?.parent;
+		const barClasses = String(bar?.props.className).split(" ");
+
+		expect(barClasses).toEqual(
+			expect.arrayContaining(["border-t", "border-border"]),
+		);
+	});
+
 	it("leaves the bottom safe area of the device free below the tabs", async () => {
 		await renderRouter(FIVE_TAB_ROUTES);
 
