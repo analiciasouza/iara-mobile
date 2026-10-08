@@ -2,15 +2,31 @@
 // Os nomes e valores espelham `src/constants/theme.ts`; os dois arquivos precisam concordar
 // (a concordância é verificada em `src/constants/theme.test.ts`).
 
+// Ficam fora de `spacing` para não virarem classe de margem e padding: entram só nas chaves
+// de dimensão. `tab-bar` e `header` não incluem a área segura, que é somada no layout.
+// `touch` é o mínimo de acessibilidade (44 × 44pt), não o tamanho de um componente.
+const componentSizes = {
+	field: "44px",
+	button: "48px",
+	"tab-bar": "64px",
+	"tab-indicator": "44px",
+	icon: "24px",
+	header: "88px",
+	"header-curve": "20px",
+	touch: "44px",
+};
+
 /** @type {import('tailwindcss').Config} */
 module.exports = {
 	content: ["./src/**/*.{ts,tsx}"],
 	presets: [require("nativewind/preset")],
 	theme: {
 		extend: {
+			// `primary` e `text-muted` são mais escuros que os do PDF de design: os valores
+			// originais não atingiam 4,5:1 de contraste com o branco.
 			colors: {
 				"primary-dark": "#134E4A",
-				primary: "#0D9488",
+				primary: "#0B7F75",
 				accent: "#17A4B2",
 				"surface-form": "#F2F3FF",
 				"surface-input": "#F5F5F5",
@@ -23,7 +39,7 @@ module.exports = {
 				background: "#FFFFFF",
 				"on-primary": "#FFFFFF",
 				text: "#131B2E",
-				"text-muted": "#B6B3C2",
+				"text-muted": "#6B6880",
 				link: "#464F9D",
 				bubble: "#343435",
 				"status-success": "#8DB485",
@@ -43,9 +59,17 @@ module.exports = {
 				five: "32px",
 				six: "64px",
 			},
+			// `card` vale também para bloco de formulário e modal; `full` é a pílula de botão e chip.
 			borderRadius: {
+				field: "8px",
+				card: "12px",
 				full: "9999px",
 			},
+			height: componentSizes,
+			width: componentSizes,
+			minHeight: componentSizes,
+			minWidth: componentSizes,
+			size: componentSizes,
 			// Em React Native cada peso é um arquivo de fonte: a família já carrega o peso,
 			// por isso as classes `font-sans*` substituem `font-medium`, `font-bold` etc.
 			fontFamily: {
@@ -54,13 +78,19 @@ module.exports = {
 				"sans-semibold": ["AlbertSans_600SemiBold"],
 				"sans-bold": ["AlbertSans_700Bold"],
 			},
-			// Só o título do cabeçalho foi confirmado no Figma; os demais estilos seguem a confirmar.
-			// Usar junto com a família do estilo: `font-sans-medium text-header-title`.
+			// A classe de tamanho não aplica a família: usar junto com a do peso do estilo, como
+			// em `font-sans-medium text-header-title` (o par de cada estilo está em `TextStyles`).
 			fontSize: {
 				"header-title": [
 					"20px",
 					{ lineHeight: "20px", letterSpacing: "-0.082px" },
 				],
+				title: ["18px", { lineHeight: "24px" }],
+				body: ["16px", { lineHeight: "24px" }],
+				button: ["16px", { lineHeight: "20px" }],
+				label: ["14px", { lineHeight: "20px" }],
+				input: ["14px", { lineHeight: "20px" }],
+				caption: ["12px", { lineHeight: "16px" }],
 			},
 		},
 	},
