@@ -45,3 +45,6 @@ example
 
 # testes
 coverage/
+
+# design (PDF fora do repositório por decisão da usuária)
+docs/design/
