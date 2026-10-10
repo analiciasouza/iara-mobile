@@ -113,6 +113,7 @@ iara-mobile/
 │   │   ├── client.ts                 # fetch + auth + refresh + erro
 │   │   ├── types.gen.ts              # GERADO do OpenAPI — não editar
 │   │   ├── query-keys.ts
+│   │   ├── auth.ts                   # login, refresh, usuário atual e logout
 │   │   ├── lesson-plans.ts
 │   │   ├── schedule.ts
 │   │   ├── wellbeing.ts
@@ -135,6 +136,8 @@ iara-mobile/
 │   ├── lib/
 │   │   ├── dates.ts                  # UTC → local, em um lugar só
 │   │   └── query-client.ts
+│   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
+│   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
 │
 ├── assets/
@@ -145,7 +148,7 @@ iara-mobile/
 └── package.json
 ```
 
-> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about`, `enable-reminders` e as três de recuperação de senha) são proposta, a confirmar na implementação. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
+> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) são proposta, a confirmar na implementação. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
 
 **`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
 
@@ -603,8 +606,8 @@ Este repositório concentra o risco do projeto.
 - [x] Grupos `(auth)` e `(app)` criados em `src/app/`
 - [x] `@tanstack/react-query` instalado, provider montado com persistência
 - [ ] `bun run gen:api` gerando `src/api/types.gen.ts` e commitado — script e arquivo existem; falta o commit e rodar contra o backend no ar
-- [ ] `client.ts` com Bearer, tradução de erro e fila de refresh — a tradução de erro e o ponto de ligação do Bearer existem; token e fila de refresh ainda não
-- [ ] Tokens em `expo-secure-store`; cache em `AsyncStorage`
+- [x] `client.ts` com Bearer, tradução de erro e fila de refresh — a fila fica em `src/auth/refresh-queue.ts`, ligada ao `client.ts` por `bindApiAuth`
+- [x] Tokens em `expo-secure-store`; cache em `AsyncStorage`
 - [x] `src/lib/dates.ts` como único ponto de conversão UTC → local
 - [x] Tema em `tailwind.config.js` a partir de `constants/theme.ts` — os dois arquivos repetem os mesmos valores, e `theme.test.ts` confere a concordância
 - [ ] Login funcionando contra o backend local pelo IP da LAN
