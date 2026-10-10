@@ -36,12 +36,14 @@ describe("queryKeys", () => {
 	});
 
 	it("keeps the list keys stable", () => {
+		expect(queryKeys.me).toEqual(["me"]);
 		expect(queryKeys.lessonPlans).toEqual(["lesson-plans"]);
 		expect(queryKeys.wellbeingModules).toEqual(["wellbeing", "modules"]);
 	});
 
 	it("gives every resource a key of its own", () => {
 		const keys = [
+			queryKeys.me,
 			queryKeys.lessons(WEEK_START, WEEK_END),
 			queryKeys.lessonPlans,
 			queryKeys.lessonPlan(LESSON_PLAN_ID),
