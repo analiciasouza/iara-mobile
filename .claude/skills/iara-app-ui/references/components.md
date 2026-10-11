@@ -10,9 +10,10 @@ Primitivos ficam em `src/components/ui/`; componentes de layout e de domínio em
 |---|---|
 | Primitivos, estados de tela, `TabBar`, `CurvedHeader` e `Screen` | **Existem** desde a Fase 2 (8 de outubro de 2026), todos com teste ao lado |
 | `AuthScreen`, `FormAlert` e `TextLink` | **Existem** desde a Fase 3 (10 de outubro de 2026), todos com teste ao lado |
-| `HomeHeader` e os componentes de domínio | **Planejados**: nenhum existe ainda |
+| `QueryStateView` e os componentes de Bem-Estar (`WellbeingCover`, `WellbeingCard`, `FeaturedWellbeingCard`, `MediaRow`, `WellbeingAttachmentList`, `MarkdownText`, `VideoPlayer` e `PdfPreviewCard`) | **Existem** desde a Fase 4 (10 de outubro de 2026), todos com teste ao lado |
+| `HomeHeader` e os demais componentes de domínio | **Planejados**: nenhum existe ainda |
 
-Nada disto foi visto em aparelho ou emulador: os componentes só rodaram no Jest (`TODO.md` 5.19 e 5.25). As pendências de design de cada um estão em `TODO.md` 2.19 a 2.22.
+Os componentes só rodaram no Jest (`TODO.md` 5.19, 5.25 e 5.29); os da Fase 4 não foram vistos em aparelho nem em emulador. As pendências de design de cada um estão em `TODO.md` 2.19 a 2.23.
 
 ## Primitivos (`src/components/ui/`)
 
@@ -30,7 +31,7 @@ Nada disto foi visto em aparelho ou emulador: os componentes só rodaram no Jest
 | `EmptyState` | `empty-state.tsx` | `message`, `action` (`{ label, onPress }`) | Mensagem centralizada e ação opcional |
 | `SectionTitle` | `section-title.tsx` | `title` | Título de bloco, no estilo `title`, com papel de cabeçalho |
 | `FormAlert` | `form-alert.tsx` | `message`, `tone` | Mensagem sobre o formulário inteiro, com papel de alerta e anúncio ao leitor de tela. `tone`: `error` (padrão, cor `error`) ou `success` (cor `primary-dark`). Visual provisório, só texto ⚠️ |
-| `TextLink` | `text-link.tsx` | `label`, `onPress`, `tone`, `role`, `icon`, `centered`, `disabled` | Ação em forma de texto, sem caixa, com altura mínima de toque. `tone`: `link` (padrão) ou `error`; `role`: `link` (padrão, leva a outra tela) ou `button` (age na própria tela); `icon` é um ícone Lucide decorativo antes do texto; `centered` ocupa a largura do contêiner com o texto centralizado |
+| `TextLink` | `text-link.tsx` | `label`, `accessibilityLabel`, `onPress`, `tone`, `role`, `icon`, `centered`, `disabled` | Ação em forma de texto, sem caixa, com altura mínima de toque. `accessibilityLabel` é o nome lido pelo leitor de tela quando o texto sozinho não diz o destino, como o "Leia Mais" repetido em cada card (padrão: o próprio `label`). `tone`: `link` (padrão) ou `error`; `role`: `link` (padrão, leva a outra tela) ou `button` (age na própria tela); `icon` é um ícone Lucide decorativo antes do texto; `centered` ocupa a largura do contêiner com o texto centralizado |
 | `PlaceholderScreen` | `placeholder-screen.tsx` | `title` | Tela provisória ("Tela em construção.") das rotas ainda não implementadas |
 
 `DateField` e `TimeField` entregam uma `Date` com os campos do relógio local. A conversão para UTC é de `src/lib/dates.ts`, feita por quem envia à API.
@@ -44,11 +45,19 @@ Nada disto foi visto em aparelho ou emulador: os componentes só rodaram no Jest
 | `ErrorState` | `error-state.tsx` | `message`, `onRetry` (obrigatório), `retryLabel` (padrão "Tentar novamente"), `retrying` | Mensagem de erro e botão de nova tentativa |
 | `OfflineNotice` | `offline-notice.tsx` | Nenhuma | Aviso fixo de que o conteúdo pode estar desatualizado e de que criar ou editar exige conexão |
 
+Quem escolhe entre esses estados em uma tela que depende do servidor, em `src/components/`:
+
+| Componente | Arquivo | Props | O que faz |
+|---|---|---|---|
+| `QueryStateView` | `query-state-view.tsx` | `state` (o `QueryScreenState` de `useQueryScreenState`), `loadingLabel`, `skeleton`, `children` | Desenha `LoadingState` (com `skeleton`, se informado), `ErrorState` com nova tentativa, ou `children`, precedido do `OfflineNotice` quando o conteúdo vem do cache. O estado vazio é da tela |
+
 Apoio a esses estados, fora de `components/`:
 
-- `src/lib/api-error-message.ts` — `apiErrorMessage(error)` é o único ponto que transforma um erro em texto de tela. A mensagem do backend tem precedência; sem ela, vale o texto do app para o `code`. O `message` de `ErrorState` vem daqui.
+- `src/hooks/use-query-screen-state.ts` — `useQueryScreenState(queries)` recebe as buscas da tela e devolve `loading`, `error` (com `message`, `retry` e `isRetrying`) ou `ready` (com `isOffline`). Dado em cache sempre vence: erro ou falta de rede só tomam a tela quando falta o dado de alguma busca.
+- `src/lib/api-error-message.ts` — `apiErrorMessage(error)` é o único ponto que transforma um erro em texto de tela. A mensagem do backend tem precedência; sem ela, vale o texto do app para o `code`. O `message` de `ErrorState` vem daqui. `OFFLINE_MESSAGE` é o texto da tela sem rede e sem cache.
 - `src/hooks/use-is-online.ts` — `useIsOnline()` lê a rede do `onlineManager` do TanStack Query; estado desconhecido conta como online. A tela decide quando mostrar o `OfflineNotice`.
 - `src/hooks/use-ios-announcement.ts` — anuncia no leitor de tela do iOS uma mensagem que apareceu sem ação do usuário.
+- `src/hooks/use-go-back.ts` — `useGoBack(fallback)` devolve a ação da seta de voltar do `CurvedHeader`: volta à tela anterior ou, quando não há (tela aberta direto por um link), vai para a rota `fallback`.
 
 ### Internos
 
@@ -81,6 +90,21 @@ Base de outros primitivos. Tela não importa estes arquivos direto.
 
 Medidas e comportamento de `TabBar`, `CurvedHeader` e `Screen` estão em [`layout.md`](./layout.md).
 
+## Domínio (`src/components/`) — Bem-Estar, existem
+
+Nenhum busca dado: a tela passa tudo por props. Duração do vídeo, páginas e tamanho do PDF vêm de `src/mocks/wellbeing-media.ts` (`TODO.md` 5.26).
+
+| Componente | Arquivo | Props | O que faz |
+|---|---|---|---|
+| `WellbeingCover` | `wellbeing-cover.tsx` | `imageUrl` (ou `null`), `description`, `tone`, `children` | Imagem em 16:9 com `expo-image`, de canto `rounded-card`. Sem imagem, ou se ela não carregar, mostra um espaço reservado com ícone (a falha é anunciada como "Imagem indisponível"). `description` é a legenda lida pelo leitor de tela; sem ela, a imagem é decorativa. `tone`: `neutral` (padrão, fundo `surface-input`) ou `contrast` (fundo `primary-dark`, para texto claro por cima). `children` é desenhado sobre a imagem |
+| `WellbeingCard` | `wellbeing-card.tsx` | `title`, `categoryName` (ou `null`), `summary`, `imageUrl` (ou `null`), `onPress` | Card de "Tópicos de saúde mental": título, `WellbeingCover`, `Chip` `tag` da categoria, resumo e o `TextLink` "Leia Mais", lido como "Leia Mais: {título}". Resumo vazio e categoria `null` não são desenhados. Borda `border` no lugar da sombra do design ⚠️ |
+| `FeaturedWellbeingCard` | `featured-wellbeing-card.tsx` | `title`, `categoryName` (ou `null`), `videoDurationLabel` (ou `null`), `imageUrl` (ou `null`), `onPress` | Conteúdo em destaque: `WellbeingCover` `contrast` com película `scrim` e, por cima, título, duração e `Chip` `tag`. O card inteiro é um controle só, com papel de link e nome "Conteúdo em destaque, …". Sem `videoDurationLabel`, somem a duração e o círculo `accent` com o play ⚠️ |
+| `MediaRow` | `media-row.tsx` | `icon`, `label`, `accessibilityLabel`, `onPress` | Linha de uma mídia, com ícone Lucide e rótulo em `primary-dark`, papel de link e altura mínima de toque. `accessibilityLabel` (padrão: o `label`) distingue duas mídias do mesmo tipo |
+| `WellbeingAttachmentList` | `wellbeing-attachment-list.tsx` | `attachments` (`WellbeingMedia[]`, já em ordem), `onVideoPress`, `onPdfPress` | Bloco `chip-tag` do detalhe: um `MediaRow` "Vídeo – 5 min" por vídeo e "Material de apoio – PDF" por PDF, com o `caption` no nome lido; imagem vira `WellbeingCover` com a legenda embaixo ⚠️ |
+| `MarkdownText` | `markdown-text.tsx` | `source` | Desenha o markdown básico lido por `src/lib/markdown.ts`: parágrafos (`body`), títulos com papel de cabeçalho (`#` em `title`; de `##` em diante, `body` semibold), negrito, itálico e listas com marcador "•" ou numeradas. O que o leitor não cobre sai como texto simples (`TODO.md` 5.27) |
+| `VideoPlayer` | `video-player.tsx` | `sourceUrl` | Player de `expo-video` em 16:9 sobre fundo `bubble`, com controles próprios: play `accent` no centro (fora da árvore de acessibilidade) e, na faixa `scrim` de baixo, play ou pausa, barra de progresso só de leitura e som. Mostra indicador enquanto carrega, `ErrorState` com nova tentativa se o vídeo falhar, e pausa quando a tela perde o foco. Sem tela cheia ⚠️ |
+| `PdfPreviewCard` | `pdf-preview-card.tsx` | `name`, `pageCount`, `sizeLabel`, `previewPage` | Cartão `surface-teal` de "Material em PDF": ícone, nome, "PDF – N páginas • tamanho" e a miniatura ilustrativa (um ícone, não a página do arquivo) com a paginação "1/8", lida como "Página 1 de 8" ⚠️ |
+
 ## Domínio (`src/components/`) — planejados
 
 | Componente | Descrição | Dados |
@@ -93,8 +117,6 @@ Medidas e comportamento de `TabBar`, `CurvedHeader` e `Screen` estão em [`layou
 | `ChatBubble` | Balão `primary-dark` com a fala da IARA | Criar plano |
 | `AnswerCard` | Cartão de resposta com rótulo, valor e lápis para editar | Criar plano |
 | `WeekStrip` | Sete dias da semana em pílulas `surface-mint`, dia atual em `primary-dark` | Agenda |
-| `WellbeingCard` | Imagem, chip de categoria, título, resumo e "Leia Mais" | Início ("Cuide-se"), Bem-Estar |
-| `MediaRow` | Linha com ícone e rótulo de uma mídia ("Vídeo", "Material de apoio – PDF") | Detalhe de bem-estar |
 | `HistoryItem` | Card `surface-mint` com título, tipo, data de criação, olho e lixeira | Perfil |
 | `SettingsRow` | Ícone, rótulo e seta ou valor à direita | Configurações |
 
