@@ -8,11 +8,22 @@ import {
 	screen,
 	waitFor,
 } from "expo-router/testing-library";
+import * as SecureStore from "expo-secure-store";
 import * as SplashScreen from "expo-splash-screen";
-
+import { apiRequest } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
+import {
+	clearTokenPair,
+	readTokenPair,
+	saveTokenPair,
+} from "@/auth/token-storage";
 import { AppFonts } from "@/constants/fonts";
 import { queryClient, queryPersistOptions } from "@/lib/query-client";
+import {
+	deferred,
+	errorResponse,
+	installFakeApi,
+} from "@/test-support/fake-api";
 
 jest.mock("expo-font", () => ({ useFonts: jest.fn() }));
 jest.mock("expo-splash-screen", () => ({
@@ -22,6 +33,7 @@ jest.mock("expo-splash-screen", () => ({
 
 const APP_DIRECTORY = "./src/app";
 const LESSON_PLANS = { count: 1, results: [{ id: "plan-1" }] };
+const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 // O persister grava no máximo uma vez por segundo: a espera precisa cobrir esse intervalo.
 const PERSIST_WAIT_MS = 3000;
 
@@ -42,6 +54,8 @@ describe("root layout", () => {
 		writeToDevice.mockClear();
 		queryClient.clear();
 		await AsyncStorage.clear();
+		// A maioria dos testes abre o app com a sessão já gravada no aparelho.
+		await saveTokenPair(TOKEN_PAIR);
 	});
 
 	afterEach(async () => {
@@ -49,6 +63,7 @@ describe("root layout", () => {
 		// ficaria presa quando o próximo `renderRouter` reinicia o relógio falso.
 		await cleanup();
 		queryClient.clear();
+		await clearTokenPair();
 	});
 
 	it("asks for every font of the app", async () => {
@@ -73,7 +88,9 @@ describe("root layout", () => {
 
 		await renderRouter(APP_DIRECTORY);
 
-		expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+		expect(
+			await screen.findByRole("header", { name: "Início" }),
+		).toBeOnTheScreen();
 		expect(hideSplash).toHaveBeenCalledTimes(1);
 	});
 
@@ -82,7 +99,9 @@ describe("root layout", () => {
 
 		await renderRouter(APP_DIRECTORY);
 
-		expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+		expect(
+			await screen.findByRole("header", { name: "Início" }),
+		).toBeOnTheScreen();
 		expect(hideSplash).toHaveBeenCalledTimes(1);
 	});
 
@@ -113,6 +132,110 @@ describe("root layout", () => {
 
 		await waitFor(() => expect(textSavedOnDevice()).toContain("plan-1"), {
 			timeout: PERSIST_WAIT_MS,
+		});
+	});
+	describe("auth gate", () => {
+		// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que
+		// é uma promise, entregaria o resultado dela, sem `getSegments`.
+		async function openApp(initialUrl?: string) {
+			const router = renderRouter(APP_DIRECTORY, { initialUrl });
+			await router;
+			await screen.findAllByRole("header");
+			return { router };
+		}
+
+		beforeEach(() => {
+			mockedUseFonts.mockReturnValue([true, null]);
+		});
+
+		it("opens the app when the device has a session", async () => {
+			const { router } = await openApp();
+
+			expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+			expect(router.getSegments()).toEqual(["(app)"]);
+		});
+
+		it("opens the login when the device has no session", async () => {
+			await clearTokenPair();
+
+			const { router } = await openApp();
+
+			expect(
+				screen.getByRole("header", { name: "Bem-Vindo" }),
+			).toBeOnTheScreen();
+			expect(router.getSegments()).toEqual(["(auth)", "login"]);
+			expect(screen.queryAllByRole("tab")).toHaveLength(0);
+		});
+
+		it("sends to the login whoever tries to open a screen of the app without a session", async () => {
+			await clearTokenPair();
+
+			const { router } = await openApp("/profile");
+
+			expect(
+				screen.getByRole("header", { name: "Bem-Vindo" }),
+			).toBeOnTheScreen();
+			expect(router.getSegments()).toEqual(["(auth)", "login"]);
+		});
+
+		it("sends to the app whoever tries to open the login with a session", async () => {
+			const { router } = await openApp("/login");
+
+			expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+			expect(router.getSegments()).toEqual(["(app)"]);
+		});
+
+		it("keeps the splash screen and shows neither the login nor the app while the session is being read", async () => {
+			const storedAccess = deferred<string | null>();
+			jest
+				.mocked(SecureStore.getItemAsync)
+				.mockReturnValueOnce(storedAccess.promise);
+
+			await renderRouter(APP_DIRECTORY);
+
+			expect(screen.queryByRole("header")).not.toBeOnTheScreen();
+			expect(hideSplash).not.toHaveBeenCalled();
+
+			await act(async () => storedAccess.resolve(TOKEN_PAIR.access));
+
+			expect(
+				await screen.findByRole("header", { name: "Início" }),
+			).toBeOnTheScreen();
+			expect(screen.queryByRole("header", { name: "Bem-Vindo" })).toBeNull();
+			expect(hideSplash).toHaveBeenCalledTimes(1);
+		});
+
+		it("keeps the splash screen while the fonts load, even with the session already read", async () => {
+			mockedUseFonts.mockReturnValue([false, null]);
+
+			await renderRouter(APP_DIRECTORY);
+			await act(async () => {
+				await readTokenPair();
+			});
+
+			expect(screen.queryByRole("header")).not.toBeOnTheScreen();
+			expect(hideSplash).not.toHaveBeenCalled();
+		});
+
+		it("goes to the login when the backend refuses to renew the session", async () => {
+			const api = installFakeApi();
+			api.on("GET", "/lesson-plans/", () =>
+				errorResponse(401, "UNAUTHENTICATED", "Token expirado."),
+			);
+			api.on("POST", "/auth/token/refresh/", () =>
+				errorResponse(401, "UNAUTHENTICATED", "Refresh inválido."),
+			);
+			const { router } = await openApp();
+
+			await act(async () => {
+				await apiRequest("get", "/lesson-plans/").catch(() => undefined);
+			});
+
+			expect(
+				await screen.findByRole("header", { name: "Bem-Vindo" }),
+			).toBeOnTheScreen();
+			expect(router.getSegments()).toEqual(["(auth)", "login"]);
+			await expect(readTokenPair()).resolves.toBeNull();
 		});
 	});
 });

@@ -41,9 +41,9 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 **Login** — logotipo; "Bem-Vindo"; "Conecte-se e retome sua jornada no seu próprio ritmo."; campos "Digite seu e-mail" e "Digite sua senha" (com olho); link "Esqueci minha senha"; botão "Entrar".
 
 - `POST /auth/token/` (`email`, `password`) → `GET /auth/me/` → segue a skill `auth-session`.
-- Credencial inválida: alerta no formulário. O app é do professor: ⚠️ comportamento para usuário `ADMIN` não definido.
+- Credencial inválida: alerta no formulário. O app é do professor: usuário `ADMIN` é bloqueado no login (decisão da usuária em 10 de outubro de 2026), com os tokens descartados, `POST /auth/logout/` em melhor esforço e o alerta "Este aplicativo é para professores. Administradores devem acessar o gerenciador web."
 
-**Mockado:** "Esqueci minha senha" e as três telas seguintes. Não há endpoint de recuperação de senha (`architecture-core.md` §11.6: fora do MVP).
+**Mockado:** "Esqueci minha senha" e as três telas seguintes, em `src/mocks/password-recovery.ts` (`TODO.md` 5.21). Não há endpoint de recuperação de senha (`architecture-core.md` §11.6: fora do MVP). Como nenhum e-mail chega, a tela E-mail enviado tem o botão provisório "Simular abertura do link (provisório)", fora do design, que leva a Nova senha; "Criar nova senha" com senha válida volta ao login com o aviso "Senha alterada. Entre com a nova senha.", sem mudar senha.
 
 | Tela | Conteúdo |
 |---|---|

@@ -29,10 +29,19 @@ const SHORT_TIME = /^\d{2}:\d{2}$/;
 
 type HostElement = ReturnType<typeof screen.getByRole>;
 
-function renderShowcase(onBackPress: () => void = jest.fn()) {
+type ShowcaseProps = Partial<Parameters<typeof ComponentShowcase>[0]>;
+
+function renderShowcase(
+	onBackPress: () => void = jest.fn(),
+	{ onSignOutPress = jest.fn(), isSigningOut }: ShowcaseProps = {},
+) {
 	return render(
 		<SafeAreaProvider initialMetrics={DEVICE_METRICS}>
-			<ComponentShowcase onBackPress={onBackPress} />
+			<ComponentShowcase
+				onBackPress={onBackPress}
+				onSignOutPress={onSignOutPress}
+				isSigningOut={isSigningOut}
+			/>
 		</SafeAreaProvider>,
 	);
 }
@@ -120,6 +129,36 @@ describe("ComponentShowcase", () => {
 			await renderShowcase();
 
 			expect(screen.getByRole("header", { name: title })).toBeOnTheScreen();
+		});
+	});
+
+	describe("sign out (provisional)", () => {
+		it("calls the sign out action when Sair is pressed", async () => {
+			const onSignOutPress = jest.fn();
+			await renderShowcase(jest.fn(), { onSignOutPress });
+
+			await fireEvent.press(button("Sair"));
+
+			expect(onSignOutPress).toHaveBeenCalledTimes(1);
+		});
+
+		it("accepts the press on Sair unless the sign out is in progress", async () => {
+			await renderShowcase();
+
+			expect(button("Sair")).toBeEnabled();
+		});
+
+		it("blocks Sair and shows progress while the sign out is in progress", async () => {
+			const onSignOutPress = jest.fn();
+			await renderShowcase(jest.fn(), { onSignOutPress, isSigningOut: true });
+
+			await fireEvent.press(button("Sair"));
+
+			expect(button("Sair")).toBeDisabled();
+			expect(button("Sair").props.accessibilityState).toMatchObject({
+				busy: true,
+			});
+			expect(onSignOutPress).not.toHaveBeenCalled();
 		});
 	});
 

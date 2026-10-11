@@ -29,6 +29,10 @@ import { TimeField } from "./ui/time-field";
 
 type ComponentShowcaseProps = {
 	onBackPress: () => void;
+	// O "Sair" da vitrine é o único botão dela que age de verdade: encerra a sessão enquanto a
+	// tela Configurações, dona dessa ação no design, não existe (Fase 9).
+	onSignOutPress: () => void;
+	isSigningOut?: boolean;
 };
 
 type OpenModal = "notice" | "delete" | null;
@@ -37,7 +41,6 @@ const BUTTON_VARIANTS: { variant: ButtonVariant; label: string }[] = [
 	{ variant: "primary", label: "Criar aula" },
 	{ variant: "outline", label: "Ver detalhes" },
 	{ variant: "destructive", label: "Ok, Cancelar aula." },
-	{ variant: "destructive-outline", label: "Sair" },
 	{ variant: "neutral", label: "Cancelar" },
 	{ variant: "text", label: "Esqueceu a senha?" },
 ];
@@ -78,7 +81,11 @@ function ShowcaseSection({ title, children }: ShowcaseSectionProps) {
 	);
 }
 
-export function ComponentShowcase({ onBackPress }: ComponentShowcaseProps) {
+export function ComponentShowcase({
+	onBackPress,
+	onSignOutPress,
+	isSigningOut = false,
+}: ComponentShowcaseProps) {
 	const isOnline = useIsOnline();
 	const [subjectName, setSubjectName] = useState("");
 	const [description, setDescription] = useState("");
@@ -107,6 +114,12 @@ export function ComponentShowcase({ onBackPress }: ComponentShowcaseProps) {
 							onPress={ignorePress}
 						/>
 					))}
+					<Button
+						label="Sair"
+						variant="destructive-outline"
+						loading={isSigningOut}
+						onPress={onSignOutPress}
+					/>
 					<Button label="Desabilitado" disabled onPress={ignorePress} />
 					<Button label="Carregando" loading onPress={ignorePress} />
 				</ShowcaseSection>

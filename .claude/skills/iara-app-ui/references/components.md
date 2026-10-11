@@ -9,9 +9,10 @@ Primitivos ficam em `src/components/ui/`; componentes de layout e de domínio em
 | Grupo | Situação |
 |---|---|
 | Primitivos, estados de tela, `TabBar`, `CurvedHeader` e `Screen` | **Existem** desde a Fase 2 (8 de outubro de 2026), todos com teste ao lado |
+| `AuthScreen`, `FormAlert` e `TextLink` | **Existem** desde a Fase 3 (10 de outubro de 2026), todos com teste ao lado |
 | `HomeHeader` e os componentes de domínio | **Planejados**: nenhum existe ainda |
 
-Nada disto foi visto em aparelho ou emulador: os componentes só rodaram no Jest (`TODO.md` 5.19). As pendências de design de cada um estão em `TODO.md` 2.19 a 2.21.
+Nada disto foi visto em aparelho ou emulador: os componentes só rodaram no Jest (`TODO.md` 5.19 e 5.25). As pendências de design de cada um estão em `TODO.md` 2.19 a 2.22.
 
 ## Primitivos (`src/components/ui/`)
 
@@ -28,6 +29,8 @@ Nada disto foi visto em aparelho ou emulador: os componentes só rodaram no Jest
 | `ConfirmModal` | `confirm-modal.tsx` | `visible`, `title`, `message`, `icon`, `iconColor`, `primaryAction`, `secondaryAction`, `onRequestClose` | Cartão centralizado com ícone opcional, título, texto e ações. `primaryAction` aceita `variant` `primary` ou `destructive` e `loading`; `secondaryAction` é sempre `neutral` |
 | `EmptyState` | `empty-state.tsx` | `message`, `action` (`{ label, onPress }`) | Mensagem centralizada e ação opcional |
 | `SectionTitle` | `section-title.tsx` | `title` | Título de bloco, no estilo `title`, com papel de cabeçalho |
+| `FormAlert` | `form-alert.tsx` | `message`, `tone` | Mensagem sobre o formulário inteiro, com papel de alerta e anúncio ao leitor de tela. `tone`: `error` (padrão, cor `error`) ou `success` (cor `primary-dark`). Visual provisório, só texto ⚠️ |
+| `TextLink` | `text-link.tsx` | `label`, `onPress`, `tone`, `role`, `icon`, `centered`, `disabled` | Ação em forma de texto, sem caixa, com altura mínima de toque. `tone`: `link` (padrão) ou `error`; `role`: `link` (padrão, leva a outra tela) ou `button` (age na própria tela); `icon` é um ícone Lucide decorativo antes do texto; `centered` ocupa a largura do contêiner com o texto centralizado |
 | `PlaceholderScreen` | `placeholder-screen.tsx` | `title` | Tela provisória ("Tela em construção.") das rotas ainda não implementadas |
 
 `DateField` e `TimeField` entregam uma `Date` com os campos do relógio local. A conversão para UTC é de `src/lib/dates.ts`, feita por quem envia à API.
@@ -72,7 +75,8 @@ Base de outros primitivos. Tela não importa estes arquivos direto.
 | `TabBar` | `tab-bar.tsx` | Existe | Cinco abas só com ícones, círculo `accent` na ativa. Recebe `state` e `navigation` da prop `tabBar` de `Tabs` |
 | `CurvedHeader` | `curved-header.tsx` | Existe | Cabeçalho `primary-dark` de borda curva. Props: `title`, `onBackPress` (sem ela, a seta não aparece) e `children`, exibido abaixo da linha do título |
 | `Screen` | `screen.tsx` | Existe | Moldura de tela. Props: `header`, `scrollable` (padrão `true`) e `children`. Trata área segura, rolagem e teclado |
-| `ComponentShowcase` | `component-showcase.tsx` | Provisório | Vitrine dos componentes da Fase 2, exibida na aba Perfil. Sai na Fase 9 (`TODO.md` 5.18); não reutilizar |
+| `AuthScreen` | `auth-screen.tsx` | Existe | Moldura das telas de autenticação, sobre o `Screen`: fundo branco, sem cabeçalho curvo nem barra de abas, com a barra de status escura. Props: `showLogo` (padrão `false`; o logotipo é o texto "IARA", provisório), `onBackPress` (sem ela, a linha "Voltar" não aparece) e `children` |
+| `ComponentShowcase` | `component-showcase.tsx` | Provisório | Vitrine dos componentes da Fase 2, exibida na aba Perfil, com o botão provisório "Sair" (props `onSignOutPress` e `isSigningOut`). Sai na Fase 9 (`TODO.md` 5.18); não reutilizar |
 | `HomeHeader` | — | Planejado | Variante da aba Início: saudação, sino e contadores |
 
 Medidas e comportamento de `TabBar`, `CurvedHeader` e `Screen` estão em [`layout.md`](./layout.md).

@@ -1,6 +1,14 @@
-import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import {
+	cleanup,
+	fireEvent,
+	renderRouter,
+	screen,
+} from "expo-router/testing-library";
+
+import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 
 const APP_DIRECTORY = "./src/app";
+const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 
 // `header` é o título da tela que a aba abre; só difere do rótulo da aba no Perfil, que por
 // enquanto mostra a vitrine provisória de componentes (TODO.md 5.18).
@@ -48,10 +56,22 @@ function selectedTabLabels() {
 async function openApp(initialUrl?: string) {
 	const router = renderRouter(APP_DIRECTORY, { initialUrl });
 	await router;
+	// A primeira tela só aparece depois de a sessão ser lida do aparelho.
+	await screen.findAllByRole("header");
 	return { pathname: router.getPathname(), segments: router.getSegments() };
 }
 
 describe("app navigation", () => {
+	// As abas só existem para quem tem sessão: o auth gate do layout raiz barra o resto.
+	beforeEach(async () => {
+		await saveTokenPair(TOKEN_PAIR);
+	});
+
+	afterEach(async () => {
+		await cleanup();
+		await clearTokenPair();
+	});
+
 	it("opens on the home screen of the (app) group", async () => {
 		const route = await openApp();
 
@@ -59,10 +79,12 @@ describe("app navigation", () => {
 		expect(route).toEqual({ pathname: "/", segments: ["(app)"] });
 	});
 
-	it("opens the login screen of the (auth) group at /login", async () => {
+	it("opens the login screen of the (auth) group at /login without a session", async () => {
+		await clearTokenPair();
+
 		const route = await openApp("/login");
 
-		expect(screen.getByRole("header", { name: "Entrar" })).toBeOnTheScreen();
+		expect(screen.getByRole("header", { name: "Bem-Vindo" })).toBeOnTheScreen();
 		expect(route).toEqual({
 			pathname: "/login",
 			segments: ["(auth)", "login"],
@@ -86,6 +108,7 @@ describe("app navigation", () => {
 		async ({ label, header, pathname, segments }) => {
 			const router = renderRouter(APP_DIRECTORY);
 			await router;
+			await screen.findAllByRole("tab");
 
 			await fireEvent.press(screen.getByRole("tab", { name: label }));
 
@@ -99,6 +122,7 @@ describe("app navigation", () => {
 	it("goes back to Início when its tab is pressed from another tab", async () => {
 		const router = renderRouter(APP_DIRECTORY, { initialUrl: "/profile" });
 		await router;
+		await screen.findAllByRole("tab");
 
 		await fireEvent.press(screen.getByRole("tab", { name: "Início" }));
 
@@ -119,6 +143,8 @@ describe("app navigation", () => {
 	);
 
 	it("shows no tab bar on the login screen", async () => {
+		await clearTokenPair();
+
 		await openApp("/login");
 
 		expect(screen.queryAllByRole("tab")).toHaveLength(0);
