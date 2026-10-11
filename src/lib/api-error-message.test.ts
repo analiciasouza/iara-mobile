@@ -1,6 +1,10 @@
 import { ApiError, type ApiErrorCode } from "@/api/client";
 
-import { apiErrorMessage, UNKNOWN_ERROR_MESSAGE } from "./api-error-message";
+import {
+	apiErrorMessage,
+	OFFLINE_MESSAGE,
+	UNKNOWN_ERROR_MESSAGE,
+} from "./api-error-message";
 
 const REQUEST = "GET /schedule/lessons/";
 
@@ -85,5 +89,17 @@ describe("apiErrorMessage", () => {
 		{ kind: "null", error: null },
 	])("uses the generic text for $kind, hiding its content", ({ error }) => {
 		expect(apiErrorMessage(error)).toBe(UNKNOWN_ERROR_MESSAGE);
+	});
+
+	it("has a ready text for the screen that is offline with nothing cached", () => {
+		const networkError = new ApiError({
+			code: "NETWORK_UNAVAILABLE",
+			request: REQUEST,
+		});
+
+		expect(OFFLINE_MESSAGE).toBe(
+			"Sem conexão com a internet. Verifique sua rede e tente novamente.",
+		);
+		expect(OFFLINE_MESSAGE).toBe(apiErrorMessage(networkError));
 	});
 });
