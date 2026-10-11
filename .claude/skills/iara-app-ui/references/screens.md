@@ -29,7 +29,9 @@ Para cada tela: página do PDF, rota, o que entra, endpoints e o que é **mockad
 | Editar atividade | `(app)/lesson-plans/activities/[id]/edit.tsx` | p. 8 ⚠️ |
 | Agenda | `(app)/schedule/index.tsx` | p. 9 |
 | Bem-Estar | `(app)/wellbeing/index.tsx` | p. 10 |
-| Detalhe do conteúdo | `(app)/wellbeing/[id].tsx` | p. 10 |
+| Detalhe do conteúdo | `(app)/wellbeing/[id]/index.tsx` | p. 10 |
+| Vídeo do conteúdo | `(app)/wellbeing/[id]/video/[mediaId].tsx` | p. 10 |
+| Material em PDF | `(app)/wellbeing/[id]/pdf/[mediaId].tsx` | p. 10 |
 | Meu Perfil | `(app)/profile/index.tsx` | p. 11 |
 | Configurações | `(app)/profile/settings.tsx` | p. 11 |
 | Sobre o Aplicativo | `(app)/profile/about.tsx` | p. 11 |
@@ -154,17 +156,36 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 7. Bem-Estar (p. 10)
 
-**Lista** — "Categorias" em chips; "Cuidar de você também é parte do ensino."; conteúdo em destaque; "Tópicos de saúde mental" com `WellbeingCard`.
+**Implementado** na Fase 4, em 10 de outubro de 2026, com as decisões da usuária dessa data. Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.29). As diferenças em relação ao PDF estão em `TODO.md` 2.23. Os hooks ficam em `src/api/wellbeing.ts`; as quatro telas usam `useQueryScreenState` e `QueryStateView` para carregando, erro e sem conexão.
 
-- `GET /wellbeing/categories/` (chips) e `GET /wellbeing/modules/` (`title`, `summary`, `category`, `media`).
-- ⚠️ A listagem de módulos não tem filtro por categoria no schema; como filtrar e qual é o conteúdo "em destaque".
+**Lista** (`wellbeing/index.tsx`) — "Categorias" em chips, com "Todos" na frente; "Cuidar de você também é parte do ensino."; conteúdo em destaque (`FeaturedWellbeingCard`); "Tópicos de saúde mental" com `WellbeingCard`; puxar para atualizar.
 
-**Detalhe** — imagem, título, chip de categoria, texto, linhas de mídia.
+- `GET /wellbeing/categories/` (chips) e `GET /wellbeing/modules/` (`title`, `summary`, `category`, `media`). As duas listagens são buscadas em todas as páginas.
+- Só categoria com `is_active: true` aparece.
+- Filtro por categoria: feito no app, sobre a lista inteira, porque a listagem não aceita o filtro (`TODO.md` 1.6).
+- Destaque: o primeiro módulo que a API devolve; ele não se repete nos cards. A duração e o botão de play só aparecem quando o módulo tem vídeo.
+- Capa: a primeira mídia `IMAGE`, pela ordem de `position`; sem imagem, espaço reservado (`WellbeingCover`).
+- Vazio: "Nenhum conteúdo de bem-estar disponível no momento." e, com filtro, "Nenhum conteúdo nesta categoria." (textos do app).
 
-- `GET /wellbeing/modules/{id}/` (`body`, `media[]` com `kind`, `file`, `caption`). A URL de `file` vem pronta: o app nunca monta caminho de arquivo.
-- ⚠️ **Vídeo e PDF:** o design mostra player e prévia dentro do app; `architecture-mobile.md` §7.3 manda abrir no visualizador do sistema. Perguntar antes de implementar.
+**Detalhe** (`wellbeing/[id]/index.tsx`) — capa, título, etiqueta da categoria, texto e bloco de mídias (`WellbeingAttachmentList`).
 
-**Mockado:** duração do vídeo ("5 min"), número de páginas e tamanho do PDF (campos inexistentes).
+- `GET /wellbeing/modules/{id}/` (`body`, `media[]` com `kind`, `file`, `caption`, `position`). A URL de `file` vem pronta: o app nunca monta caminho de arquivo. O módulo que já está na lista em cache abre sem nova requisição enquanto o dado estiver no prazo.
+- `body` é markdown: o app desenha o básico com `MarkdownText` (parágrafos, títulos, negrito, itálico e listas), sem biblioteca. O que fica de fora sai como texto (`TODO.md` 5.27).
+- Bloco de mídias: uma linha "Vídeo – 5 min" por vídeo e "Material de apoio – PDF" por PDF, que abrem as telas abaixo; as imagens além da capa aparecem no próprio bloco, com a legenda.
+
+**Vídeo** (`wellbeing/[id]/video/[mediaId].tsx`) — player dentro do app (`VideoPlayer`, sobre `expo-video`), título do módulo e o `caption` da mídia como instrução.
+
+- Sem rede, o aviso "O vídeo precisa de conexão com a internet. Conecte-se para assistir." ocupa o lugar do player. Mídia que não existe no módulo: "Não encontramos este vídeo. Ele pode ter sido removido."
+- ⚠️ O design tem um subtítulo em negrito que a API não entrega (`TODO.md` 1.6).
+
+**PDF** (`wellbeing/[id]/pdf/[mediaId].tsx`) — `PdfPreviewCard` (nome, "PDF – 8 páginas • 2,4 MB" e miniatura ilustrativa com "1/8") e o botão "Abrir PDF".
+
+- "Abrir PDF" abre a URL de `file` com `openBrowserAsync` do `expo-web-browser`. O app não lê o arquivo: não há biblioteca de PDF.
+- O nome é o `caption` da mídia ou, sem ele, o título do módulo. Mídia que não existe no módulo: "Não encontramos este material. Ele pode ter sido removido."
+
+**Mockado** (`src/mocks/wellbeing-media.ts`, `TODO.md` 5.26): duração do vídeo ("5 min"), número de páginas (8), tamanho ("2,4 MB") e página da miniatura do PDF, iguais para toda mídia (campos inexistentes na API). A miniatura é um ícone.
+
+⚠️ A confirmar: o tipo do conteúdo em destaque ("– meditação"), que a API não tem, e os pontos de design de `TODO.md` 2.23.
 
 ## 8. Perfil (p. 11)
 

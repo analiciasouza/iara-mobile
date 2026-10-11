@@ -26,6 +26,21 @@ describe("TextLink", () => {
 		expect(screen.getByText(LABEL)).toBeOnTheScreen();
 	});
 
+	it("can be read with a longer name than the text it shows", async () => {
+		await render(
+			<TextLink
+				label="Leia Mais"
+				accessibilityLabel="Leia Mais: Respire"
+				onPress={jest.fn()}
+			/>,
+		);
+
+		expect(
+			screen.getByRole("link", { name: "Leia Mais: Respire" }),
+		).toBeOnTheScreen();
+		expect(screen.getByText("Leia Mais")).toBeOnTheScreen();
+	});
+
 	it("can be a button, for an action that stays on the screen", async () => {
 		await render(
 			<TextLink label="Cancelar" role="button" onPress={jest.fn()} />,

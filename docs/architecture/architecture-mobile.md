@@ -45,6 +45,7 @@ O projeto já está scaffoldado. Esta é a stack em uso:
 | Navegação | **Expo Router** — file-based em `src/app/`, com `typedRoutes` ligado |
 | Estilo | **NativeWind 4** + Tailwind 3 |
 | Componentes | `@expo/ui`, `expo-symbols`, `expo-image`, `expo-glass-effect` |
+| Vídeo | `expo-video` (`~57.0.5`, com o plugin `expo-video` no `app.json`) — player do Bem-Estar (§7.3), aprovado em 10 de outubro de 2026 |
 | Lint e formato | **Biome** — tabs, aspas duplas |
 | Gerenciador | **bun** |
 | Compilador | React Compiler ligado (`experiments.reactCompiler`) |
@@ -102,8 +103,13 @@ iara-mobile/
 │   │       ├── schedule/
 │   │       │   └── index.tsx         # Agenda — semana
 │   │       ├── wellbeing/
-│   │       │   ├── index.tsx
-│   │       │   └── [id].tsx
+│   │       │   ├── index.tsx         # lista: categorias, destaque e cards
+│   │       │   └── [id]/
+│   │       │       ├── index.tsx     # detalhe do conteúdo
+│   │       │       ├── video/
+│   │       │       │   └── [mediaId].tsx   # player dentro do app
+│   │       │       └── pdf/
+│   │       │           └── [mediaId].tsx   # prévia e "Abrir PDF"
 │   │       └── profile/
 │   │           ├── index.tsx         # Meu Perfil
 │   │           ├── settings.tsx
@@ -131,12 +137,17 @@ iara-mobile/
 │   │   ├── activity-item.tsx
 │   │   └── plan-status-badge.tsx
 │   ├── hooks/
+│   │   ├── use-query-screen-state.ts # estado da tela a partir das buscas
+│   │   └── use-go-back.ts            # seta de voltar, com destino quando não há tela anterior
 │   ├── constants/
 │   │   └── theme.ts
 │   ├── lib/
 │   │   ├── dates.ts                  # UTC → local, em um lugar só
-│   │   └── query-client.ts
+│   │   ├── query-client.ts
+│   │   ├── wellbeing-media.ts        # capa e mídias de um módulo
+│   │   └── markdown.ts               # leitor de markdown básico do `body`
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
+│   │   └── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
 │   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
 │
@@ -148,7 +159,7 @@ iara-mobile/
 └── package.json
 ```
 
-> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) são proposta, a confirmar na implementação. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
+> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) são proposta, a confirmar na implementação. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026. Na mesma data foram criadas as rotas de bem-estar: o detalhe passou de `wellbeing/[id].tsx` para `wellbeing/[id]/index.tsx`, e `video/[mediaId].tsx` e `pdf/[mediaId].tsx` são novas, por causa da decisão da §7.3. A árvore mostra só parte dos arquivos de `hooks/`, `lib/` e `mocks/`; o estado completo de `src/` está no `TODO.md` 5.4. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
 
 **`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
 
@@ -181,6 +192,8 @@ flowchart TB
     pln --> act["lesson-plans/activities<br/>activities CRUD"]
     sch --> lesD["lesson-plans/lessons/[id]<br/>lesson detail"]
     wbg --> wbgD["wellbeing/[id]<br/>content + media"]
+    wbgD --> wbgV["wellbeing/[id]/video/[mediaId]<br/>in-app player"]
+    wbgD --> wbgP["wellbeing/[id]/pdf/[mediaId]<br/>preview + open PDF"]
     prf --> set["profile/settings"]
     set --> abt["profile/about"]
 
@@ -402,8 +415,11 @@ Formatação de data espalhada pelas telas é como bug de fuso entra: uma tela c
 Lista e detalhe de módulos publicados. **A mídia é baixada direto do storage** — o backend nunca faz proxy de arquivo.
 
 - Imagem: `expo-image`, já no projeto, com cache e placeholder.
-- PDF e vídeo: abrir no visualizador do sistema via `expo-linking` ou `expo-web-browser`, ambos já instalados. Player embutido é escopo que não se justifica no MVP.
+- Vídeo: player embutido, com `expo-video`, em tela própria (`wellbeing/[id]/video/[mediaId].tsx`). Os controles são os do design, desenhados pelo app, e não os do sistema.
+- PDF: prévia no app, em tela própria (`wellbeing/[id]/pdf/[mediaId].tsx`), com um cartão de nome, páginas e tamanho e uma miniatura ilustrativa; o botão "Abrir PDF" abre a URL real com `expo-web-browser`. O app não lê o arquivo e não tem biblioteca de PDF.
 - A URL vem pronta da API. **O app nunca monta caminho de arquivo.**
+
+> **Decisão de 10 de outubro de 2026.** **Contexto:** o design mostra player e prévia de PDF dentro do app, e este documento mandava abrir os dois no visualizador do sistema, com a nota de que player embutido era escopo que não se justificava no MVP (`TODO.md` 3.1). **Opções:** (a) manter o visualizador do sistema, via `expo-linking` ou `expo-web-browser`; (b) seguir o design. **Decisão da usuária:** (b), com `expo-video` como dependência nova para o vídeo e sem dependência nova para o PDF. **Consequências:** `expo-video` é módulo nativo e exige novo build para entrar no APK; a miniatura do PDF não mostra o conteúdo do arquivo; duração, páginas e tamanho são dado de exemplo até a API ter os campos (`TODO.md` 1.6 e 5.26); um PDF que o servidor não entrega só aparece como erro dentro do navegador do sistema (`TODO.md` 5.28). **Estado:** fechada; implementada na Fase 4, ainda sem conferência em aparelho (`TODO.md` 5.29).
 
 ### 7.4 Notificações push
 

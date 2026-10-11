@@ -7,6 +7,9 @@ export type TextLinkTone = "link" | "error";
 
 type TextLinkProps = {
 	label: string;
+	// Nome lido pelo leitor de tela quando o texto sozinho não diz o destino, como um
+	// "Leia Mais" repetido em cada card. Sem ele, vale o próprio rótulo.
+	accessibilityLabel?: string;
 	onPress: () => void;
 	tone?: TextLinkTone;
 	// `link` leva a outra tela; `button` executa uma ação na própria tela.
@@ -38,6 +41,7 @@ const ICON_SIZE = TextStyles.label.lineHeight;
  */
 export function TextLink({
 	label,
+	accessibilityLabel = label,
 	onPress,
 	tone = "link",
 	role = "link",
@@ -48,7 +52,7 @@ export function TextLink({
 	return (
 		<Pressable
 			accessibilityRole={role}
-			accessibilityLabel={label}
+			accessibilityLabel={accessibilityLabel}
 			accessibilityState={{ disabled }}
 			disabled={disabled}
 			onPress={onPress}

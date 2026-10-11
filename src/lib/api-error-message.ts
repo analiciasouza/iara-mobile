@@ -16,6 +16,10 @@ const FALLBACK_MESSAGE_BY_CODE: Record<ApiErrorCode, string> = {
 		"Não foi possível carregar as informações. Tente novamente em instantes.",
 };
 
+// Para a tela que está sem rede e sem dado em cache: a busca fica pausada, e não há exceção
+// de onde tirar a mensagem.
+export const OFFLINE_MESSAGE = FALLBACK_MESSAGE_BY_CODE.NETWORK_UNAVAILABLE;
+
 export const UNKNOWN_ERROR_MESSAGE =
 	"Algo deu errado. Tente novamente em instantes.";
 
