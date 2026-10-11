@@ -75,7 +75,7 @@ Base de outros primitivos. Tela não importa estes arquivos direto.
 | `TabBar` | `tab-bar.tsx` | Existe | Cinco abas só com ícones, círculo `accent` na ativa. Recebe `state` e `navigation` da prop `tabBar` de `Tabs` |
 | `CurvedHeader` | `curved-header.tsx` | Existe | Cabeçalho `primary-dark` de borda curva. Props: `title`, `onBackPress` (sem ela, a seta não aparece) e `children`, exibido abaixo da linha do título |
 | `Screen` | `screen.tsx` | Existe | Moldura de tela. Props: `header`, `scrollable` (padrão `true`) e `children`. Trata área segura, rolagem e teclado |
-| `AuthScreen` | `auth-screen.tsx` | Existe | Moldura das telas de autenticação, sobre o `Screen`: fundo branco, sem cabeçalho curvo nem barra de abas, com a barra de status escura. Props: `showLogo` (padrão `false`; o logotipo é o texto "IARA", provisório), `onBackPress` (sem ela, a linha "Voltar" não aparece) e `children` |
+| `AuthScreen` | `auth-screen.tsx` | Existe | Moldura das telas de autenticação, sobre o `Screen`: fundo branco, sem cabeçalho curvo nem barra de abas, com a barra de status escura. Props: `showLogo` (padrão `false`; o logotipo é a imagem `assets/images/iara-logo.png`, em `Image` do `react-native` com papel de imagem e rótulo acessível "IARA", no tamanho `logo-width` x `logo-height`; usado em Login e "Esqueceu a senha?"), `onBackPress` (sem ela, a linha "Voltar" não aparece) e `children` |
 | `ComponentShowcase` | `component-showcase.tsx` | Provisório | Vitrine dos componentes da Fase 2, exibida na aba Perfil, com o botão provisório "Sair" (props `onSignOutPress` e `isSigningOut`). Sai na Fase 9 (`TODO.md` 5.18); não reutilizar |
 | `HomeHeader` | — | Planejado | Variante da aba Início: saudação, sino e contadores |
 

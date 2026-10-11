@@ -1,7 +1,13 @@
 import { StatusBar } from "expo-status-bar";
 import ArrowLeft from "lucide-react-native/icons/arrow-left";
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import {
+	Image,
+	type ImageSourcePropType,
+	Pressable,
+	Text,
+	View,
+} from "react-native";
 
 import { Colors, Sizes } from "@/constants/theme";
 
@@ -16,6 +22,9 @@ type AuthScreenProps = {
 };
 
 const BACK_LABEL = "Voltar";
+// `require` com caminho relativo, e não `import` pelo alias `@/assets`: o projeto não declara o
+// tipo de módulo `.png` e o Jest só mapeia `@/` para `src/`.
+const LOGO: ImageSourcePropType = require("../../assets/images/iara-logo.png");
 
 /**
  * Moldura das telas de autenticação: fundo branco, sem cabeçalho curvo nem barra de abas, com a
@@ -31,15 +40,15 @@ export function AuthScreen({
 			<StatusBar style="dark" />
 			<View className="gap-four py-four">
 				{showLogo ? (
-					// TODO: provisório. O arquivo de imagem do logotipo da IARA ainda não está em
-					// `assets/` (`TODO.md` 5.12); até lá o nome ocupa o lugar dele, sem a estrela.
-					<Text
+					<Image
+						source={LOGO}
+						// Ao contrário de `Text`, `Image` não é elemento de acessibilidade por padrão:
+						// sem isto o leitor de tela pula o logotipo.
+						accessible
 						accessibilityRole="image"
 						accessibilityLabel="IARA"
-						className="py-four text-center font-sans-bold text-title text-text"
-					>
-						IARA
-					</Text>
+						className="my-four h-logo-height w-logo-width self-center"
+					/>
 				) : null}
 				{onBackPress ? (
 					// A seta e o texto são um controle só: separados, o leitor de tela anunciaria dois

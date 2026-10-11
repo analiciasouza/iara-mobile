@@ -83,7 +83,7 @@ Não troque cor por conta própria: par novo abaixo do mínimo vira pendência.
 ### Cores sem token ⚠️
 
 - Círculos coloridos dos ícones nos cards de plano.
-- Logotipo: estrela colorida e nome "IARA" em azul-marinho (usar o arquivo de imagem do logotipo, não redesenhar).
+- Logotipo: estrela colorida e nome "IARA" em azul-marinho (usar o arquivo de imagem do logotipo, `assets/images/iara-logo.png`, com as versões `@2x` e `@3x`; não redesenhar).
 
 ## Tipografia
 
@@ -139,6 +139,10 @@ Grupo `Sizes` de `theme.ts`, medido no PDF e confirmado em 8 de outubro de 2026.
 | `header` | 88 | Altura do cabeçalho no centro, abaixo da área segura |
 | `header-curve` | 20 | Profundidade da curva do cabeçalho (no PDF, de 17 a 27) |
 | `touch` | 44 | Área de toque mínima (skill `native-accessibility`); não é tamanho de componente |
+| `logo-width` | 207 | Largura do logotipo nas telas de autenticação |
+| `logo-height` | 63 | Altura do logotipo nas telas de autenticação |
+
+⚠️ `logo-width` e `logo-height` não foram medidos no PDF nem confirmados: são o tamanho do export 1x do arquivo do logotipo, a confirmar (`TODO.md` 2.22).
 
 Botão e campo usam altura **mínima**, para o texto não ser cortado com a fonte ampliada do sistema.
 

@@ -187,7 +187,14 @@ describe("theme tokens", () => {
 			header: 88,
 			"header-curve": 20,
 			touch: 44,
+			"logo-width": expect.any(Number),
+			"logo-height": expect.any(Number),
 		});
+	});
+
+	it("sizes the logo as its 1x image file, 207 by 63", () => {
+		expect(Sizes["logo-width"]).toBe(207);
+		expect(Sizes["logo-height"]).toBe(63);
 	});
 
 	it("keeps component sizes out of the spacing scale", () => {

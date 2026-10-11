@@ -5,6 +5,7 @@
 // Ficam fora de `spacing` para não virarem classe de margem e padding: entram só nas chaves
 // de dimensão. `tab-bar` e `header` não incluem a área segura, que é somada no layout.
 // `touch` é o mínimo de acessibilidade (44 × 44pt), não o tamanho de um componente.
+// `logo-width` e `logo-height` são o tamanho do arquivo 1x do logotipo, não uma medida do Figma.
 const componentSizes = {
 	field: "44px",
 	button: "48px",
@@ -14,6 +15,8 @@ const componentSizes = {
 	header: "88px",
 	"header-curve": "20px",
 	touch: "44px",
+	"logo-width": "207px",
+	"logo-height": "63px",
 };
 
 /** @type {import('tailwindcss').Config} */
