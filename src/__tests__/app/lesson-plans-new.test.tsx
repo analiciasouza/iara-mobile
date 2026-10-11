@@ -1,0 +1,404 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import {
+	cleanup,
+	fireEvent,
+	renderRouter,
+	screen,
+	waitFor,
+} from "expo-router/testing-library";
+
+import { ApiError } from "@/api/client";
+import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
+import { queryClient } from "@/lib/query-client";
+import { mockedLessonPlanBackend } from "@/mocks/lesson-plans";
+import {
+	errorResponse,
+	type FakeApi,
+	installFakeApi,
+} from "@/test-support/fake-api";
+import { serveLessonPlans } from "@/test-support/lesson-plan-fixtures";
+
+const APP_DIRECTORY = "./src/app";
+const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
+const TEACHER = {
+	id: "0b0f3c1e-5a0c-4a53-9e7a-2f2f2a9f6d11",
+	email: "alessandra@escola.br",
+	name: "Alessandra",
+	role: "TEACHER",
+	is_active: true,
+	memberships: [],
+};
+const MODAL_HOST = "Modal";
+const SCREEN_TITLE = "Criar Plano com IARA";
+const INVITATION =
+	"👋 Vamos montar seu plano de aula personalizado. Basta confirmar ou ajustar os pontos abaixo:";
+const SUBJECT_LABEL = "Disciplina";
+const CLASS_LABEL = "Turma & ano";
+const TITLE_LABEL = "Qual título da aula?";
+const TOPIC_LABEL = "Qual conceito / objeto do conhecimento da aula?";
+const SUBMIT_LABEL = "Gerar Plano de Aula";
+const CREATED_TITLE = "Seu plano de aula está sendo criado nesse momento!";
+const CREATED_MESSAGE =
+	"Nossa IA está preparando seu plano de aula. Você poderá acompanhar o progresso e acessá-lo assim que estiver pronto em Planos de aula.";
+const CLASS_OPTION = "2º ano Ensino Médio";
+const ANSWERS = {
+	subject: "Biologia",
+	title: "A Célula Viva e suas Organelas",
+	topic: "Organelas celulares",
+};
+const MOCKED_PLAN_PATH = /^\/lesson-plans\/mocked-plan-/;
+
+type HostElement = ReturnType<typeof screen.getByRole>;
+
+// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
+// uma promise, entregaria o resultado dela, sem `getPathname`.
+async function openConversation() {
+	const router = renderRouter(APP_DIRECTORY, {
+		initialUrl: "/lesson-plans/new",
+	});
+	await router;
+	await screen.findByRole("header", { name: SCREEN_TITLE });
+	return { router };
+}
+
+function button(name: string) {
+	return screen.getByRole("button", { name });
+}
+
+function modalAround(element: HostElement) {
+	for (let node = element.parent; node; node = node.parent) {
+		if (node.type === MODAL_HOST) {
+			return node;
+		}
+	}
+	throw new Error("The element is not inside a modal");
+}
+
+async function chooseClass(className: string) {
+	await fireEvent.press(screen.getByRole("combobox", { name: CLASS_LABEL }));
+	await fireEvent.press(await screen.findByRole("radio", { name: className }));
+}
+
+async function answerEverything() {
+	await fireEvent.changeText(
+		screen.getByLabelText(SUBJECT_LABEL),
+		ANSWERS.subject,
+	);
+	await chooseClass(CLASS_OPTION);
+	await fireEvent.changeText(screen.getByLabelText(TITLE_LABEL), ANSWERS.title);
+	await fireEvent.changeText(screen.getByLabelText(TOPIC_LABEL), ANSWERS.topic);
+}
+
+async function sendAnswers() {
+	await answerEverything();
+	await fireEvent.press(button(SUBMIT_LABEL));
+}
+
+describe("create lesson plan screen (mocked generation)", () => {
+	let api: FakeApi;
+
+	beforeEach(async () => {
+		api = installFakeApi();
+		serveLessonPlans(api);
+		api.on("GET", "/auth/me/", () => ({ status: 200, body: TEACHER }));
+		await saveTokenPair(TOKEN_PAIR);
+	});
+
+	afterEach(async () => {
+		await cleanup();
+		// Uma consulta ainda a caminho é encerrada antes de o cache ser limpo, senão ela deixa um
+		// temporizador de descarte pendurado e o Jest não termina.
+		await queryClient.cancelQueries();
+		jest.restoreAllMocks();
+		queryClient.clear();
+		await clearTokenPair();
+		await AsyncStorage.clear();
+		// O envio é simulado: o plano nunca é criado nem consultado na API.
+		expect(api.requestsTo("POST", "/lesson-plans/")).toHaveLength(0);
+	});
+
+	describe("conversation", () => {
+		it("greets the teacher by name and asks the questions of the design", async () => {
+			await openConversation();
+
+			expect(
+				await screen.findByText(`Olá, ${TEACHER.name}! ${INVITATION}`),
+			).toBeOnTheScreen();
+			expect(
+				screen.getByText("Qual é a disciplina e para qual turma planejaremos?"),
+			).toBeOnTheScreen();
+			expect(
+				screen.getByText(
+					"Excelente! Qual é o tema central e como gostaria de titular a aula?",
+				),
+			).toBeOnTheScreen();
+		});
+
+		it("greets without a name when the user could not be loaded", async () => {
+			api.on("GET", "/auth/me/", () =>
+				errorResponse(403, "FORBIDDEN", "Sem permissão."),
+			);
+			await openConversation();
+
+			expect(screen.getByText(`Olá! ${INVITATION}`)).toBeOnTheScreen();
+		});
+
+		it("has one answer card for each question, with the pencil, and the class list", async () => {
+			await openConversation();
+
+			for (const label of [SUBJECT_LABEL, TITLE_LABEL, TOPIC_LABEL]) {
+				expect(screen.getByLabelText(label)).toBeOnTheScreen();
+				expect(button(`Editar: ${label}`)).toBeOnTheScreen();
+			}
+			expect(
+				screen.getByRole("combobox", { name: CLASS_LABEL }),
+			).toHaveAccessibilityValue({ text: "Selecione a turma" });
+			expect(button(SUBMIT_LABEL)).toBeEnabled();
+		});
+
+		it("does not ask what the design does not: duration and notes", async () => {
+			await openConversation();
+
+			expect(screen.queryByLabelText(/duração|observaç/i)).toBeNull();
+		});
+
+		it("offers the example classes and shows the chosen one", async () => {
+			await openConversation();
+
+			await chooseClass(CLASS_OPTION);
+
+			expect(
+				screen.getByRole("combobox", { name: CLASS_LABEL }),
+			).toHaveAccessibilityValue({ text: CLASS_OPTION });
+		});
+	});
+
+	describe("validation", () => {
+		it("asks for every answer that is missing and sends nothing", async () => {
+			const create = jest.spyOn(mockedLessonPlanBackend, "create");
+			const { router } = await openConversation();
+
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			expect(await screen.findByText("Informe a disciplina")).toBeOnTheScreen();
+			expect(screen.getByText("Escolha uma turma na lista")).toBeOnTheScreen();
+			expect(screen.getByText("Informe o título da aula")).toBeOnTheScreen();
+			expect(
+				screen.getByText(
+					"Informe o conceito ou objeto de conhecimento da aula",
+				),
+			).toBeOnTheScreen();
+			expect(screen.getByLabelText(SUBJECT_LABEL)).toHaveProp(
+				"accessibilityHint",
+				"Informe a disciplina",
+			);
+			expect(create).not.toHaveBeenCalled();
+			expect(router.getPathname()).toBe("/lesson-plans/new");
+		});
+
+		it("does not accept an answer made only of spaces", async () => {
+			await openConversation();
+			await answerEverything();
+			await fireEvent.changeText(screen.getByLabelText(TITLE_LABEL), "   ");
+
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			expect(
+				await screen.findByText("Informe o título da aula"),
+			).toBeOnTheScreen();
+			expect(screen.queryByText("Informe a disciplina")).toBeNull();
+		});
+	});
+
+	describe("sending", () => {
+		it("disables the button and shows progress while the plan is being sent", async () => {
+			await openConversation();
+
+			await sendAnswers();
+
+			await waitFor(() => expect(button(SUBMIT_LABEL)).toBeDisabled());
+			expect(button(SUBMIT_LABEL).props.accessibilityState).toMatchObject({
+				busy: true,
+			});
+			expect(
+				await screen.findByRole("header", { name: CREATED_TITLE }),
+			).toBeOnTheScreen();
+		});
+
+		it("sends the four answers, trimmed, and nothing the design does not ask", async () => {
+			const create = jest.spyOn(mockedLessonPlanBackend, "create");
+			await openConversation();
+			await answerEverything();
+			await fireEvent.changeText(
+				screen.getByLabelText(SUBJECT_LABEL),
+				`  ${ANSWERS.subject} `,
+			);
+
+			await fireEvent.press(button(SUBMIT_LABEL));
+			await screen.findByRole("header", { name: CREATED_TITLE });
+
+			expect(create).toHaveBeenCalledTimes(1);
+			expect(create).toHaveBeenCalledWith({
+				...ANSWERS,
+				grade: CLASS_OPTION,
+			});
+		});
+
+		it("says that the plan is being created, with the texts of the design", async () => {
+			const { router } = await openConversation();
+
+			await sendAnswers();
+
+			expect(
+				await screen.findByRole("header", { name: CREATED_TITLE }),
+			).toBeOnTheScreen();
+			expect(screen.getByText(CREATED_MESSAGE)).toBeOnTheScreen();
+			expect(button("Ok, Entendi.")).toBeOnTheScreen();
+			expect(router.getPathname()).toBe("/lesson-plans/new");
+		});
+
+		it("follows the plan on its detail after Ok, Entendi., and goes back to the list from there", async () => {
+			const { router } = await openConversation();
+			await sendAnswers();
+			await screen.findByRole("header", { name: CREATED_TITLE });
+
+			await fireEvent.press(button("Ok, Entendi."));
+
+			expect(router.getPathname()).toMatch(MOCKED_PLAN_PATH);
+			expect(
+				await screen.findByRole("header", { name: ANSWERS.title }),
+			).toBeOnTheScreen();
+			expect(
+				screen.getByText(`${ANSWERS.subject} • ${CLASS_OPTION}`),
+			).toBeOnTheScreen();
+			expect(screen.getByText("Em Andamento 40%")).toBeOnTheScreen();
+
+			await fireEvent.press(button("Voltar"));
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+		});
+
+		it("follows the plan too when the notice is closed by the back button", async () => {
+			const { router } = await openConversation();
+			await sendAnswers();
+			const noticeTitle = await screen.findByRole("header", {
+				name: CREATED_TITLE,
+			});
+
+			await fireEvent(modalAround(noticeTitle), "requestClose");
+
+			expect(router.getPathname()).toMatch(MOCKED_PLAN_PATH);
+		});
+	});
+
+	describe("errors of the API", () => {
+		function failCreationWith(error: ApiError) {
+			jest.spyOn(mockedLessonPlanBackend, "create").mockRejectedValue(error);
+		}
+
+		it("shows a VALIDATION error on its field and keeps what was typed", async () => {
+			failCreationWith(
+				new ApiError({
+					code: "VALIDATION",
+					request: "POST /lesson-plans/",
+					status: 400,
+					userMessage: "Dados inválidos.",
+					details: { title: ["O título deve ter no máximo 120 caracteres."] },
+				}),
+			);
+			const { router } = await openConversation();
+
+			await sendAnswers();
+
+			expect(
+				await screen.findByText("O título deve ter no máximo 120 caracteres."),
+			).toBeOnTheScreen();
+			expect(screen.getByLabelText(TITLE_LABEL)).toHaveProp(
+				"accessibilityHint",
+				"O título deve ter no máximo 120 caracteres.",
+			);
+			expect(screen.getByDisplayValue(ANSWERS.title)).toBeOnTheScreen();
+			expect(screen.getByDisplayValue(ANSWERS.topic)).toBeOnTheScreen();
+			expect(screen.queryByRole("header", { name: CREATED_TITLE })).toBeNull();
+			expect(button(SUBMIT_LABEL)).toBeEnabled();
+			expect(router.getPathname()).toBe("/lesson-plans/new");
+		});
+
+		it("shows on the form a VALIDATION error of a field the screen does not have", async () => {
+			failCreationWith(
+				new ApiError({
+					code: "VALIDATION",
+					request: "POST /lesson-plans/",
+					status: 400,
+					details: { duration_minutes: ["Informe a duração da aula."] },
+				}),
+			);
+			await openConversation();
+
+			await sendAnswers();
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				"Informe a duração da aula.",
+			);
+		});
+
+		it("says that the daily limit was reached on RATE_LIMITED", async () => {
+			const create = jest
+				.spyOn(mockedLessonPlanBackend, "create")
+				.mockRejectedValue(
+					new ApiError({
+						code: "RATE_LIMITED",
+						request: "POST /lesson-plans/",
+						status: 429,
+					}),
+				);
+			await openConversation();
+
+			await sendAnswers();
+
+			const alert = await screen.findByRole("alert");
+			expect(alert).toHaveTextContent(
+				"Você atingiu o limite de gerações de hoje",
+			);
+			expect(alert).not.toHaveTextContent(/429|RATE_LIMITED/);
+			// O envio nunca é repetido por conta própria.
+			expect(create).toHaveBeenCalledTimes(1);
+		});
+
+		it("clears the alert when the answers are sent again and accepted", async () => {
+			const create = jest
+				.spyOn(mockedLessonPlanBackend, "create")
+				.mockRejectedValueOnce(
+					new ApiError({
+						code: "INTERNAL_ERROR",
+						request: "POST /lesson-plans/",
+						status: 500,
+						userMessage: "Tivemos um problema ao criar o plano.",
+					}),
+				);
+			await openConversation();
+			await sendAnswers();
+			await screen.findByText("Tivemos um problema ao criar o plano.");
+
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			expect(
+				await screen.findByRole("header", { name: CREATED_TITLE }),
+			).toBeOnTheScreen();
+			expect(
+				screen.queryByText("Tivemos um problema ao criar o plano."),
+			).toBeNull();
+			expect(create).toHaveBeenCalledTimes(2);
+		});
+	});
+
+	describe("navigation", () => {
+		it("goes back to the list of plans from the back arrow", async () => {
+			const { router } = await openConversation();
+
+			await fireEvent.press(button("Voltar"));
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+		});
+	});
+});
