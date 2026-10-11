@@ -201,7 +201,7 @@ A moldura do design e as peças que as telas repetem.
 
 ### Fase 3 — Sessão e login
 
-**Feito em 10 de outubro de 2026**, na branch `feat/phase-3-auth`. `bunx biome check .`, `bunx tsc --noEmit` e `bun run test:coverage` passam, com 48 suítes, 648 testes e 100% de cobertura em todos os arquivos de `src/`. Só rodou no Jest, mais um `expo export --platform android` que fechou o bundle (5.25). Nenhuma dependência nova.
+**Feito em 10 de outubro de 2026**, na branch `feat/phase-3-auth`. `bunx biome check .`, `bunx tsc --noEmit` e `bun run test:coverage` passam, com 48 suítes, 648 testes e 100% de cobertura em todos os arquivos de `src/`. Só rodou no Jest, mais um `expo export --platform android` que fechou o bundle (5.25). Nenhuma dependência nova. O [PR #5](https://github.com/analiciasouza/iara-mobile/pull/5) (`feat(auth): add session, login and mocked password recovery`) foi aberto em 10 de outubro de 2026 contra a `develop`, com 10 commits, e já foi mesclado (commit de merge `83305b8`).
 
 - [x] `src/auth/token-storage.ts`, com os tokens em `expo-secure-store`.
 - [x] `src/auth/refresh-queue.ts` ligado ao `client.ts`: fila única de refresh no 401.
