@@ -1,0 +1,463 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { onlineManager } from "@tanstack/react-query";
+import {
+	act,
+	cleanup,
+	fireEvent,
+	renderRouter,
+	screen,
+	waitFor,
+} from "expo-router/testing-library";
+
+import { queryKeys } from "@/api/query-keys";
+import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
+import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
+import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
+import { queryClient } from "@/lib/query-client";
+import {
+	deferred,
+	errorResponse,
+	type FakeApi,
+	type FakeApiResponse,
+	installFakeApi,
+} from "@/test-support/fake-api";
+import {
+	BALANCE,
+	BODY_AND_MIND,
+	BREATHE,
+	INACTIVE_CATEGORY,
+	MENTAL_HEALTH,
+	pagePath,
+	SLEEP_WELL,
+	serveWellbeing,
+} from "@/test-support/wellbeing-fixtures";
+
+const APP_DIRECTORY = "./src/app";
+const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
+const PHRASE = "Cuidar de você também é parte do ensino.";
+const TOPICS_TITLE = "Tópicos de saúde mental";
+const NO_MODULES_MESSAGE =
+	"Nenhum conteúdo de bem-estar disponível no momento.";
+const NO_MODULES_IN_CATEGORY_MESSAGE = "Nenhum conteúdo nesta categoria.";
+const FORBIDDEN_MESSAGE = "Você não tem acesso aos conteúdos de bem-estar.";
+const FEATURED_BREATHE = "Conteúdo em destaque, Respire, 5 min, Saúde mental";
+const LIST_TEST_ID = "wellbeing-list";
+
+const EMPTY_CATEGORY = {
+	...BALANCE,
+	id: "c1a1f6de-0000-4000-8000-000000000009",
+	name: "Qualidade de vida",
+};
+
+// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
+// uma promise, entregaria o resultado dela, sem `getPathname`.
+async function openWellbeing() {
+	const router = renderRouter(APP_DIRECTORY, { initialUrl: "/wellbeing" });
+	await router;
+	await screen.findByRole("header", { name: "Bem-Estar" });
+	return { router };
+}
+
+async function openLoadedWellbeing() {
+	const opened = await openWellbeing();
+	await screen.findByText(PHRASE);
+	return opened;
+}
+
+function filterChip(name: string) {
+	return screen.getByRole("button", { name });
+}
+
+function readMoreLink(title: string) {
+	return screen.queryByRole("link", { name: `Leia Mais: ${title}` });
+}
+
+function featuredLink() {
+	return screen.queryByRole("link", { name: /^Conteúdo em destaque/ });
+}
+
+describe("wellbeing list screen", () => {
+	let api: FakeApi;
+
+	function moduleListRequests() {
+		return api.requestsTo("GET", pagePath("modules"));
+	}
+
+	beforeEach(async () => {
+		api = installFakeApi();
+		serveWellbeing(api);
+		await saveTokenPair(TOKEN_PAIR);
+	});
+
+	afterEach(async () => {
+		await cleanup();
+		queryClient.clear();
+		await act(async () => onlineManager.setOnline(true));
+		await clearTokenPair();
+		await AsyncStorage.clear();
+	});
+
+	describe("loading", () => {
+		it("announces the loading until the modules arrive, then shows them", async () => {
+			const modulesGate = deferred<FakeApiResponse>();
+			api.on("GET", pagePath("modules"), () => modulesGate.promise);
+			await openWellbeing();
+
+			expect(
+				await screen.findByRole("progressbar", {
+					name: "Carregando conteúdos de bem-estar",
+				}),
+			).toBeOnTheScreen();
+			expect(screen.queryByText(PHRASE)).toBeNull();
+
+			await act(async () =>
+				modulesGate.resolve({
+					status: 200,
+					body: { count: 1, next: null, results: [BREATHE] },
+				}),
+			);
+
+			expect(await screen.findByText(PHRASE)).toBeOnTheScreen();
+			expect(screen.queryByRole("progressbar")).toBeNull();
+		});
+	});
+
+	describe("with data", () => {
+		it("shows the blocks of the design, with the corrected texts", async () => {
+			serveWellbeing(api, {
+				categories: [MENTAL_HEALTH, BALANCE],
+				modules: [BREATHE, BODY_AND_MIND, SLEEP_WELL],
+			});
+			await openLoadedWellbeing();
+
+			expect(
+				screen.getByRole("header", { name: "Categorias" }),
+			).toBeOnTheScreen();
+			expect(screen.getByText(PHRASE)).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: TOPICS_TITLE }),
+			).toBeOnTheScreen();
+			expect(filterChip("Equilíbrio")).toBeOnTheScreen();
+		});
+
+		it("offers every active category as a chip, after Todos, which starts selected", async () => {
+			serveWellbeing(api, {
+				categories: [MENTAL_HEALTH, INACTIVE_CATEGORY, BALANCE],
+			});
+			await openLoadedWellbeing();
+
+			expect(filterChip("Todos")).toBeSelected();
+			expect(filterChip("Saúde mental")).not.toBeSelected();
+			expect(filterChip("Equilíbrio")).not.toBeSelected();
+			expect(
+				screen.queryByRole("button", { name: INACTIVE_CATEGORY.name }),
+			).toBeNull();
+		});
+
+		it("features the first module of the API, with its video duration and category", async () => {
+			await openLoadedWellbeing();
+
+			expect(
+				screen.getByRole("link", { name: FEATURED_BREATHE }),
+			).toBeOnTheScreen();
+		});
+
+		it("lists the other modules as cards, without repeating the featured one", async () => {
+			await openLoadedWellbeing();
+
+			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(readMoreLink("Respire")).toBeNull();
+			expect(screen.getByText(BODY_AND_MIND.summary)).toBeOnTheScreen();
+			expect(screen.getAllByText("Respire")).toHaveLength(1);
+		});
+
+		it("features a module without video without duration", async () => {
+			serveWellbeing(api, { modules: [BODY_AND_MIND, BREATHE] });
+			await openLoadedWellbeing();
+
+			expect(
+				screen.getByRole("link", {
+					name: "Conteúdo em destaque, Corpo e mente, Equilíbrio",
+				}),
+			).toBeOnTheScreen();
+			expect(screen.queryByText("5 min")).toBeNull();
+		});
+
+		it("shows a module of an inactive category without the category tag", async () => {
+			const archived = {
+				...BODY_AND_MIND,
+				category: INACTIVE_CATEGORY.id,
+			};
+			serveWellbeing(api, {
+				categories: [MENTAL_HEALTH, INACTIVE_CATEGORY],
+				modules: [BREATHE, archived],
+			});
+			await openLoadedWellbeing();
+
+			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			expect(screen.queryByText(INACTIVE_CATEGORY.name)).toBeNull();
+		});
+
+		it("shows only the featured block when there is a single module", async () => {
+			serveWellbeing(api, { modules: [BREATHE] });
+			await openLoadedWellbeing();
+
+			expect(featuredLink()).toBeOnTheScreen();
+			expect(screen.queryByRole("header", { name: TOPICS_TITLE })).toBeNull();
+			expect(screen.queryByText(NO_MODULES_MESSAGE)).toBeNull();
+			expect(screen.queryByText(NO_MODULES_IN_CATEGORY_MESSAGE)).toBeNull();
+		});
+
+		it("loads every page of modules before showing the list", async () => {
+			api.on("GET", pagePath("modules", 1), () => ({
+				status: 200,
+				body: {
+					count: 2,
+					next: "http://192.168.0.10:8000/api/v1/wellbeing/modules/?page=2",
+					results: [BREATHE],
+				},
+			}));
+			api.on("GET", pagePath("modules", 2), () => ({
+				status: 200,
+				body: { count: 2, next: null, results: [BODY_AND_MIND] },
+			}));
+			await openLoadedWellbeing();
+
+			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+		});
+	});
+
+	describe("category filter", () => {
+		it("filters the cards and the featured block by the pressed chip, without a new request", async () => {
+			await openLoadedWellbeing();
+
+			await fireEvent.press(filterChip("Equilíbrio"));
+
+			expect(filterChip("Equilíbrio")).toBeSelected();
+			expect(filterChip("Todos")).not.toBeSelected();
+			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			expect(readMoreLink("Durma bem")).toBeNull();
+			expect(featuredLink()).toBeNull();
+			expect(moduleListRequests()).toHaveLength(1);
+		});
+
+		it("keeps the featured block when it belongs to the selected category", async () => {
+			await openLoadedWellbeing();
+
+			await fireEvent.press(filterChip("Saúde mental"));
+
+			expect(featuredLink()).toBeOnTheScreen();
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(readMoreLink("Corpo e mente")).toBeNull();
+		});
+
+		it("shows everything again when Todos is pressed", async () => {
+			await openLoadedWellbeing();
+			await fireEvent.press(filterChip("Equilíbrio"));
+
+			await fireEvent.press(filterChip("Todos"));
+
+			expect(filterChip("Todos")).toBeSelected();
+			expect(featuredLink()).toBeOnTheScreen();
+			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+		});
+
+		it("says that the category has no content when nothing matches", async () => {
+			serveWellbeing(api, { categories: [MENTAL_HEALTH, EMPTY_CATEGORY] });
+			await openLoadedWellbeing();
+
+			await fireEvent.press(filterChip(EMPTY_CATEGORY.name));
+
+			expect(
+				screen.getByText(NO_MODULES_IN_CATEGORY_MESSAGE),
+			).toBeOnTheScreen();
+			expect(screen.queryByRole("header", { name: TOPICS_TITLE })).toBeNull();
+			expect(filterChip("Todos")).toBeOnTheScreen();
+		});
+
+		it("falls back to Todos when the selected category is deactivated", async () => {
+			await openLoadedWellbeing();
+			await fireEvent.press(filterChip("Equilíbrio"));
+			serveWellbeing(api, {
+				categories: [MENTAL_HEALTH, { ...BALANCE, is_active: false }],
+			});
+
+			await fireEvent(screen.getByTestId(LIST_TEST_ID), "refresh");
+
+			await waitFor(() =>
+				expect(screen.queryByRole("button", { name: "Equilíbrio" })).toBeNull(),
+			);
+			expect(filterChip("Todos")).toBeSelected();
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+		});
+	});
+
+	describe("empty", () => {
+		it("says there is no content, keeping the categories on the screen", async () => {
+			serveWellbeing(api, { modules: [] });
+			await openLoadedWellbeing();
+
+			expect(screen.getByText(NO_MODULES_MESSAGE)).toBeOnTheScreen();
+			expect(featuredLink()).toBeNull();
+			expect(screen.queryByRole("header", { name: TOPICS_TITLE })).toBeNull();
+			expect(filterChip("Saúde mental")).toBeOnTheScreen();
+		});
+
+		it("shows only Todos when there is no active category either", async () => {
+			serveWellbeing(api, { modules: [], categories: [INACTIVE_CATEGORY] });
+			await openLoadedWellbeing();
+
+			expect(screen.getAllByRole("button", { selected: true })).toHaveLength(1);
+			expect(filterChip("Todos")).toBeSelected();
+		});
+	});
+
+	describe("error", () => {
+		it("shows the backend message and loads the list when the retry works", async () => {
+			api.on("GET", pagePath("modules"), () =>
+				errorResponse(403, "FORBIDDEN", FORBIDDEN_MESSAGE),
+			);
+			await openWellbeing();
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				FORBIDDEN_MESSAGE,
+			);
+			expect(screen.queryByText(PHRASE)).toBeNull();
+			serveWellbeing(api);
+
+			await fireEvent.press(
+				screen.getByRole("button", { name: "Tentar novamente" }),
+			);
+
+			expect(await screen.findByText(PHRASE)).toBeOnTheScreen();
+			expect(screen.queryByText(FORBIDDEN_MESSAGE)).toBeNull();
+		});
+
+		it("is an error too when only the categories fail", async () => {
+			api.on("GET", pagePath("categories"), () =>
+				errorResponse(403, "FORBIDDEN", FORBIDDEN_MESSAGE),
+			);
+			await openWellbeing();
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				FORBIDDEN_MESSAGE,
+			);
+			expect(screen.queryByText(PHRASE)).toBeNull();
+		});
+
+		it("never shows the error code or the status", async () => {
+			api.on("GET", pagePath("modules"), () => ({ status: 403, body: "nope" }));
+			await openWellbeing();
+
+			const alert = await screen.findByRole("alert");
+
+			expect(alert).not.toHaveTextContent(/403|UNEXPECTED_RESPONSE|FORBIDDEN/);
+		});
+	});
+
+	describe("offline", () => {
+		it("says there is no connection when nothing is cached, without calling the API", async () => {
+			onlineManager.setOnline(false);
+			await openWellbeing();
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				OFFLINE_MESSAGE,
+			);
+			expect(moduleListRequests()).toHaveLength(0);
+		});
+
+		it("loads the list by itself when the connection comes back", async () => {
+			onlineManager.setOnline(false);
+			await openWellbeing();
+			await screen.findByRole("alert");
+
+			await act(async () => onlineManager.setOnline(true));
+
+			expect(await screen.findByText(PHRASE)).toBeOnTheScreen();
+		});
+
+		it("opens the cached list with the notice that it may be outdated", async () => {
+			queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
+			queryClient.setQueryData(queryKeys.wellbeingModules, [
+				BREATHE,
+				SLEEP_WELL,
+			]);
+			onlineManager.setOnline(false);
+			await openLoadedWellbeing();
+
+			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+			expect(featuredLink()).toBeOnTheScreen();
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(moduleListRequests()).toHaveLength(0);
+		});
+
+		it("does not start a refresh that could never finish", async () => {
+			queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
+			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
+			onlineManager.setOnline(false);
+			await openLoadedWellbeing();
+
+			await fireEvent(screen.getByTestId(LIST_TEST_ID), "refresh");
+
+			expect(screen.getByTestId(LIST_TEST_ID)).toHaveProp("refreshing", false);
+			expect(moduleListRequests()).toHaveLength(0);
+		});
+	});
+
+	describe("pull to refresh", () => {
+		it("asks the API again and shows what changed", async () => {
+			await openLoadedWellbeing();
+			serveWellbeing(api, {
+				modules: [BREATHE, { ...SLEEP_WELL, title: "Sono reparador" }],
+			});
+
+			await fireEvent(screen.getByTestId(LIST_TEST_ID), "refresh");
+
+			await waitFor(() =>
+				expect(readMoreLink("Sono reparador")).toBeOnTheScreen(),
+			);
+			expect(readMoreLink("Corpo e mente")).toBeNull();
+			await waitFor(() =>
+				expect(screen.getByTestId(LIST_TEST_ID)).toHaveProp(
+					"refreshing",
+					false,
+				),
+			);
+		});
+	});
+
+	describe("navigation", () => {
+		it("opens the detail of the featured module, keeping the Bem-Estar tab selected", async () => {
+			const { router } = await openLoadedWellbeing();
+
+			await fireEvent.press(
+				screen.getByRole("link", { name: FEATURED_BREATHE }),
+			);
+
+			expect(router.getPathname()).toBe(`/wellbeing/${BREATHE.id}`);
+			expect(
+				screen
+					.getAllByRole("tab", { selected: true })
+					.map((tab) => tab.props.accessibilityLabel),
+			).toEqual(["Bem-Estar"]);
+		});
+
+		it("opens the detail of a card from its Leia Mais", async () => {
+			const { router } = await openLoadedWellbeing();
+			const link = readMoreLink("Corpo e mente");
+
+			await fireEvent.press(link as NonNullable<typeof link>);
+
+			expect(router.getPathname()).toBe(`/wellbeing/${BODY_AND_MIND.id}`);
+		});
+
+		it("goes back to Início from the back arrow", async () => {
+			const { router } = await openLoadedWellbeing();
+
+			await fireEvent.press(screen.getByRole("button", { name: "Voltar" }));
+
+			expect(router.getPathname()).toBe("/");
+		});
+	});
+});
