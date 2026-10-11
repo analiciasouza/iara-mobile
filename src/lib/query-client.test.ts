@@ -4,6 +4,7 @@ import NetInfo, {
 	NetInfoStateType,
 } from "@react-native-community/netinfo";
 import {
+	focusManager,
 	MutationObserver,
 	onlineManager,
 	QueryObserver,
@@ -12,6 +13,8 @@ import {
 	persistQueryClientRestore,
 	persistQueryClientSave,
 } from "@tanstack/react-query-persist-client";
+
+import { AppState, type AppStateStatus } from "react-native";
 
 import { ApiError, type ApiErrorCode } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
@@ -58,6 +61,25 @@ const CONNECTED_WITHOUT_INTERNET: NetInfoState = {
 
 // O módulo se inscreve no NetInfo ao ser importado; o teste fala pelo aparelho chamando essa inscrição.
 const [[reportNetworkState]] = jest.mocked(NetInfo.addEventListener).mock.calls;
+
+// O módulo também se inscreve no `AppState`, e refaz a inscrição sempre que o query client volta a ser
+// montado: quem vale é a última.
+function latestAppStateSubscription() {
+	const { calls, results } = jest.mocked(AppState.addEventListener).mock;
+	const call = calls.at(-1);
+	const result = results.at(-1);
+	if (!call || !result) {
+		throw new Error("the query client is not listening to the app state");
+	}
+	const [eventName, listener] = call;
+	return { eventName, listener, subscription: result.value };
+}
+
+function reportAppState(appState: AppStateStatus) {
+	latestAppStateSubscription().listener(appState);
+}
+
+const POLLING_INTERVAL_MS = 3000;
 
 const WAIT_STEP_MS = 5;
 const WAIT_LIMIT_MS = 1000;
@@ -273,6 +295,72 @@ describe("query client", () => {
 			reportNetworkState(CONNECTED_WITHOUT_INTERNET);
 
 			expect(onlineManager.isOnline()).toBe(true);
+		});
+	});
+
+	describe("app focus", () => {
+		beforeEach(() => {
+			queryClient.mount();
+		});
+
+		afterEach(async () => {
+			stopWatching();
+			await queryClient.cancelQueries();
+			queryClient.unmount();
+			focusManager.setFocused(undefined);
+		});
+
+		it("listens to the changes of the app state", () => {
+			expect(latestAppStateSubscription().eventName).toBe("change");
+		});
+
+		it.each(["background", "inactive"] as const)(
+			"loses the focus when the app goes to %s",
+			(appState) => {
+				reportAppState(appState);
+
+				expect(focusManager.isFocused()).toBe(false);
+			},
+		);
+
+		it("gets the focus back when the app is active again", () => {
+			reportAppState("background");
+
+			reportAppState("active");
+
+			expect(focusManager.isFocused()).toBe(true);
+		});
+
+		it("holds an interval refetch in background and resumes it when the app comes back", async () => {
+			jest.useFakeTimers();
+			const queryFn = jest.fn(async () => LESSON_PLANS);
+			const observer = new QueryObserver(queryClient, {
+				queryKey: queryKeys.lessonPlans,
+				queryFn,
+				refetchInterval: POLLING_INTERVAL_MS,
+			});
+			stopWatching = observer.subscribe(() => {});
+			await jest.advanceTimersByTimeAsync(POLLING_INTERVAL_MS);
+			expect(queryFn).toHaveBeenCalledTimes(2);
+
+			reportAppState("background");
+			await jest.advanceTimersByTimeAsync(3 * POLLING_INTERVAL_MS);
+			expect(queryFn).toHaveBeenCalledTimes(2);
+
+			reportAppState("active");
+			await jest.advanceTimersByTimeAsync(POLLING_INTERVAL_MS);
+			expect(queryFn).toHaveBeenCalledTimes(3);
+		});
+
+		it("stops listening to the app state when the query client is unmounted", () => {
+			const { subscription } = latestAppStateSubscription();
+			expect(subscription.remove).not.toHaveBeenCalled();
+
+			queryClient.unmount();
+
+			expect(subscription.remove).toHaveBeenCalledTimes(1);
+			// O `afterEach` desmonta de novo: a montagem devolve o par.
+			queryClient.mount();
 		});
 	});
 
