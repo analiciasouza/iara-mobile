@@ -6,5 +6,7 @@ export const queryKeys = {
 		["lessons", startsAfter, startsBefore] as const,
 	lessonPlans: ["lesson-plans"] as const,
 	lessonPlan: (id: string) => ["lesson-plans", id] as const,
+	wellbeingCategories: ["wellbeing", "categories"] as const,
 	wellbeingModules: ["wellbeing", "modules"] as const,
+	wellbeingModule: (id: string) => ["wellbeing", "modules", id] as const,
 };

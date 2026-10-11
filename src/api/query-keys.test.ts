@@ -8,6 +8,7 @@ const NEXT_WEEK_START = "2026-10-11T03:00:00.000Z";
 const NEXT_WEEK_END = "2026-10-18T02:59:59.999Z";
 const LESSON_PLAN_ID = "0b0f3c1e-5a0c-4a53-9e7a-2f2f2a9f6d11";
 const OTHER_LESSON_PLAN_ID = "7d3c2f7b-8a55-4c1e-b0a4-91a2f3f1c2aa";
+const WELLBEING_MODULE_ID = "3f1d6f0e-2f62-4f0b-9a0e-5f1f4f0c9b21";
 
 function isInvalidated(queryClient: QueryClient, queryKey: readonly unknown[]) {
 	return queryClient.getQueryState(queryKey)?.isInvalidated;
@@ -35,10 +36,18 @@ describe("queryKeys", () => {
 		]);
 	});
 
+	it("includes the id in the wellbeing module key, under the list key", () => {
+		expect(queryKeys.wellbeingModule(WELLBEING_MODULE_ID)).toEqual([
+			...queryKeys.wellbeingModules,
+			WELLBEING_MODULE_ID,
+		]);
+	});
+
 	it("keeps the list keys stable", () => {
 		expect(queryKeys.me).toEqual(["me"]);
 		expect(queryKeys.lessonPlans).toEqual(["lesson-plans"]);
 		expect(queryKeys.wellbeingModules).toEqual(["wellbeing", "modules"]);
+		expect(queryKeys.wellbeingCategories).toEqual(["wellbeing", "categories"]);
 	});
 
 	it("gives every resource a key of its own", () => {
@@ -48,6 +57,8 @@ describe("queryKeys", () => {
 			queryKeys.lessonPlans,
 			queryKeys.lessonPlan(LESSON_PLAN_ID),
 			queryKeys.wellbeingModules,
+			queryKeys.wellbeingModule(WELLBEING_MODULE_ID),
+			queryKeys.wellbeingCategories,
 		].map((key) => JSON.stringify(key));
 
 		expect(new Set(keys).size).toBe(keys.length);
