@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { StatusBar } from "expo-status-bar";
 import type { ReactElement } from "react";
-import { Text } from "react-native";
+import { type ImageSourcePropType, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Sizes } from "@/constants/theme";
@@ -15,6 +15,7 @@ const DEVICE_METRICS = {
 	insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 const CONTENT = "Conteúdo da tela";
+const LOGO_FILE: ImageSourcePropType = require("../../assets/images/iara-logo.png");
 
 function renderOnDevice(element: ReactElement) {
 	return render(
@@ -60,6 +61,17 @@ describe("AuthScreen", () => {
 		await renderOnDevice(<AuthScreen showLogo>{content()}</AuthScreen>);
 
 		expect(screen.getByRole("image", { name: "IARA" })).toBeOnTheScreen();
+	});
+
+	it("draws the logo from the image file, centered and with the logo size tokens", async () => {
+		await renderOnDevice(<AuthScreen showLogo>{content()}</AuthScreen>);
+
+		const image = screen.getByRole("image", { name: "IARA" });
+		expect(image.type).toBe("Image");
+		expect(image.props.source).toBe(LOGO_FILE);
+		expect(String(image.props.className).split(" ")).toEqual(
+			expect.arrayContaining(["w-logo-width", "h-logo-height", "self-center"]),
+		);
 	});
 
 	it("shows a single Voltar control, with the visible text, when the screen can go back", async () => {

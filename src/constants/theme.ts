@@ -62,6 +62,7 @@ export type RadiusToken = keyof typeof Radius;
 // Ficam fora de `Spacing` para não virarem classe de margem e padding: no Tailwind entram só
 // nas chaves de dimensão. `tab-bar` e `header` não incluem a área segura, que é somada no
 // layout. `touch` é o mínimo de acessibilidade (44 × 44pt), não o tamanho de um componente.
+// `logo-width` e `logo-height` são o tamanho do arquivo 1x do logotipo, não uma medida do Figma.
 export const Sizes = {
 	field: 44,
 	button: 48,
@@ -71,6 +72,8 @@ export const Sizes = {
 	header: 88,
 	"header-curve": 20,
 	touch: 44,
+	"logo-width": 207,
+	"logo-height": 63,
 } as const;
 
 export type SizeToken = keyof typeof Sizes;
