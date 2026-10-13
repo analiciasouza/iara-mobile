@@ -22,6 +22,7 @@ import {
 	type FakeApiResponse,
 	installFakeApi,
 } from "@/test-support/fake-api";
+import { serveLessons } from "@/test-support/lesson-fixtures";
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
@@ -688,22 +689,34 @@ describe("lesson plans list screen", () => {
 			expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
 		});
 
-		it.each([
-			["Minhas aulas", "/lesson-plans/lessons", "Minhas Aulas"],
-			["Minhas atividades", "/lesson-plans/activities", "Minhas Atividades"],
-		])(
-			"opens the provisional screen of the %s shortcut",
-			async (label, pathname, header) => {
-				const { router } = await openLoadedLessonPlans();
+		it("opens Minhas Aulas from the shortcut, keeping the tab", async () => {
+			serveLessons(api, []);
+			const { router } = await openLoadedLessonPlans();
 
-				await fireEvent.press(screen.getByRole("link", { name: label }));
+			await fireEvent.press(screen.getByRole("link", { name: "Minhas aulas" }));
 
-				expect(router.getPathname()).toBe(pathname);
-				expect(screen.getByRole("header", { name: header })).toBeOnTheScreen();
-				expect(screen.getByText("Tela em construção.")).toBeOnTheScreen();
-				expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
-			},
-		);
+			expect(router.getPathname()).toBe("/lesson-plans/lessons");
+			expect(
+				await screen.findByRole("header", { name: "Minhas aulas hoje" }),
+			).toBeOnTheScreen();
+			expect(screen.queryByText("Tela em construção.")).toBeNull();
+			expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
+		});
+
+		it("opens the provisional screen of the Minhas atividades shortcut", async () => {
+			const { router } = await openLoadedLessonPlans();
+
+			await fireEvent.press(
+				screen.getByRole("link", { name: "Minhas atividades" }),
+			);
+
+			expect(router.getPathname()).toBe("/lesson-plans/activities");
+			expect(
+				screen.getByRole("header", { name: "Minhas Atividades" }),
+			).toBeOnTheScreen();
+			expect(screen.getByText("Tela em construção.")).toBeOnTheScreen();
+			expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
+		});
 
 		it("goes back to Início from the back arrow", async () => {
 			const { router } = await openLoadedLessonPlans();
