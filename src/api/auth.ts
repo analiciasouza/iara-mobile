@@ -1,4 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
+
 import { apiRequest } from "./client";
+import { queryKeys } from "./query-keys";
 import type { components } from "./types.gen";
 
 export type Credentials = Pick<
@@ -38,6 +41,11 @@ export async function refreshTokenPair(refresh: string): Promise<TokenPair> {
 
 export function fetchCurrentUser(): Promise<CurrentUser> {
 	return apiRequest("get", "/auth/me/");
+}
+
+/** Usuário da sessão. O login já deixa o dado em cache, na mesma chave. */
+export function useCurrentUser() {
+	return useQuery({ queryKey: queryKeys.me, queryFn: fetchCurrentUser });
 }
 
 /** Invalida o refresh no backend, para ele não valer depois que o aparelho o descartar. */

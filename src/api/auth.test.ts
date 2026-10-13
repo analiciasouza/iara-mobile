@@ -1,3 +1,7 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, renderHook, waitFor } from "@testing-library/react-native";
+import { createElement, type ReactNode } from "react";
+
 import {
 	errorResponse,
 	type FakeApi,
@@ -8,8 +12,10 @@ import {
 	refreshTokenPair,
 	requestTokenPair,
 	revokeRefreshToken,
+	useCurrentUser,
 } from "./auth";
 import { ApiError, bindApiAuth } from "./client";
+import { queryKeys } from "./query-keys";
 
 const CREDENTIALS = { email: "ana@escola.br", password: "Senha@123" };
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
@@ -111,6 +117,52 @@ describe("auth api", () => {
 			expect(api.requestsTo("GET", "/auth/me/")[0].authorization).toBe(
 				`Bearer ${TOKEN_PAIR.access}`,
 			);
+		});
+	});
+
+	describe("useCurrentUser", () => {
+		// Sem coleta de cache: o temporizador dela seguraria o Jest aberto depois do último teste.
+		// Dado sempre no prazo: o que já está em cache não é buscado de novo.
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				queries: {
+					retry: false,
+					gcTime: Number.POSITIVE_INFINITY,
+					staleTime: Number.POSITIVE_INFINITY,
+				},
+			},
+		});
+
+		function wrapper({ children }: { children: ReactNode }) {
+			return createElement(
+				QueryClientProvider,
+				{ client: queryClient },
+				children,
+			);
+		}
+
+		afterEach(async () => {
+			// Desmonta antes de limpar o cache: a limpeza avisaria um hook ainda montado.
+			await cleanup();
+			queryClient.clear();
+		});
+
+		it("fetches the signed-in user and caches it under the me key", async () => {
+			api.on("GET", "/auth/me/", () => ({ status: 200, body: TEACHER }));
+
+			const { result } = await renderHook(() => useCurrentUser(), { wrapper });
+
+			await waitFor(() => expect(result.current.data).toEqual(TEACHER));
+			expect(queryClient.getQueryData(queryKeys.me)).toEqual(TEACHER);
+		});
+
+		it("starts from the user that the login left in the cache, without a request", async () => {
+			queryClient.setQueryData(queryKeys.me, TEACHER);
+
+			const { result } = await renderHook(() => useCurrentUser(), { wrapper });
+
+			expect(result.current.data).toEqual(TEACHER);
+			expect(api.requestsTo("GET", "/auth/me/")).toHaveLength(0);
 		});
 	});
 

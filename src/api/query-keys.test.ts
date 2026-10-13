@@ -36,6 +36,14 @@ describe("queryKeys", () => {
 		]);
 	});
 
+	it("keeps the paginated list and the detail under the lesson plans key", () => {
+		const [listPrefix] = queryKeys.lessonPlans;
+
+		expect(queryKeys.lessonPlansList[0]).toBe(listPrefix);
+		expect(queryKeys.lessonPlan(LESSON_PLAN_ID)[0]).toBe(listPrefix);
+		expect(queryKeys.lessonPlansList).toEqual(["lesson-plans", "list"]);
+	});
+
 	it("includes the id in the wellbeing module key, under the list key", () => {
 		expect(queryKeys.wellbeingModule(WELLBEING_MODULE_ID)).toEqual([
 			...queryKeys.wellbeingModules,
@@ -55,6 +63,7 @@ describe("queryKeys", () => {
 			queryKeys.me,
 			queryKeys.lessons(WEEK_START, WEEK_END),
 			queryKeys.lessonPlans,
+			queryKeys.lessonPlansList,
 			queryKeys.lessonPlan(LESSON_PLAN_ID),
 			queryKeys.wellbeingModules,
 			queryKeys.wellbeingModule(WELLBEING_MODULE_ID),
@@ -69,6 +78,7 @@ describe("queryKeys", () => {
 		const lessonsKey = queryKeys.lessons(WEEK_START, WEEK_END);
 		const cachedKeys = [
 			queryKeys.lessonPlans,
+			queryKeys.lessonPlansList,
 			queryKeys.lessonPlan(LESSON_PLAN_ID),
 			queryKeys.lessonPlan(OTHER_LESSON_PLAN_ID),
 			lessonsKey,
@@ -81,6 +91,7 @@ describe("queryKeys", () => {
 		await queryClient.invalidateQueries({ queryKey: queryKeys.lessonPlans });
 
 		expect(isInvalidated(queryClient, queryKeys.lessonPlans)).toBe(true);
+		expect(isInvalidated(queryClient, queryKeys.lessonPlansList)).toBe(true);
 		expect(
 			isInvalidated(queryClient, queryKeys.lessonPlan(LESSON_PLAN_ID)),
 		).toBe(true);

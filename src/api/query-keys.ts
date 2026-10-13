@@ -5,6 +5,9 @@ export const queryKeys = {
 	lessons: (startsAfter: string, startsBefore: string) =>
 		["lessons", startsAfter, startsBefore] as const,
 	lessonPlans: ["lesson-plans"] as const,
+	// A lista é uma busca só, que acumula as páginas já pedidas: por isso a página não entra na
+	// chave. O segmento fixo a separa de quem usar `lessonPlans` para outra leitura da lista.
+	lessonPlansList: ["lesson-plans", "list"] as const,
 	lessonPlan: (id: string) => ["lesson-plans", id] as const,
 	wellbeingCategories: ["wellbeing", "categories"] as const,
 	wellbeingModules: ["wellbeing", "modules"] as const,

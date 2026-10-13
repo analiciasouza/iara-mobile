@@ -1,8 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
-import { onlineManager, QueryClient } from "@tanstack/react-query";
+import {
+	focusManager,
+	onlineManager,
+	QueryClient,
+} from "@tanstack/react-query";
 import type { PersistQueryClientProviderProps } from "@tanstack/react-query-persist-client";
+import { AppState } from "react-native";
 
 import { ApiError, type ApiErrorCode } from "@/api/client";
 
@@ -48,6 +53,16 @@ onlineManager.setEventListener((setOnline) =>
 		setOnline(networkState.isConnected !== false);
 	}),
 );
+
+// O TanStack Query também não sabe sozinho se o app está na frente: sem esta ligação ele se considera
+// sempre em foco. Com ela, a busca repetida por intervalo (o acompanhamento da geração do plano de aula)
+// para com o app minimizado, e o dado vencido das telas abertas é buscado de novo quando o app volta.
+focusManager.setEventListener((setFocused) => {
+	const subscription = AppState.addEventListener("change", (appState) => {
+		setFocused(appState === "active");
+	});
+	return () => subscription.remove();
+});
 
 export const queryClient = new QueryClient({
 	defaultOptions: {
