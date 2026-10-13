@@ -11,19 +11,23 @@ Primitivos ficam em `src/components/ui/`; componentes de layout e de domínio em
 | Primitivos, estados de tela, `TabBar`, `CurvedHeader` e `Screen` | **Existem** desde a Fase 2 (8 de outubro de 2026), todos com teste ao lado |
 | `AuthScreen`, `FormAlert` e `TextLink` | **Existem** desde a Fase 3 (10 de outubro de 2026), todos com teste ao lado |
 | `QueryStateView` e os componentes de Bem-Estar (`WellbeingCover`, `WellbeingCard`, `FeaturedWellbeingCard`, `MediaRow`, `WellbeingAttachmentList`, `MarkdownText`, `VideoPlayer` e `PdfPreviewCard`) | **Existem** desde a Fase 4 (10 de outubro de 2026), todos com teste ao lado |
+| `LessonCard`, `LessonForm`, `FormSection`, `DateSelector`, `OptionListModal`, `ReadOnlyField`, a variante `filled` do `IconButton` e a prop `emptyMessage` do `SelectField` | **Existem** desde a Fase 6 (13 de outubro de 2026), todos com teste ao lado |
+| Componentes da Fase 5 (Planos de Aula) | **Existem** no código, mas ainda não estão registrados nesta referência (`TODO.md` 5.31) |
 | `HomeHeader` e os demais componentes de domínio | **Planejados**: nenhum existe ainda |
 
-Os componentes só rodaram no Jest (`TODO.md` 5.19, 5.25 e 5.29); os da Fase 4 não foram vistos em aparelho nem em emulador. As pendências de design de cada um estão em `TODO.md` 2.19 a 2.23.
+Os componentes só rodaram no Jest (`TODO.md` 5.19, 5.25, 5.29 e 5.35); os das fases 4 e 6 não foram vistos em aparelho nem em emulador. As pendências de design de cada um estão em `TODO.md` 2.19 a 2.23 e, para os da Fase 6, 2.26.
 
 ## Primitivos (`src/components/ui/`)
 
 | Componente | Arquivo | Props principais | O que faz |
 |---|---|---|---|
 | `Button` | `button.tsx` | `label`, `onPress`, `variant`, `disabled`, `loading` | Pílula de altura mínima `button`, na largura do contêiner. `variant`: `primary` (padrão), `outline`, `destructive`, `destructive-outline` ("Sair"), `neutral` (cinza, "Cancelar" do modal) e `text` (só texto, em `primary`). `loading` troca o rótulo pelo indicador de progresso e bloqueia o toque |
-| `IconButton` | `icon-button.tsx` | `icon`, `accessibilityLabel` (obrigatório), `onPress`, `color`, `disabled` | Só ícone, de 24px, com área de toque de 44pt. `color` é um token de cor (padrão `text`) |
+| `IconButton` | `icon-button.tsx` | `icon`, `accessibilityLabel` (obrigatório), `onPress`, `variant`, `color`, `disabled` | Só ícone, de 24px, com área de toque de 44pt. `variant`: `plain` (padrão, só o ícone) ou `filled` (círculo `primary`, do "+" e do lápis das telas de aula). `color` é um token de cor (padrão `text` no `plain` e `on-primary` no `filled`) |
 | `TextField` | `text-field.tsx` | `label`, `required`, `optional`, `error`, `variant`, `trailing`, `ref` e as props de `TextInput` | Rótulo acima, caixa e mensagem de erro abaixo. `variant`: `outlined` (padrão; fundo branco com borda `border`, para blocos `surface-form`) e `filled` (fundo `surface-input`, das telas de autenticação) |
 | `PasswordField` | `password-field.tsx` | As de `TextField`, menos `secureTextEntry` e `trailing` | `TextField` com olho para mostrar e ocultar a senha; sem maiúscula automática nem corretor |
-| `SelectField` | `select-field.tsx` | `label`, `required`, `optional`, `error`, `options` (`{ label, value }`), `value` (ou `null`), `onChange`, `placeholder`, `disabled` | Caixa com `chevron-down`; abre a lista de opções em cartão centralizado, com marca de seleção |
+| `SelectField` | `select-field.tsx` | `label`, `required`, `optional`, `error`, `options` (`{ label, value }`), `value` (ou `null`), `onChange`, `placeholder`, `disabled`, `emptyMessage` | Caixa com `chevron-down`; abre a lista de opções em cartão centralizado (`OptionListModal`), com marca de seleção. `emptyMessage` é o que a lista aberta diz quando não há opção |
+| `OptionListModal` | `option-list-modal.tsx` | `visible`, `label`, `title`, `options` (`{ label, value }`), `value` (ou `null`), `onSelect`, `onRequestClose`, `emptyMessage` | Lista de escolha única em cartão centralizado (`ModalCard`), com a marca na opção escolhida; fecha ao tocar fora, e a escolha não fecha a lista sozinha. `label` é o nome lido pelo leitor de tela; `title`, o título visível, para a lista aberta por um botão e não por um campo ("Trocar Plano"). Visual provisório ⚠️ |
+| `ReadOnlyField` | `read-only-field.tsx` | `label`, `value`, `icon` | Dado exibido na forma de um campo, sem edição, lido como um item só ("rótulo: valor"). `icon` é um ícone Lucide decorativo no fim da caixa, na cor `link`. Usado em Dados da aula |
 | `DateField` | `date-field.tsx` | `label`, `required`, `optional`, `error`, `value` (`Date` ou `null`), `onChange`, `placeholder`, `disabled` | Caixa com ícone de calendário que abre o seletor **nativo** de data. Mostra o valor com `localShortDate` |
 | `TimeField` | `time-field.tsx` | As mesmas de `DateField` | Caixa com ícone de relógio que abre o seletor nativo de hora. Mostra o valor com `localShortTime` |
 | `Chip` | `chip.tsx` | `variant` e `label`; `filter` pede `selected` e `onPress`; `status` pede `tone` | Pílula pequena. `filter`: selecionável (`chip-neutral`, ou `accent` quando selecionado); `status`: `tone` `success`, `warning` ou `error`; `tag`: categoria (`chip-tag`). O texto é sempre `text` |
@@ -66,14 +70,15 @@ Base de outros primitivos. Tela não importa estes arquivos direto.
 | Arquivo | Exporta | Quem usa |
 |---|---|---|
 | `field-shell.tsx` | `FieldShell` (rótulo, asterisco, "(opcional)" e erro), `FIELD_BOX_CLASS` (caixa `outlined` e `filled`) e `fieldAccessibilityProps` | `TextField`, `SelectField`, `DateTimeField` |
-| `modal-card.tsx` | `ModalCard`: cartão `surface-form` centralizado sobre a película `scrim`; `onBackdropPress` opcional fecha ao tocar fora | `ConfirmModal`, lista do `SelectField`, seletor de data e hora no iOS |
-| `date-time-field.tsx` | `DateTimeField`: campo que abre o seletor nativo (`@react-native-community/datetimepicker`). No Android é o diálogo do sistema; no iOS, a roda dentro de um `ModalCard` com "Confirmar" e "Cancelar" | `DateField`, `TimeField` |
+| `modal-card.tsx` | `ModalCard`: cartão `surface-form` centralizado sobre a película `scrim`; `onBackdropPress` opcional fecha ao tocar fora | `ConfirmModal`, `OptionListModal`, seletor de data e hora no iOS |
+| `date-time-field.tsx` | `DateTimeField`: campo que abre o seletor nativo, pelo hook abaixo | `DateField`, `TimeField` |
+| `native-date-time-picker.tsx` | Hook `useNativeDateTimePicker({ mode, title, value, onChange })`, que devolve `open` e `modal`: seletor nativo de data ou hora (`@react-native-community/datetimepicker`) para qualquer controle. No Android é o diálogo do sistema; no iOS, a roda dentro de um `ModalCard` com "Confirmar" e "Cancelar" | `DateTimeField`, `DateSelector` |
 
 ### Limites conhecidos
 
 - Desabilitado, pressionado, foco e erro na caixa do campo **não mudam a aparência**: o design não os define. Esses estados só mudam o comportamento e o estado de acessibilidade ⚠️.
 - `Skeleton` usa a cor `border`, não tem animação e tem alturas emprestadas do espaçamento; `OfflineNotice` usa fundo `status-warning`. O design não desenhou carregando, erro nem sem conexão ⚠️.
-- `SelectField` não tem como limpar a seleção de um campo opcional, e a lista aberta não foi desenhada ⚠️.
+- `SelectField` não tem como limpar a seleção de um campo opcional, e a lista aberta não foi desenhada ⚠️. Na edição de aula, o plano só sai por "Desvincular", em Dados da aula (`TODO.md` 5.34).
 - `Button` `text` só existe em `primary`; o PDF tem botões de texto em `error`, `destructive` e `link` ⚠️.
 - `ConfirmModal` usa ícone de 24px (o PDF mostra maior) e não tem sombra nos botões ⚠️.
 
@@ -86,6 +91,7 @@ Base de outros primitivos. Tela não importa estes arquivos direto.
 | `Screen` | `screen.tsx` | Existe | Moldura de tela. Props: `header`, `scrollable` (padrão `true`) e `children`. Trata área segura, rolagem e teclado |
 | `AuthScreen` | `auth-screen.tsx` | Existe | Moldura das telas de autenticação, sobre o `Screen`: fundo branco, sem cabeçalho curvo nem barra de abas, com a barra de status escura. Props: `showLogo` (padrão `false`; o logotipo é a imagem `assets/images/iara-logo.png`, em `Image` do `react-native` com papel de imagem e rótulo acessível "IARA", no tamanho `logo-width` x `logo-height`; usado em Login e "Esqueceu a senha?"), `onBackPress` (sem ela, a linha "Voltar" não aparece) e `children` |
 | `ComponentShowcase` | `component-showcase.tsx` | Provisório | Vitrine dos componentes da Fase 2, exibida na aba Perfil, com o botão provisório "Sair" (props `onSignOutPress` e `isSigningOut`). Sai na Fase 9 (`TODO.md` 5.18); não reutilizar |
+| `FormSection` | `form-section.tsx` | Existe | Bloco de formulário com título no estilo `body` e papel de cabeçalho. Props: `title`, `required` (asterisco no título, lido como "obrigatório"; marca o bloco inteiro, não cada campo), `boxed` (padrão `true`, cartão `surface-form`; `false` nas telas de detalhe) e `children` |
 | `HomeHeader` | — | Planejado | Variante da aba Início: saudação, sino e contadores |
 
 Medidas e comportamento de `TabBar`, `CurvedHeader` e `Screen` estão em [`layout.md`](./layout.md).
@@ -105,6 +111,16 @@ Nenhum busca dado: a tela passa tudo por props. Duração do vídeo, páginas e 
 | `VideoPlayer` | `video-player.tsx` | `sourceUrl` | Player de `expo-video` em 16:9 sobre fundo `bubble`, com controles próprios: play `accent` no centro (fora da árvore de acessibilidade) e, na faixa `scrim` de baixo, play ou pausa, barra de progresso só de leitura e som. Mostra indicador enquanto carrega, `ErrorState` com nova tentativa se o vídeo falhar, e pausa quando a tela perde o foco. Sem tela cheia ⚠️ |
 | `PdfPreviewCard` | `pdf-preview-card.tsx` | `name`, `pageCount`, `sizeLabel`, `previewPage` | Cartão `surface-teal` de "Material em PDF": ícone, nome, "PDF – N páginas • tamanho" e a miniatura ilustrativa (um ícone, não a página do arquivo) com a paginação "1/8", lida como "Página 1 de 8" ⚠️ |
 
+## Domínio (`src/components/`) — Aulas, existem
+
+Nenhum busca dado: a tela passa tudo por props. O tema do card vem de `src/mocks/lessons.ts` (`TODO.md` 5.33). As diferenças em relação ao PDF estão em `TODO.md` 2.26.
+
+| Componente | Arquivo | Props | O que faz |
+|---|---|---|---|
+| `LessonCard` | `lesson-card.tsx` | `subject`, `location`, `topic` (ou `null`), `startsAt`, `endsAt`, `isCanceled`, `onPress` | Card `surface-mint` de "Minhas Aulas": disciplina, turma (`location`; vazio não é desenhado), `Chip` `tag` do tema, `Chip` de status `error` "Cancelada", dia (`relativeDayLabel`) e horário (`shortTimeRange`). O card inteiro é um controle só, com papel de link e nome que reúne tudo o que ele mostra. Sem sombra; chip de tema e marca "Cancelada" provisórios ⚠️ |
+| `LessonForm` | `lesson-form.tsx` | `initialLesson`, `planOptions`, `submitLabel`, `onSubmit` | Formulário de "Nova aula" e "Editar Aula", com `react-hook-form` e `zod`: blocos "Informações Básicas" (`TextField`, `DateField`, `TimeField`) e "Vincular Plano de aula" (`SelectField`). Entrega a `onSubmit` os horários já em UTC ISO 8601; se `onSubmit` rejeitar com erro da API, marca os campos pelo `error.details` e mostra o `FormAlert`, sem limpar o formulário |
+| `DateSelector` | `date-selector.tsx` | `value` (`Date`), `onChange` | Pílula `primary` do cabeçalho de "Minhas Aulas": mostra o dia por extenso (`localLongDate`) e abre o seletor nativo de data (`useNativeDateTimePicker`). Rótulo acessível "Data das aulas" |
+
 ## Domínio (`src/components/`) — planejados
 
 | Componente | Descrição | Dados |
@@ -112,7 +128,6 @@ Nenhum busca dado: a tela passa tudo por props. Duração do vídeo, páginas e 
 | `CounterTile` | Cartão com número grande e rótulo | Início — ver `screens.md` |
 | `LessonPlanCard` | Ícone em círculo, título, "disciplina • turma", seta ou menu (⋮), linha inferior com status | `LessonPlan` |
 | `PlanStatusBadge` | `Chip` de status do plano | `LessonPlan.status` |
-| `LessonCard` | Card `surface-mint`: disciplina, turma/sala, chip de tema, dia e horário | `Lesson` |
 | `ActivityItem` | Ícone, título, "aula – turma", horário, marcador de concluída, seta | `Activity` |
 | `ChatBubble` | Balão `primary-dark` com a fala da IARA | Criar plano |
 | `AnswerCard` | Cartão de resposta com rótulo, valor e lápis para editar | Criar plano |
@@ -120,7 +135,7 @@ Nenhum busca dado: a tela passa tudo por props. Duração do vídeo, páginas e 
 | `HistoryItem` | Card `surface-mint` com título, tipo, data de criação, olho e lixeira | Perfil |
 | `SettingsRow` | Ícone, rótulo e seta ou valor à direita | Configurações |
 
-`lesson-card.tsx`, `activity-item.tsx` e `plan-status-badge.tsx` são os nomes previstos em `architecture-mobile.md` §2.
+`lesson-card.tsx`, `activity-item.tsx` e `plan-status-badge.tsx` são os nomes previstos em `architecture-mobile.md` §2. `LessonPlanCard`, `PlanStatusBadge`, `ChatBubble` e `AnswerCard` já existem desde a Fase 5 e seguem nesta tabela até serem registrados (`TODO.md` 5.31).
 
 ## Regras
 

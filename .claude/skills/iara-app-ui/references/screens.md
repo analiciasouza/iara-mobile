@@ -95,29 +95,44 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 4. Minhas Aulas (p. 7)
 
-**Lista** — seletor de data no cabeçalho; "Minhas aulas hoje"; botão "+"; `LessonCard`.
+**Implementado** na Fase 6, em 13 de outubro de 2026, com as decisões da usuária dessa data: integração com a API real para listar, detalhar, criar, editar, vincular, trocar e desvincular plano e cancelar. Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.35). As diferenças em relação ao PDF e as escolhas provisórias estão em `TODO.md` 2.26. Os hooks ficam em `src/api/schedule.ts`; as quatro telas usam `useQueryScreenState` e `QueryStateView`.
 
-- `GET /schedule/lessons/?starts_after=&starts_before=` com a janela do dia selecionado.
+**Lista** (`lesson-plans/lessons/index.tsx`) — seletor de data no cabeçalho (`DateSelector`); "Minhas aulas hoje" ou, em outro dia, "Minhas aulas em 14 de setembro"; botão "+"; `LessonCard`; puxar para atualizar.
 
-**Nova aula / Editar aula** — blocos "Informações Básicas" e "Vincular Plano de aula"; botões "Criar aula" / "Salvar alterações".
+- `GET /schedule/lessons/`, em todas as páginas e sem janela: o schema ainda não tem `starts_after` e `starts_before`, e o recorte do dia selecionado é feito no app (`TODO.md` 1.4).
+- Ordem: do início mais cedo ao mais tarde. Tocar no card abre Dados da aula ⚠️.
+- Data do card: "Hoje, 20 de março", "Amanhã, 21 de março" e, nos demais dias, "Segunda-feira, 14 de setembro".
+- Aula cancelada continua na lista, com a marca "Cancelada" (o visual da marca é provisório ⚠️).
+- Vazio: "Você não tem aulas hoje. Toque em “+” para criar uma aula." (texto do app; em outro dia, "em 13 de setembro").
+
+**Nova aula / Editar aula** (`lessons/new.tsx` e `lessons/[id]/edit.tsx`, com o `LessonForm`) — blocos "Informações Básicas" e "Vincular Plano de aula"; botões "Criar aula" / "Salvar alterações".
 
 | Campo no design | Campo da API |
 |---|---|
 | Nome da disciplina | `subject` |
-| Turma | ⚠️ sem campo próprio; o exemplo "3º Médio B • Sala 14" sugere `location`, a confirmar |
+| Turma | `location` — a API não tem campo de turma (`TODO.md` 1.4) |
 | Data da aula + Hora de Início | `starts_at` |
 | Data da aula + Hora de Término | `ends_at` |
-| Plano de aula (lista) | `lesson_plan_id` — opções de `GET /lesson-plans/` |
-| — | `title` é obrigatório na API e não tem campo no design ⚠️ |
+| Plano de aula (lista) | `lesson_plan_id` — opções de `GET /lesson-plans/`, em todas as páginas |
+| — | `title`, obrigatório no `POST` e sem campo no design: o app envia o nome da disciplina; a edição não envia `title` |
 
 - `POST /schedule/lessons/`; `PATCH /schedule/lessons/{id}/`.
+- Depois de "Criar aula", o app volta para Minhas Aulas, no dia que estava selecionado (a resposta do `POST` não traz `id`); depois de "Salvar alterações", para Dados da aula.
+- O término precisa ser depois do início, no mesmo dia. Na edição não há como tirar o plano pelo campo; isso é feito por "Desvincular" (`TODO.md` 5.34).
+- Editar Aula aberta por link em aula cancelada: "Esta aula foi cancelada e não pode ser editada.", sem formulário ⚠️.
 
-**Dados da aula** — lápis para editar; "Plano Vinculado" com "Trocar Plano" e "Desvincular"; link "Cancelar ou Excluir esta aula".
+**Dados da aula** (`lessons/[id]/index.tsx`) — título da aula (`title`); lápis para editar; campos só de leitura (`ReadOnlyField`); "Plano Vinculado" com "Trocar Plano" e "Desvincular"; link "Cancelar esta aula".
 
-- `GET /schedule/lessons/{id}/`. "Trocar Plano" e "Desvincular": `PATCH` com `lesson_plan_id` (novo id ou `null`).
-- Modal "Tem certeza que deseja cancelar esta aula?" / "Ok, Cancelar aula." → `PATCH` com `is_canceled: true`.
-- ⚠️ "Excluir" (`DELETE /schedule/lessons/{id}/`) aparece no link, mas não tem modal próprio desenhado.
-- Chip de tema no card: ⚠️ origem do dado não definida.
+- `GET /schedule/lessons/{id}/`; a aula que já está na lista em cache abre sem esperar a rede. "Vincular Plano", "Trocar Plano" e "Desvincular": `PATCH` com `lesson_plan_id` (novo id ou `null`).
+- Aula sem plano: "Nenhum plano de aula vinculado." e o botão "Vincular Plano", que abre a mesma lista de "Trocar Plano" (`OptionListModal`; a lista aberta não foi desenhada ⚠️).
+- O título do plano vinculado vem da lista de planos; `GET /lesson-plans/{id}/` não é chamado. Plano fora da lista: "Plano de aula indisponível" ⚠️.
+- Modal "Tem certeza que deseja cancelar esta aula?" / "Esta ação cancelará a ocorrência na agenda. O plano de aula associado permanecerá preservado." / "Ok, Cancelar aula." → `PATCH` com `is_canceled: true`. O modal tem também o botão cinza "Manter aula", fora do design. O cabeçalho muda para "Cancelar Aula" enquanto o modal está aberto.
+- Aula cancelada: marca "Cancelada", sem as ações de editar, vincular, trocar, desvincular e cancelar; depois de confirmar, a pessoa permanece em Dados da aula.
+- "Excluir" (`DELETE /schedule/lessons/{id}/`) está fora, por decisão da usuária, até ela decidir (`TODO.md` 2.9); por isso o link não diz "Cancelar ou Excluir esta aula".
+
+**Mockado** (`src/mocks/lessons.ts`, `TODO.md` 5.33): o filtro do dia, feito sobre as aulas já carregadas; o chip de tema do card, que é o título do plano vinculado (sem plano, sem chip); e o `title` do `POST`, que repete a disciplina.
+
+⚠️ A confirmar: os pontos de design de `TODO.md` 2.26 (botões de plano, chip de tema, marca "Cancelada" e as demais escolhas provisórias).
 
 ## 5. Minhas Atividades (p. 8)
 

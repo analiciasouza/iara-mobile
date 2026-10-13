@@ -119,6 +119,7 @@ iara-mobile/
 │   │   ├── client.ts                 # fetch + auth + refresh + erro
 │   │   ├── types.gen.ts              # GERADO do OpenAPI — não editar
 │   │   ├── query-keys.ts
+│   │   ├── pagination.ts             # busca todas as páginas de uma listagem
 │   │   ├── auth.ts                   # login, refresh, usuário atual e logout
 │   │   ├── lesson-plans.ts
 │   │   ├── schedule.ts
@@ -147,7 +148,8 @@ iara-mobile/
 │   │   ├── wellbeing-media.ts        # capa e mídias de um módulo
 │   │   └── markdown.ts               # leitor de markdown básico do `body`
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
-│   │   └── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
+│   │   ├── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
+│   │   └── lessons.ts                # filtro do dia, tema do card e `title` da aula
 │   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
 │
@@ -401,6 +403,8 @@ useQuery({
 - A chave de cache inclui a janela — semanas diferentes são entradas diferentes, e navegar para trás não refaz requisição.
 - **É a tela que precisa funcionar offline.** É o uso diário, e rede de escola é irregular.
 
+> **Estado em 13 de outubro de 2026.** O schema de `GET /schedule/lessons/` ainda não tem `starts_after` e `starts_before`. Até ter, o app busca todas as páginas de aulas (`fetchLessons` em `src/api/schedule.ts`, chave `lessonsList`) e recorta o dia no app (`src/mocks/lessons.ts`). A regra da janela continua valendo e volta a ser aplicada quando o schema trouxer os parâmetros (`TODO.md` 1.4 e 5.33).
+
 **Toda data que chega é UTC.** A conversão para o fuso local acontece **em `src/lib/dates.ts`, e só ali**:
 
 ```ts
@@ -493,6 +497,8 @@ export const queryKeys = {
 ```
 
 Chave inline duplicada é cache que não invalida — e isso aparece como "criei a aula e ela não apareceu na lista".
+
+> O bloco acima é a proposta inicial. As chaves atuais estão em `src/api/query-keys.ts`, que é a referência, e incluem, desde 13 de outubro de 2026, `lessonsAll` (prefixo de toda chave de aula, que as mutações de aula invalidam), `lessonsList`, `lesson(id)` e `lessonPlansAll`.
 
 ---
 
