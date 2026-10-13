@@ -30,9 +30,11 @@ import {
 import { bindApiAuth } from "./client";
 import {
 	deleteLessonPlan,
+	fetchAllLessonPlans,
 	fetchLessonPlansPage,
 	findCachedLessonPlan,
 	type LessonPlanPage,
+	useAllLessonPlans,
 	useDeleteLessonPlan,
 	useLessonPlans,
 } from "./lesson-plans";
@@ -135,6 +137,92 @@ describe("lesson plans api", () => {
 			await expect(fetchLessonPlansPage(1)).rejects.toMatchObject({
 				code: "FORBIDDEN",
 			});
+		});
+	});
+
+	describe("fetchAllLessonPlans", () => {
+		it("gathers the plans of every page, in the order of the API", async () => {
+			api.on("GET", lessonPlansPagePath(1), () => ({
+				status: 200,
+				body: lessonPlansPage([COLD_WAR, ETHICS], { count: 3, nextPage: 2 }),
+			}));
+			api.on("GET", lessonPlansPagePath(2), () => ({
+				status: 200,
+				body: lessonPlansPage([VARGAS_ERA], { count: 3 }),
+			}));
+
+			await expect(fetchAllLessonPlans()).resolves.toEqual([
+				COLD_WAR,
+				ETHICS,
+				VARGAS_ERA,
+			]);
+		});
+
+		it("rejects with the error of the API", async () => {
+			api.on("GET", lessonPlansPagePath(), () =>
+				errorResponse(403, "FORBIDDEN", "Sem permissão."),
+			);
+
+			await expect(fetchAllLessonPlans()).rejects.toMatchObject({
+				code: "FORBIDDEN",
+			});
+		});
+	});
+
+	describe("useAllLessonPlans", () => {
+		it("loads every page under a key of its own, apart from the paginated list", async () => {
+			api.on("GET", lessonPlansPagePath(1), () => ({
+				status: 200,
+				body: lessonPlansPage([COLD_WAR], { count: 2, nextPage: 2 }),
+			}));
+			api.on("GET", lessonPlansPagePath(2), () => ({
+				status: 200,
+				body: lessonPlansPage([VARGAS_ERA], { count: 2 }),
+			}));
+
+			const { result } = await renderHook(() => useAllLessonPlans(), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			expect(result.current.data).toEqual([COLD_WAR, VARGAS_ERA]);
+			expect(queryClient.getQueryData(queryKeys.lessonPlansAll)).toEqual([
+				COLD_WAR,
+				VARGAS_ERA,
+			]);
+			expect(cachedList()).toBeUndefined();
+		});
+
+		it("exposes the error of a failed request", async () => {
+			api.on("GET", lessonPlansPagePath(), () =>
+				errorResponse(403, "FORBIDDEN", "Sem permissão."),
+			);
+
+			const { result } = await renderHook(() => useAllLessonPlans(), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.isError).toBe(true));
+			expect(result.current.error).toMatchObject({ code: "FORBIDDEN" });
+		});
+
+		it("is fetched again when a plan is deleted", async () => {
+			serveLessonPlans(api, [COLD_WAR, ETHICS]);
+			api.on("DELETE", lessonPlanPath(COLD_WAR.id), () => {
+				serveLessonPlans(api, [ETHICS]);
+				return { status: 204 };
+			});
+			const { result } = await renderHook(
+				() => ({ plans: useAllLessonPlans(), deletion: useDeleteLessonPlan() }),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => expect(result.current.plans.isSuccess).toBe(true));
+
+			await act(async () => {
+				result.current.deletion.mutate(COLD_WAR.id);
+			});
+
+			await waitFor(() => expect(result.current.plans.data).toEqual([ETHICS]));
 		});
 	});
 
