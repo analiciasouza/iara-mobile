@@ -8,6 +8,8 @@ const NEXT_WEEK_START = "2026-10-11T03:00:00.000Z";
 const NEXT_WEEK_END = "2026-10-18T02:59:59.999Z";
 const LESSON_PLAN_ID = "0b0f3c1e-5a0c-4a53-9e7a-2f2f2a9f6d11";
 const OTHER_LESSON_PLAN_ID = "7d3c2f7b-8a55-4c1e-b0a4-91a2f3f1c2aa";
+const LESSON_ID = "ee000000-0000-4000-8000-000000000001";
+const OTHER_LESSON_ID = "ee000000-0000-4000-8000-000000000002";
 const WELLBEING_MODULE_ID = "3f1d6f0e-2f62-4f0b-9a0e-5f1f4f0c9b21";
 
 function isInvalidated(queryClient: QueryClient, queryKey: readonly unknown[]) {
@@ -27,6 +29,30 @@ describe("queryKeys", () => {
 		expect(queryKeys.lessons(WEEK_START, WEEK_END)).not.toEqual(
 			queryKeys.lessons(NEXT_WEEK_START, NEXT_WEEK_END),
 		);
+	});
+
+	it("includes the id in the lesson key", () => {
+		expect(queryKeys.lesson(LESSON_ID)).toEqual([
+			"lessons",
+			"detail",
+			LESSON_ID,
+		]);
+		expect(queryKeys.lesson(LESSON_ID)).not.toEqual(
+			queryKeys.lesson(OTHER_LESSON_ID),
+		);
+	});
+
+	it("keeps the window, the full list and the detail of lessons under the lessons prefix", () => {
+		const [lessonsPrefix] = queryKeys.lessonsAll;
+
+		expect(queryKeys.lessonsAll).toEqual(["lessons"]);
+		expect(queryKeys.lessonsList).toEqual(["lessons", "list"]);
+		expect(queryKeys.lessons(WEEK_START, WEEK_END)[0]).toBe(lessonsPrefix);
+		expect(queryKeys.lesson(LESSON_ID)[0]).toBe(lessonsPrefix);
+	});
+
+	it("keeps the complete list of plans under the lesson plans key", () => {
+		expect(queryKeys.lessonPlansAll).toEqual(["lesson-plans", "all"]);
 	});
 
 	it("includes the id in the lesson plan key", () => {
@@ -61,9 +87,13 @@ describe("queryKeys", () => {
 	it("gives every resource a key of its own", () => {
 		const keys = [
 			queryKeys.me,
+			queryKeys.lessonsAll,
 			queryKeys.lessons(WEEK_START, WEEK_END),
+			queryKeys.lessonsList,
+			queryKeys.lesson(LESSON_ID),
 			queryKeys.lessonPlans,
 			queryKeys.lessonPlansList,
+			queryKeys.lessonPlansAll,
 			queryKeys.lessonPlan(LESSON_PLAN_ID),
 			queryKeys.wellbeingModules,
 			queryKeys.wellbeingModule(WELLBEING_MODULE_ID),
@@ -79,6 +109,7 @@ describe("queryKeys", () => {
 		const cachedKeys = [
 			queryKeys.lessonPlans,
 			queryKeys.lessonPlansList,
+			queryKeys.lessonPlansAll,
 			queryKeys.lessonPlan(LESSON_PLAN_ID),
 			queryKeys.lessonPlan(OTHER_LESSON_PLAN_ID),
 			lessonsKey,
@@ -92,6 +123,7 @@ describe("queryKeys", () => {
 
 		expect(isInvalidated(queryClient, queryKeys.lessonPlans)).toBe(true);
 		expect(isInvalidated(queryClient, queryKeys.lessonPlansList)).toBe(true);
+		expect(isInvalidated(queryClient, queryKeys.lessonPlansAll)).toBe(true);
 		expect(
 			isInvalidated(queryClient, queryKeys.lessonPlan(LESSON_PLAN_ID)),
 		).toBe(true);
@@ -100,6 +132,34 @@ describe("queryKeys", () => {
 		).toBe(true);
 		expect(isInvalidated(queryClient, lessonsKey)).toBe(false);
 		expect(isInvalidated(queryClient, queryKeys.wellbeingModules)).toBe(false);
+		queryClient.clear();
+	});
+
+	it("invalidates the list, the windows and every detail of lessons together, and nothing else", async () => {
+		const queryClient = new QueryClient();
+		const lessonKeys = [
+			queryKeys.lessonsList,
+			queryKeys.lessons(WEEK_START, WEEK_END),
+			queryKeys.lesson(LESSON_ID),
+			queryKeys.lesson(OTHER_LESSON_ID),
+		];
+		const otherKeys = [
+			queryKeys.lessonPlans,
+			queryKeys.lessonPlansAll,
+			queryKeys.wellbeingModules,
+		];
+		for (const key of [...lessonKeys, ...otherKeys]) {
+			queryClient.setQueryData(key, {});
+		}
+
+		await queryClient.invalidateQueries({ queryKey: queryKeys.lessonsAll });
+
+		for (const key of lessonKeys) {
+			expect(isInvalidated(queryClient, key)).toBe(true);
+		}
+		for (const key of otherKeys) {
+			expect(isInvalidated(queryClient, key)).toBe(false);
+		}
 		queryClient.clear();
 	});
 });

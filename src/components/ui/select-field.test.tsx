@@ -399,4 +399,23 @@ describe("SelectField", () => {
 
 		expect(onChange).toHaveBeenCalledWith("STANDALONE");
 	});
+
+	it("says the given message in the open list when there is no option", async () => {
+		await renderOnDevice(
+			<SelectField
+				label={LABEL}
+				options={[]}
+				value={null}
+				onChange={jest.fn()}
+				emptyMessage="Você ainda não tem planos de aula."
+			/>,
+		);
+
+		await fireEvent.press(screen.getByRole("combobox"));
+
+		expect(
+			screen.getByText("Você ainda não tem planos de aula."),
+		).toBeOnTheScreen();
+		expect(screen.queryAllByRole("radio")).toHaveLength(0);
+	});
 });

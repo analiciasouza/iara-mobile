@@ -3,10 +3,12 @@ import {
 	type QueryClient,
 	useInfiniteQuery,
 	useMutation,
+	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 
 import { apiRequest } from "./client";
+import { fetchAllPages } from "./pagination";
 import { queryKeys } from "./query-keys";
 import type { components } from "./types.gen";
 
@@ -18,6 +20,10 @@ const FIRST_PAGE = 1;
 
 export function fetchLessonPlansPage(page: number): Promise<LessonPlanPage> {
 	return apiRequest("get", "/lesson-plans/", { query: { page } });
+}
+
+export function fetchAllLessonPlans(): Promise<LessonPlan[]> {
+	return fetchAllPages(fetchLessonPlansPage);
 }
 
 export async function deleteLessonPlan(id: string): Promise<void> {
@@ -39,6 +45,18 @@ export function useLessonPlans() {
 			lastPage.next && lastPage.results.length > 0
 				? lastPageNumber + 1
 				: undefined,
+	});
+}
+
+/**
+ * Todos os planos, de todas as páginas. É a lista de quem vincula um plano a uma aula: a lista
+ * suspensa precisa de todas as opções, e o título do plano vinculado sai daqui porque o detalhe
+ * do plano ainda não é lido da API (`TODO.md` 5.14).
+ */
+export function useAllLessonPlans() {
+	return useQuery({
+		queryKey: queryKeys.lessonPlansAll,
+		queryFn: fetchAllLessonPlans,
 	});
 }
 

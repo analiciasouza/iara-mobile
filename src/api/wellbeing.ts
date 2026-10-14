@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest } from "./client";
+import { fetchAllPages } from "./pagination";
 import { queryKeys } from "./query-keys";
 import type { components } from "./types.gen";
 
@@ -9,35 +10,9 @@ export type WellbeingModule = components["schemas"]["WellbeingModule"];
 export type WellbeingMedia = components["schemas"]["WellbeingMedia"];
 export type WellbeingMediaKind = components["schemas"]["KindEnum"];
 
-type Page<Item> = {
-	next?: string | null;
-	results: Item[];
-};
-
-const FIRST_PAGE = 1;
-
 // A listagem de módulos não aceita filtro por categoria (`TODO.md` 1.6). Por decisão da usuária
 // em 10 de outubro de 2026, o app busca todas as páginas e filtra na tela. Quando o backend
-// aceitar o filtro, esta função deixa de ser necessária.
-async function fetchAllPages<Item>(
-	fetchPage: (page: number) => Promise<Page<Item>>,
-): Promise<Item[]> {
-	const items: Item[] = [];
-	let pageNumber = FIRST_PAGE;
-	let hasNextPage = true;
-
-	while (hasNextPage) {
-		const page = await fetchPage(pageNumber);
-		items.push(...page.results);
-		// Página vazia encerra a busca mesmo com `next` preenchido: sem isso, uma resposta fora
-		// do contrato prenderia a tela em requisições sem fim.
-		hasNextPage = Boolean(page.next) && page.results.length > 0;
-		pageNumber += 1;
-	}
-
-	return items;
-}
-
+// aceitar o filtro, a busca volta a ser de uma página por vez.
 export function fetchWellbeingCategories(): Promise<WellbeingCategory[]> {
 	return fetchAllPages((page) =>
 		apiRequest("get", "/wellbeing/categories/", { query: { page } }),
