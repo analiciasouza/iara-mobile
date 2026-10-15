@@ -119,6 +119,13 @@ describe("DateTimeField", () => {
 			);
 		});
 
+		it("hides the visible label when asked, still naming the field by it", async () => {
+			await renderField({ labelHidden: true });
+
+			expect(screen.queryByText(LABEL)).toBeNull();
+			expect(field()).toHaveProp("accessibilityLabel", LABEL);
+		});
+
 		it("shows the value through the given formatter, never formatting by itself", async () => {
 			const formatValue = jest.fn(() => FORMATTED_VALUE);
 

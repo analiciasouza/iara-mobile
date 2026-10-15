@@ -119,6 +119,20 @@ describe("FieldShell", () => {
 		expect(label).toHaveProp("importantForAccessibility", "no");
 	});
 
+	it("hides the visible label when asked, keeping the error below the control", async () => {
+		await render(
+			<FieldShell label="Turma" labelHidden error="Informe a turma">
+				<Text>controle</Text>
+			</FieldShell>,
+		);
+
+		expect(screen.queryByText("Turma")).toBeNull();
+		expect(screen.getByText("controle")).toBeOnTheScreen();
+		expect(
+			screen.getByRole("alert", { name: "Informe a turma" }),
+		).toBeOnTheScreen();
+	});
+
 	it("marks a required field with an asterisk in the error color", async () => {
 		await render(
 			<FieldShell label="Turma" required>

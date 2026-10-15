@@ -8,8 +8,20 @@ import {
 import type { ReactNode } from "react";
 
 import {
+	ACTIVITIES_PATH,
+	activitiesPage,
+	activitiesPagePath,
+	activityPath,
+	EXERCISES,
+	PARENTS_MEETING,
+	READING,
+	serveActivities,
+} from "@/test-support/activity-fixtures";
+import {
+	deferred,
 	errorResponse,
 	type FakeApi,
+	type FakeApiResponse,
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
@@ -29,15 +41,27 @@ import { COLD_WAR } from "@/test-support/lesson-plan-fixtures";
 import { bindApiAuth } from "./client";
 import { queryKeys } from "./query-keys";
 import {
+	type Activity,
+	createActivity,
 	createLesson,
+	deleteActivity,
+	fetchActivities,
+	fetchActivity,
 	fetchLesson,
 	fetchLessons,
 	type Lesson,
+	type NewActivity,
 	type NewLesson,
+	updateActivity,
 	updateLesson,
+	useActivities,
+	useActivity,
+	useCreateActivity,
 	useCreateLesson,
+	useDeleteActivity,
 	useLesson,
 	useLessons,
+	useUpdateActivity,
 	useUpdateLesson,
 } from "./schedule";
 
@@ -60,6 +84,20 @@ const CREATED_LESSON: Lesson = {
 	subject: NEW_LESSON.subject,
 	starts_at: NEW_LESSON.starts_at,
 	ends_at: NEW_LESSON.ends_at,
+};
+
+const NEW_ACTIVITY: NewActivity = {
+	lesson_id: null,
+	title: "Correção de provas",
+	description: "Corrigir as provas do 2º bimestre.",
+	starts_at: instantAt(2, 15, 0),
+};
+const CREATED_ACTIVITY: Activity = {
+	...PARENTS_MEETING,
+	id: "aa000000-0000-4000-8000-000000000009",
+	title: NEW_ACTIVITY.title,
+	description: NEW_ACTIVITY.description,
+	starts_at: NEW_ACTIVITY.starts_at,
 };
 
 // Sem coleta de cache: o temporizador dela seguraria o Jest aberto depois do último teste.
@@ -340,10 +378,10 @@ describe("schedule api", () => {
 
 		it("fetches again a lesson taken from an outdated list", async () => {
 			const updatedSociology = { ...SOCIOLOGY, subject: "Sociologia II" };
-			api.on("GET", lessonPath(SOCIOLOGY.id), () => ({
-				status: 200,
-				body: updatedSociology,
-			}));
+			// A resposta fica retida: sem isso, sob carga, a nova busca termina antes da primeira
+			// asserção e o dado da lista nunca é observado.
+			const detailGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonPath(SOCIOLOGY.id), () => detailGate.promise);
 			queryClient.setQueryData(queryKeys.lessonsList, [SOCIOLOGY], {
 				updatedAt: 1,
 			});
@@ -353,6 +391,7 @@ describe("schedule api", () => {
 			});
 
 			expect(result.current.data).toEqual(SOCIOLOGY);
+			detailGate.resolve({ status: 200, body: updatedSociology });
 			await waitFor(() =>
 				expect(result.current.data).toEqual(updatedSociology),
 			);
@@ -403,8 +442,12 @@ describe("schedule api", () => {
 				await result.current.creation.mutateAsync(NEW_LESSON);
 			});
 
-			expect(result.current.subjects).toEqual(["Filosofia", "Geografia"]);
 			expect(listRequests()).toHaveLength(2);
+			// O cache já está atualizado quando a mutação termina; a nova renderização chega depois,
+			// pelo agendamento de notificações do TanStack Query.
+			await waitFor(() =>
+				expect(result.current.subjects).toEqual(["Filosofia", "Geografia"]),
+			);
 		});
 
 		it("keeps the list as it was when the creation fails", async () => {
@@ -464,7 +507,13 @@ describe("schedule api", () => {
 				});
 			});
 
-			expect(result.current.listed).toEqual(canceled);
+			expect(queryClient.getQueryData(queryKeys.lessonsList)).toEqual([
+				canceled,
+			]);
+			expect(queryClient.getQueryData(queryKeys.lesson(PHILOSOPHY.id))).toEqual(
+				canceled,
+			);
+			await waitFor(() => expect(result.current.listed).toEqual(canceled));
 			expect(result.current.detailed).toEqual(canceled);
 		});
 
@@ -484,7 +533,12 @@ describe("schedule api", () => {
 				});
 			});
 
-			expect(result.current.detailed?.lesson_plan).toBeNull();
+			expect(queryClient.getQueryData(queryKeys.lesson(PHILOSOPHY.id))).toEqual(
+				unlinked,
+			);
+			await waitFor(() =>
+				expect(result.current.detailed?.lesson_plan).toBeNull(),
+			);
 		});
 
 		it("keeps list and detail as they were when the update fails", async () => {
@@ -528,6 +582,461 @@ describe("schedule api", () => {
 			expect(result.current.update.error).toMatchObject({
 				code: "NETWORK_UNAVAILABLE",
 			});
+		});
+	});
+});
+
+function titlesOf(activities: Activity[] | undefined) {
+	return activities?.map(({ title }) => title);
+}
+
+describe("schedule api: activities", () => {
+	let api: FakeApi;
+	let unbindAuth: () => void;
+	let queryClient: QueryClient;
+
+	function listRequests(page = 1) {
+		return api.requestsTo("GET", activitiesPagePath(page));
+	}
+
+	function detailRequests(activity: Pick<Activity, "id">) {
+		return api.requestsTo("GET", activityPath(activity.id));
+	}
+
+	function serveTwoPages() {
+		api.on("GET", activitiesPagePath(1), () => ({
+			status: 200,
+			body: activitiesPage([READING, EXERCISES], { nextPage: 2 }),
+		}));
+		api.on("GET", activitiesPagePath(2), () => ({
+			status: 200,
+			body: activitiesPage([PARENTS_MEETING]),
+		}));
+	}
+
+	beforeEach(() => {
+		api = installFakeApi();
+		queryClient = newQueryClient();
+		unbindAuth = bindApiAuth({
+			getAccessToken: () => ACCESS_TOKEN,
+			onUnauthorized: async () => false,
+		});
+	});
+
+	afterEach(async () => {
+		await cleanup();
+		unbindAuth();
+		queryClient.clear();
+	});
+
+	describe("fetchActivities", () => {
+		it("gathers the activities of every page, with the session token", async () => {
+			serveTwoPages();
+
+			await expect(fetchActivities()).resolves.toEqual([
+				READING,
+				EXERCISES,
+				PARENTS_MEETING,
+			]);
+			expect(listRequests(1)[0].authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
+			expect(listRequests(2)).toHaveLength(1);
+		});
+
+		it("resolves to an empty list when there is no activity", async () => {
+			serveActivities(api, []);
+
+			await expect(fetchActivities()).resolves.toEqual([]);
+		});
+
+		it("rejects as network unavailable when there is no answer", async () => {
+			api.failNetwork("GET", activitiesPagePath());
+
+			await expect(fetchActivities()).rejects.toMatchObject({
+				code: "NETWORK_UNAVAILABLE",
+			});
+		});
+	});
+
+	describe("fetchActivity", () => {
+		it("asks for the activity by id", async () => {
+			serveActivities(api);
+
+			await expect(fetchActivity(EXERCISES.id)).resolves.toEqual(EXERCISES);
+		});
+
+		it("rejects when the activity does not exist", async () => {
+			api.on("GET", activityPath(UNKNOWN_ID), () =>
+				errorResponse(404, "NOT_FOUND", "Atividade não encontrada."),
+			);
+
+			await expect(fetchActivity(UNKNOWN_ID)).rejects.toMatchObject({
+				code: "NOT_FOUND",
+			});
+		});
+	});
+
+	describe("createActivity", () => {
+		it("posts the activity as given and resolves without a value", async () => {
+			api.on("POST", ACTIVITIES_PATH, () => ({
+				status: 201,
+				body: NEW_ACTIVITY,
+			}));
+
+			await expect(createActivity(NEW_ACTIVITY)).resolves.toBeUndefined();
+			expect(api.requestsTo("POST", ACTIVITIES_PATH)[0].body).toEqual(
+				NEW_ACTIVITY,
+			);
+		});
+
+		it("rejects with the field errors of the API", async () => {
+			api.on("POST", ACTIVITIES_PATH, () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					description: ["Este campo é obrigatório."],
+				}),
+			);
+
+			await expect(createActivity(NEW_ACTIVITY)).rejects.toMatchObject({
+				code: "VALIDATION",
+				details: { description: ["Este campo é obrigatório."] },
+			});
+		});
+	});
+
+	describe("updateActivity", () => {
+		it("patches only the given fields and resolves without a value", async () => {
+			api.on("PATCH", activityPath(READING.id), () => ({
+				status: 200,
+				body: { is_done: true },
+			}));
+
+			await expect(
+				updateActivity({ id: READING.id, changes: { is_done: true } }),
+			).resolves.toBeUndefined();
+			expect(api.requestsTo("PATCH", activityPath(READING.id))[0].body).toEqual(
+				{ is_done: true },
+			);
+		});
+
+		it("rejects when the activity does not exist", async () => {
+			api.on("PATCH", activityPath(UNKNOWN_ID), () =>
+				errorResponse(404, "NOT_FOUND", "Atividade não encontrada."),
+			);
+
+			await expect(
+				updateActivity({ id: UNKNOWN_ID, changes: { is_done: false } }),
+			).rejects.toMatchObject({ code: "NOT_FOUND" });
+		});
+	});
+
+	describe("deleteActivity", () => {
+		it("deletes the activity by id and resolves without a value", async () => {
+			api.on("DELETE", activityPath(READING.id), () => ({ status: 204 }));
+
+			await expect(deleteActivity(READING.id)).resolves.toBeUndefined();
+			expect(api.requestsTo("DELETE", activityPath(READING.id))).toHaveLength(
+				1,
+			);
+		});
+
+		it("rejects with the error of the API", async () => {
+			api.on("DELETE", activityPath(READING.id), () =>
+				errorResponse(403, "FORBIDDEN", "Sem permissão."),
+			);
+
+			await expect(deleteActivity(READING.id)).rejects.toMatchObject({
+				code: "FORBIDDEN",
+			});
+		});
+	});
+
+	describe("useActivities", () => {
+		it("loads every page under the list key", async () => {
+			serveTwoPages();
+
+			const { result } = await renderHook(() => useActivities(), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			expect(result.current.data).toEqual([
+				READING,
+				EXERCISES,
+				PARENTS_MEETING,
+			]);
+			expect(queryClient.getQueryData(queryKeys.activitiesList)).toEqual([
+				READING,
+				EXERCISES,
+				PARENTS_MEETING,
+			]);
+		});
+
+		it("exposes the error of a failed list", async () => {
+			api.on("GET", activitiesPagePath(), () =>
+				errorResponse(403, "FORBIDDEN", "Sem permissão."),
+			);
+
+			const { result } = await renderHook(() => useActivities(), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.isError).toBe(true));
+			expect(result.current.error).toMatchObject({ code: "FORBIDDEN" });
+		});
+	});
+
+	describe("useActivity", () => {
+		it("fetches the activity and caches it under its own key", async () => {
+			serveActivities(api);
+
+			const { result } = await renderHook(() => useActivity(EXERCISES.id), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			expect(result.current.data).toEqual(EXERCISES);
+			expect(
+				queryClient.getQueryData(queryKeys.activity(EXERCISES.id)),
+			).toEqual(EXERCISES);
+			expect(detailRequests(EXERCISES)).toHaveLength(1);
+		});
+
+		it("opens the activity straight from the cached list, without a request", async () => {
+			serveActivities(api);
+			queryClient.setQueryDefaults(queryKeys.activity(EXERCISES.id), {
+				staleTime: ONE_MINUTE_MS,
+			});
+			queryClient.setQueryData(queryKeys.activitiesList, [READING, EXERCISES]);
+
+			const { result } = await renderHook(() => useActivity(EXERCISES.id), {
+				wrapper: providerOf(queryClient),
+			});
+
+			expect(result.current.data).toEqual(EXERCISES);
+			expect(detailRequests(EXERCISES)).toHaveLength(0);
+		});
+
+		it("fetches the activity by id when the cached list does not have it", async () => {
+			serveActivities(api);
+			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
+
+			const { result } = await renderHook(() => useActivity(EXERCISES.id), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.data).toEqual(EXERCISES));
+			expect(detailRequests(EXERCISES)).toHaveLength(1);
+		});
+
+		it("exposes the error when the activity does not exist", async () => {
+			api.on("GET", activityPath(UNKNOWN_ID), () =>
+				errorResponse(404, "NOT_FOUND", "Atividade não encontrada."),
+			);
+
+			const { result } = await renderHook(() => useActivity(UNKNOWN_ID), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.isError).toBe(true));
+			expect(result.current.error).toMatchObject({ code: "NOT_FOUND" });
+		});
+	});
+
+	describe("useCreateActivity", () => {
+		async function renderListAndCreation() {
+			const rendered = await renderHook(
+				() => {
+					const list = useActivities();
+					return {
+						titles: titlesOf(list.data),
+						isListLoaded: list.isSuccess,
+						creation: useCreateActivity(),
+					};
+				},
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() =>
+				expect(rendered.result.current.isListLoaded).toBe(true),
+			);
+			return rendered;
+		}
+
+		it("creates the activity and only finishes with the list fetched again", async () => {
+			serveActivities(api, [READING]);
+			api.on("POST", ACTIVITIES_PATH, () => {
+				serveActivities(api, [READING, CREATED_ACTIVITY]);
+				return { status: 201, body: NEW_ACTIVITY };
+			});
+			const { result } = await renderListAndCreation();
+
+			await act(async () => {
+				await result.current.creation.mutateAsync(NEW_ACTIVITY);
+			});
+
+			expect(listRequests()).toHaveLength(2);
+			await waitFor(() =>
+				expect(result.current.titles).toEqual([
+					READING.title,
+					CREATED_ACTIVITY.title,
+				]),
+			);
+		});
+
+		it("keeps the list as it was when the creation fails", async () => {
+			serveActivities(api, [READING]);
+			api.on("POST", ACTIVITIES_PATH, () =>
+				errorResponse(500, "INTERNAL_ERROR", "Erro interno."),
+			);
+			const { result } = await renderListAndCreation();
+
+			await act(async () => {
+				result.current.creation.mutate(NEW_ACTIVITY);
+			});
+
+			await waitFor(() => expect(result.current.creation.isError).toBe(true));
+			expect(result.current.titles).toEqual([READING.title]);
+			expect(listRequests()).toHaveLength(1);
+		});
+	});
+
+	describe("useUpdateActivity", () => {
+		async function renderActivityAndUpdate() {
+			const rendered = await renderHook(
+				() => {
+					const list = useActivities();
+					const detail = useActivity(READING.id);
+					return {
+						listed: list.data?.find(({ id }) => id === READING.id),
+						detailed: detail.data,
+						isListLoaded: list.isSuccess,
+						update: useUpdateActivity(),
+					};
+				},
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() =>
+				expect(rendered.result.current.isListLoaded).toBe(true),
+			);
+			return rendered;
+		}
+
+		it("marks the activity as done and only finishes with list and detail fetched again", async () => {
+			const done = { ...READING, is_done: true };
+			serveActivities(api, [READING]);
+			api.on("PATCH", activityPath(READING.id), () => {
+				serveActivities(api, [done]);
+				return { status: 200, body: { is_done: true } };
+			});
+			const { result } = await renderActivityAndUpdate();
+
+			await act(async () => {
+				await result.current.update.mutateAsync({
+					id: READING.id,
+					changes: { is_done: true },
+				});
+			});
+
+			expect(listRequests()).toHaveLength(2);
+			expect(detailRequests(READING)).toHaveLength(2);
+			await waitFor(() => expect(result.current.listed).toEqual(done));
+			expect(result.current.detailed).toEqual(done);
+		});
+
+		it("keeps list and detail as they were when the update fails", async () => {
+			serveActivities(api, [READING]);
+			api.on("PATCH", activityPath(READING.id), () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					title: ["Informe o título."],
+				}),
+			);
+			const { result } = await renderActivityAndUpdate();
+
+			await act(async () => {
+				result.current.update.mutate({
+					id: READING.id,
+					changes: { title: "" },
+				});
+			});
+
+			await waitFor(() => expect(result.current.update.isError).toBe(true));
+			expect(result.current.listed).toEqual(READING);
+			expect(listRequests()).toHaveLength(1);
+		});
+	});
+
+	describe("useDeleteActivity", () => {
+		async function renderActivityAndDeletion() {
+			const rendered = await renderHook(
+				() => {
+					const list = useActivities();
+					const detail = useActivity(READING.id);
+					return {
+						titles: titlesOf(list.data),
+						detailed: detail.data,
+						isListLoaded: list.isSuccess,
+						deletion: useDeleteActivity(),
+					};
+				},
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() =>
+				expect(rendered.result.current.isListLoaded).toBe(true),
+			);
+			return rendered;
+		}
+
+		it("deletes the activity and only finishes with the list fetched again", async () => {
+			serveActivities(api, [READING, PARENTS_MEETING]);
+			api.on("DELETE", activityPath(READING.id), () => {
+				serveActivities(api, [PARENTS_MEETING]);
+				return { status: 204 };
+			});
+			const { result } = await renderActivityAndDeletion();
+
+			await act(async () => {
+				await result.current.deletion.mutateAsync(READING.id);
+			});
+
+			expect(listRequests()).toHaveLength(2);
+			await waitFor(() =>
+				expect(result.current.titles).toEqual([PARENTS_MEETING.title]),
+			);
+		});
+
+		it("does not ask again for the detail of the deleted activity", async () => {
+			serveActivities(api, [READING, PARENTS_MEETING]);
+			api.on("DELETE", activityPath(READING.id), () => ({ status: 204 }));
+			const { result } = await renderActivityAndDeletion();
+			await waitFor(() => expect(result.current.detailed).toEqual(READING));
+			const detailRequestsBefore = detailRequests(READING).length;
+
+			await act(async () => {
+				await result.current.deletion.mutateAsync(READING.id);
+			});
+
+			expect(detailRequests(READING)).toHaveLength(detailRequestsBefore);
+			expect(
+				queryClient.getQueryState(queryKeys.activity(READING.id))
+					?.isInvalidated,
+			).toBe(false);
+		});
+
+		it("keeps the list as it was when the deletion fails", async () => {
+			serveActivities(api, [READING]);
+			const deleteGate = deferred<FakeApiResponse>();
+			api.on("DELETE", activityPath(READING.id), () => deleteGate.promise);
+			const { result } = await renderActivityAndDeletion();
+
+			await act(async () => {
+				result.current.deletion.mutate(READING.id);
+			});
+			await waitFor(() => expect(result.current.deletion.isPending).toBe(true));
+			await act(async () =>
+				deleteGate.resolve(errorResponse(500, "INTERNAL_ERROR", "Erro.")),
+			);
+
+			await waitFor(() => expect(result.current.deletion.isError).toBe(true));
+			expect(result.current.titles).toEqual([READING.title]);
+			expect(listRequests()).toHaveLength(1);
 		});
 	});
 });

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 
 type FormSectionProps = {
-	title: string;
+	// Sem título, só o bloco: o cadastro de atividade tem um bloco único, sem nome.
+	title?: string;
 	// Asterisco no título: no design de aulas ele marca o bloco inteiro, e não cada campo.
 	required?: boolean;
 	// `false` nas telas de detalhe, em que os campos ficam direto sobre o fundo da tela.
@@ -21,17 +22,19 @@ export function FormSection({
 }: FormSectionProps) {
 	return (
 		<View className="gap-two">
-			<Text
-				accessibilityRole="header"
-				// O asterisco é visual: o leitor de tela ouve a palavra.
-				accessibilityLabel={
-					required ? `${title}, ${REQUIRED_ANNOUNCEMENT}` : title
-				}
-				className="font-sans text-body text-text"
-			>
-				{title}
-				{required ? <Text className="text-error"> *</Text> : null}
-			</Text>
+			{title ? (
+				<Text
+					accessibilityRole="header"
+					// O asterisco é visual: o leitor de tela ouve a palavra.
+					accessibilityLabel={
+						required ? `${title}, ${REQUIRED_ANNOUNCEMENT}` : title
+					}
+					className="font-sans text-body text-text"
+				>
+					{title}
+					{required ? <Text className="text-error"> *</Text> : null}
+				</Text>
+			) : null}
 			<View
 				className={
 					boxed ? "gap-three rounded-card bg-surface-form p-three" : "gap-three"

@@ -136,6 +136,30 @@ export function relativeDayLabel(
 	return `${capitalized(weekday)}, ${dayAndMonth}`;
 }
 
+/**
+ * Dia e horário de um instante UTC da API, no fuso local, como no item de atividade: `Hoje, 10:00`,
+ * `Amanhã, 09:00` e, nos demais dias, a data curta (`24/09/2026, 10:00`).
+ */
+export function relativeShortDateTime(
+	utcIso: string,
+	timeZone: string = deviceTimeZone(),
+): string {
+	const localDay = toLocal(utcIso, timeZone);
+	const daysFromToday = differenceInCalendarDays(
+		localDay,
+		localToday(timeZone),
+	);
+	const time = shortTime(utcIso, timeZone);
+
+	if (daysFromToday === 0) {
+		return `${TODAY_LABEL}, ${time}`;
+	}
+	if (daysFromToday === DAYS_UNTIL_TOMORROW) {
+		return `${TOMORROW_LABEL}, ${time}`;
+	}
+	return `${localShortDate(localDay)}, ${time}`;
+}
+
 /** Horário de início e de término (`07:30 - 09:10`) de dois instantes UTC da API, no fuso local. */
 export function shortTimeRange(
 	startUtcIso: string,

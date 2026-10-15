@@ -9,8 +9,10 @@ import {
 	queryPersistOptions,
 } from "@/lib/query-client";
 import {
+	deferred,
 	errorResponse,
 	type FakeApi,
+	type FakeApiResponse,
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
@@ -239,6 +241,9 @@ describe("wellbeing api", () => {
 
 		it("fetches the module and caches it under its own key", async () => {
 			serveWellbeing(api);
+			// A resposta fica retida: sem isso, sob carga, a busca termina antes da primeira asserção.
+			const moduleGate = deferred<FakeApiResponse>();
+			api.on("GET", modulePath(BODY_AND_MIND.id), () => moduleGate.promise);
 
 			const { result } = await renderHook(
 				() => useWellbeingModule(BODY_AND_MIND.id),
@@ -246,6 +251,7 @@ describe("wellbeing api", () => {
 			);
 
 			expect(result.current.data).toBeUndefined();
+			moduleGate.resolve({ status: 200, body: BODY_AND_MIND });
 			await waitFor(() => expect(result.current.isSuccess).toBe(true));
 			expect(result.current.data).toEqual(BODY_AND_MIND);
 			expect(
@@ -276,6 +282,9 @@ describe("wellbeing api", () => {
 
 		it("fetches the module when the cached list does not have it", async () => {
 			serveWellbeing(api);
+			// A resposta fica retida: sem isso, sob carga, a busca termina antes da primeira asserção.
+			const moduleGate = deferred<FakeApiResponse>();
+			api.on("GET", modulePath(SLEEP_WELL.id), () => moduleGate.promise);
 			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
 
 			const { result } = await renderHook(
@@ -284,12 +293,16 @@ describe("wellbeing api", () => {
 			);
 
 			expect(result.current.data).toBeUndefined();
+			moduleGate.resolve({ status: 200, body: SLEEP_WELL });
 			await waitFor(() => expect(result.current.data).toEqual(SLEEP_WELL));
 		});
 
 		it("refreshes a module taken from a list that is already old", async () => {
 			const updated = { ...BREATHE, title: "Respire fundo" };
 			serveWellbeing(api, { modules: [updated] });
+			// A resposta fica retida, para o dado da lista ser observado antes da nova busca terminar.
+			const moduleGate = deferred<FakeApiResponse>();
+			api.on("GET", modulePath(BREATHE.id), () => moduleGate.promise);
 			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE], {
 				updatedAt: Date.now() - 60 * 60 * 1000,
 			});
@@ -300,6 +313,7 @@ describe("wellbeing api", () => {
 			);
 
 			expect(result.current.data).toEqual(BREATHE);
+			moduleGate.resolve({ status: 200, body: updated });
 			await waitFor(() => expect(result.current.data).toEqual(updated));
 		});
 	});

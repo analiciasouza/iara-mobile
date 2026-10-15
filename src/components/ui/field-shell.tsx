@@ -21,6 +21,9 @@ export type FieldLabelProps = {
 	// Mostra "(opcional)" ao lado do rótulo, como nos campos que o design marca assim.
 	optional?: boolean;
 	error?: string;
+	// Esconde o rótulo visível quando um título acima já nomeia o grupo de campos ("Data e
+	// horário"). O leitor de tela continua ouvindo o rótulo, pelo controle.
+	labelHidden?: boolean;
 };
 
 const REQUIRED_ANNOUNCEMENT = "obrigatório";
@@ -57,6 +60,7 @@ export function FieldShell({
 	required = false,
 	optional = false,
 	error,
+	labelHidden = false,
 	children,
 }: FieldShellProps) {
 	// No Android quem anuncia o erro é a região viva do texto; o iOS não tem região viva e
@@ -69,19 +73,21 @@ export function FieldShell({
 
 	return (
 		<View className="gap-one">
-			<Text
-				// O controle já anuncia o rótulo: deixá-lo acessível faria o leitor de tela lê-lo
-				// duas vezes.
-				accessible={false}
-				importantForAccessibility="no"
-				className="font-sans-medium text-label text-text"
-			>
-				{label}
-				{required ? <Text className="text-error"> *</Text> : null}
-				{optional ? (
-					<Text className="font-sans text-text-muted"> (opcional)</Text>
-				) : null}
-			</Text>
+			{labelHidden ? null : (
+				<Text
+					// O controle já anuncia o rótulo: deixá-lo acessível faria o leitor de tela lê-lo
+					// duas vezes.
+					accessible={false}
+					importantForAccessibility="no"
+					className="font-sans-medium text-label text-text"
+				>
+					{label}
+					{required ? <Text className="text-error"> *</Text> : null}
+					{optional ? (
+						<Text className="font-sans text-text-muted"> (opcional)</Text>
+					) : null}
+				</Text>
+			)}
 			{children}
 			{error ? (
 				<Text

@@ -35,6 +35,7 @@ export function DateTimeField({
 	required,
 	optional,
 	error,
+	labelHidden,
 	mode,
 	icon: Icon,
 	value,
@@ -57,6 +58,7 @@ export function DateTimeField({
 			required={required}
 			optional={optional}
 			error={error}
+			labelHidden={labelHidden}
 		>
 			<Pressable
 				accessibilityRole="button"

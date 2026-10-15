@@ -8,6 +8,7 @@ import {
 	localShortTime,
 	localToday,
 	relativeDayLabel,
+	relativeShortDateTime,
 	shortTime,
 	shortTimeRange,
 	toLocal,
@@ -414,6 +415,54 @@ describe("dates", () => {
 			expect(relativeDayLabel("2026-03-21T10:30:00Z")).toBe(
 				"Hoje, 21 de março",
 			);
+		});
+	});
+
+	describe("relativeShortDateTime", () => {
+		// 20 de março de 2026, sexta-feira, 12h em Maceió.
+		const NOON_IN_MACEIO = new Date("2026-03-20T15:00:00Z");
+
+		it("names today, with the local time", () => {
+			jest.useFakeTimers({ now: NOON_IN_MACEIO });
+
+			expect(relativeShortDateTime("2026-03-20T13:00:00Z", MACEIO)).toBe(
+				"Hoje, 10:00",
+			);
+		});
+
+		it("names tomorrow, with the local time", () => {
+			jest.useFakeTimers({ now: NOON_IN_MACEIO });
+
+			expect(relativeShortDateTime("2026-03-21T12:00:00Z", MACEIO)).toBe(
+				"Amanhã, 09:00",
+			);
+		});
+
+		it("keeps an evening activity on today even when UTC is already tomorrow", () => {
+			jest.useFakeTimers({ now: NOON_IN_MACEIO });
+
+			expect(relativeShortDateTime("2026-03-21T01:00:00Z", MACEIO)).toBe(
+				"Hoje, 22:00",
+			);
+		});
+
+		it("shows the short date on any other day, before or after", () => {
+			jest.useFakeTimers({ now: NOON_IN_MACEIO });
+
+			expect(relativeShortDateTime("2026-03-19T13:00:00Z", MACEIO)).toBe(
+				"19/03/2026, 10:00",
+			);
+			expect(relativeShortDateTime("2026-09-24T13:00:00Z", MACEIO)).toBe(
+				"24/09/2026, 10:00",
+			);
+		});
+
+		it("uses the time zone of the device when none is given", () => {
+			jest.useFakeTimers({ now: NOON_IN_MACEIO });
+			mockDeviceTimeZone(TOKYO);
+
+			// 10h30 UTC de 21 de março é 19h30 do mesmo dia em Tóquio, onde já é dia 21.
+			expect(relativeShortDateTime("2026-03-21T10:30:00Z")).toBe("Hoje, 19:30");
 		});
 	});
 

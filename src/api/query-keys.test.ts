@@ -10,6 +10,8 @@ const LESSON_PLAN_ID = "0b0f3c1e-5a0c-4a53-9e7a-2f2f2a9f6d11";
 const OTHER_LESSON_PLAN_ID = "7d3c2f7b-8a55-4c1e-b0a4-91a2f3f1c2aa";
 const LESSON_ID = "ee000000-0000-4000-8000-000000000001";
 const OTHER_LESSON_ID = "ee000000-0000-4000-8000-000000000002";
+const ACTIVITY_ID = "aa000000-0000-4000-8000-000000000001";
+const OTHER_ACTIVITY_ID = "aa000000-0000-4000-8000-000000000002";
 const WELLBEING_MODULE_ID = "3f1d6f0e-2f62-4f0b-9a0e-5f1f4f0c9b21";
 
 function isInvalidated(queryClient: QueryClient, queryKey: readonly unknown[]) {
@@ -49,6 +51,19 @@ describe("queryKeys", () => {
 		expect(queryKeys.lessonsList).toEqual(["lessons", "list"]);
 		expect(queryKeys.lessons(WEEK_START, WEEK_END)[0]).toBe(lessonsPrefix);
 		expect(queryKeys.lesson(LESSON_ID)[0]).toBe(lessonsPrefix);
+	});
+
+	it("keeps the list and every detail of activities under the activities prefix", () => {
+		expect(queryKeys.activitiesAll).toEqual(["activities"]);
+		expect(queryKeys.activitiesList).toEqual(["activities", "list"]);
+		expect(queryKeys.activity(ACTIVITY_ID)).toEqual([
+			"activities",
+			"detail",
+			ACTIVITY_ID,
+		]);
+		expect(queryKeys.activity(ACTIVITY_ID)).not.toEqual(
+			queryKeys.activity(OTHER_ACTIVITY_ID),
+		);
 	});
 
 	it("keeps the complete list of plans under the lesson plans key", () => {
@@ -91,6 +106,9 @@ describe("queryKeys", () => {
 			queryKeys.lessons(WEEK_START, WEEK_END),
 			queryKeys.lessonsList,
 			queryKeys.lesson(LESSON_ID),
+			queryKeys.activitiesAll,
+			queryKeys.activitiesList,
+			queryKeys.activity(ACTIVITY_ID),
 			queryKeys.lessonPlans,
 			queryKeys.lessonPlansList,
 			queryKeys.lessonPlansAll,
@@ -155,6 +173,33 @@ describe("queryKeys", () => {
 		await queryClient.invalidateQueries({ queryKey: queryKeys.lessonsAll });
 
 		for (const key of lessonKeys) {
+			expect(isInvalidated(queryClient, key)).toBe(true);
+		}
+		for (const key of otherKeys) {
+			expect(isInvalidated(queryClient, key)).toBe(false);
+		}
+		queryClient.clear();
+	});
+
+	it("invalidates the list and every detail of activities together, and nothing else", async () => {
+		const queryClient = new QueryClient();
+		const activityKeys = [
+			queryKeys.activitiesList,
+			queryKeys.activity(ACTIVITY_ID),
+			queryKeys.activity(OTHER_ACTIVITY_ID),
+		];
+		const otherKeys = [
+			queryKeys.lessonsList,
+			queryKeys.lesson(LESSON_ID),
+			queryKeys.lessonPlansAll,
+		];
+		for (const key of [...activityKeys, ...otherKeys]) {
+			queryClient.setQueryData(key, {});
+		}
+
+		await queryClient.invalidateQueries({ queryKey: queryKeys.activitiesAll });
+
+		for (const key of activityKeys) {
 			expect(isInvalidated(queryClient, key)).toBe(true);
 		}
 		for (const key of otherKeys) {
