@@ -15,6 +15,7 @@ import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
 import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
 import { queryClient } from "@/lib/query-client";
+import { serveActivities } from "@/test-support/activity-fixtures";
 import {
 	deferred,
 	errorResponse,
@@ -703,7 +704,9 @@ describe("lesson plans list screen", () => {
 			expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
 		});
 
-		it("opens the provisional screen of the Minhas atividades shortcut", async () => {
+		it("opens Minhas Atividades from the shortcut, keeping the tab", async () => {
+			serveLessons(api, []);
+			serveActivities(api, []);
 			const { router } = await openLoadedLessonPlans();
 
 			await fireEvent.press(
@@ -712,9 +715,9 @@ describe("lesson plans list screen", () => {
 
 			expect(router.getPathname()).toBe("/lesson-plans/activities");
 			expect(
-				screen.getByRole("header", { name: "Minhas Atividades" }),
+				await screen.findByRole("header", { name: "Minhas Atividades" }),
 			).toBeOnTheScreen();
-			expect(screen.getByText("Tela em construção.")).toBeOnTheScreen();
+			expect(screen.queryByText("Tela em construção.")).toBeNull();
 			expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
 		});
 

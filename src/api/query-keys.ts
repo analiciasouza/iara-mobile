@@ -11,6 +11,12 @@ export const queryKeys = {
 	lessonsList: ["lessons", "list"] as const,
 	// O segmento fixo separa o detalhe da lista e da janela, que também têm a chave em texto.
 	lesson: (id: string) => ["lessons", "detail", id] as const,
+	// Prefixo de toda chave de atividade: é o que as mutações de atividade invalidam.
+	activitiesAll: ["activities"] as const,
+	// Todas as atividades, de todas as páginas: o filtro "Com aula" / "Avulsas" é feito no app
+	// enquanto a listagem não o aceita (`TODO.md` 1.5).
+	activitiesList: ["activities", "list"] as const,
+	activity: (id: string) => ["activities", "detail", id] as const,
 	lessonPlans: ["lesson-plans"] as const,
 	// A lista é uma busca só, que acumula as páginas já pedidas: por isso a página não entra na
 	// chave. O segmento fixo a separa de quem usar `lessonPlans` para outra leitura da lista.

@@ -13,6 +13,7 @@ import { TextField } from "@/components/ui/text-field";
 import { TimeField } from "@/components/ui/time-field";
 import { toLocal, toUtcIso, withLocalTime } from "@/lib/dates";
 import { formApiErrors } from "@/lib/form-api-errors";
+import { requiredDate } from "@/lib/form-schemas";
 
 import { FormSection } from "./form-section";
 
@@ -38,20 +39,6 @@ type LessonFormProps = {
 const NO_PLANS_MESSAGE = "Você ainda não tem planos de aula.";
 const END_BEFORE_START_MESSAGE =
 	"A hora de término deve ser depois da hora de início";
-
-// O campo começa vazio (`null`) e só passa preenchido.
-function requiredDate(message: string) {
-	return z
-		.date()
-		.nullable()
-		.transform((value, context) => {
-			if (value === null) {
-				context.issues.push({ code: "custom", message, input: value });
-				return z.NEVER;
-			}
-			return value;
-		});
-}
 
 // O `zod` só confere preenchimento e formato, para dar retorno rápido: a regra é do backend.
 const lessonSchema = z

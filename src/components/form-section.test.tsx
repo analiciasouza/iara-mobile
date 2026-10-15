@@ -77,4 +77,18 @@ describe("FormSection", () => {
 			expect.not.stringContaining("bg-surface-form"),
 		);
 	});
+
+	it("draws only the block, with no header, when it has no title", async () => {
+		await render(
+			<FormSection>
+				<Text>Campo</Text>
+			</FormSection>,
+		);
+
+		expect(screen.queryByRole("header")).toBeNull();
+		expect(contentBox()).toHaveProp(
+			"className",
+			expect.stringContaining("rounded-card bg-surface-form"),
+		);
+	});
 });

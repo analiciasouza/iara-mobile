@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	hashKey,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 
 import { apiRequest } from "./client";
 import { fetchAllPages } from "./pagination";
@@ -12,6 +17,15 @@ export type LessonChanges = components["schemas"]["PatchedLessonUpdate"];
 export type LessonUpdate = {
 	id: string;
 	changes: LessonChanges;
+};
+
+export type Activity = components["schemas"]["Activity"];
+export type NewActivity = components["schemas"]["ActivityCreate"];
+export type ActivityChanges = components["schemas"]["PatchedActivityUpdate"];
+
+export type ActivityUpdate = {
+	id: string;
+	changes: ActivityChanges;
 };
 
 // `GET /schedule/lessons/` só aceita `page` e `page_size`: os parâmetros `starts_after` e
@@ -102,5 +116,112 @@ export function useUpdateLesson() {
 		// antes de a mutação terminar.
 		onSuccess: () =>
 			queryClient.invalidateQueries({ queryKey: queryKeys.lessonsAll }),
+	});
+}
+
+// `GET /schedule/activities/` só aceita `page` e `page_size`: o filtro "Com aula" / "Avulsas" do
+// design não existe na API (`TODO.md` 1.5). O app busca todas as páginas e filtra na tela, pelo
+// mock de `src/mocks/activities.ts`.
+export function fetchActivities(): Promise<Activity[]> {
+	return fetchAllPages((page) =>
+		apiRequest("get", "/schedule/activities/", { query: { page } }),
+	);
+}
+
+export function fetchActivity(id: string): Promise<Activity> {
+	return apiRequest("get", "/schedule/activities/{id}/", {
+		pathParams: { id },
+	});
+}
+
+// A resposta repete o corpo enviado, sem `id`: quem cria não tem como abrir a atividade criada,
+// e por isso nada é devolvido.
+export async function createActivity(activity: NewActivity): Promise<void> {
+	await apiRequest("post", "/schedule/activities/", { body: activity });
+}
+
+// A resposta só repete os campos alterados: a atividade atualizada chega pela nova busca que a
+// invalidação dispara.
+export async function updateActivity({
+	id,
+	changes,
+}: ActivityUpdate): Promise<void> {
+	await apiRequest("patch", "/schedule/activities/{id}/", {
+		pathParams: { id },
+		body: changes,
+	});
+}
+
+export async function deleteActivity(id: string): Promise<void> {
+	await apiRequest("delete", "/schedule/activities/{id}/", {
+		pathParams: { id },
+	});
+}
+
+/** Todas as atividades, de todas as páginas, na ordem em que a API as devolve. */
+export function useActivities() {
+	return useQuery({
+		queryKey: queryKeys.activitiesList,
+		queryFn: fetchActivities,
+	});
+}
+
+export function useActivity(id: string) {
+	const queryClient = useQueryClient();
+
+	return useQuery({
+		queryKey: queryKeys.activity(id),
+		queryFn: () => fetchActivity(id),
+		// A listagem devolve a atividade inteira (mesmo tipo do detalhe): quem vem da lista abre o
+		// detalhe na hora, e sem rede. A atividade que não está na lista é buscada pelo id.
+		initialData: () =>
+			queryClient
+				.getQueryData<Activity[]>(queryKeys.activitiesList)
+				?.find((activity) => activity.id === id),
+		initialDataUpdatedAt: () =>
+			queryClient.getQueryState(queryKeys.activitiesList)?.dataUpdatedAt,
+	});
+}
+
+export function useCreateActivity() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: createActivity,
+		// A mutação só termina depois da nova busca: quem volta para a lista já a vê atualizada.
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: queryKeys.activitiesAll }),
+	});
+}
+
+/**
+ * Altera uma atividade. Serve a edição e também concluir e desfazer a conclusão (`is_done`).
+ */
+export function useUpdateActivity() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: updateActivity,
+		// A chave é prefixo da lista e de todo detalhe: tudo o que mostra a atividade é buscado de
+		// novo antes de a mutação terminar.
+		onSuccess: () =>
+			queryClient.invalidateQueries({ queryKey: queryKeys.activitiesAll }),
+	});
+}
+
+export function useDeleteActivity() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: deleteActivity,
+		// Tudo o que mostra atividades é buscado de novo, menos o detalhe da excluída: a tela dele
+		// está saindo, e a busca só traria um "não encontrado" para ela.
+		onSuccess: (_response, id) => {
+			const deletedHash = hashKey(queryKeys.activity(id));
+			return queryClient.invalidateQueries({
+				queryKey: queryKeys.activitiesAll,
+				predicate: (query) => query.queryHash !== deletedHash,
+			});
+		},
 	});
 }
