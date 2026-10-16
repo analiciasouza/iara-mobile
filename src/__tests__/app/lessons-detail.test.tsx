@@ -704,6 +704,78 @@ describe("lesson data screen", () => {
 		});
 	});
 
+	describe("actions without connection", () => {
+		function cacheLessonsAndPlans() {
+			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY, HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
+		}
+
+		it("disables Trocar Plano, Desvincular and Cancelar esta aula, without sending anything", async () => {
+			cacheLessonsAndPlans();
+			onlineManager.setOnline(false);
+			await openLoadedLesson(PHILOSOPHY);
+
+			for (const label of [
+				CHANGE_PLAN_LABEL,
+				UNLINK_LABEL,
+				CANCEL_LINK_LABEL,
+			]) {
+				await fireEvent.press(button(label));
+				expect(button(label)).toBeDisabled();
+			}
+
+			expect(screen.queryAllByRole("radio")).toHaveLength(0);
+			expect(screen.queryByRole("header", { name: CANCEL_TITLE })).toBeNull();
+			expect(patchRequests(PHILOSOPHY)).toHaveLength(0);
+		});
+
+		it("disables Vincular Plano of a lesson without plan", async () => {
+			cacheLessonsAndPlans();
+			onlineManager.setOnline(false);
+			await openLoadedLesson(HISTORY);
+
+			await fireEvent.press(button(LINK_PLAN_LABEL));
+
+			expect(button(LINK_PLAN_LABEL)).toBeDisabled();
+			expect(screen.queryAllByRole("radio")).toHaveLength(0);
+			expect(patchRequests(HISTORY)).toHaveLength(0);
+		});
+
+		it("still opens the edition from the pencil", async () => {
+			cacheLessonsAndPlans();
+			onlineManager.setOnline(false);
+			const { router } = await openLoadedLesson(PHILOSOPHY);
+
+			await fireEvent.press(button(EDIT_LABEL));
+
+			expect(router.getPathname()).toBe(`${lessonUrl(PHILOSOPHY)}/edit`);
+		});
+
+		it("disables the confirmation when the connection drops with it open", async () => {
+			await openLoadedLesson(PHILOSOPHY);
+			await askToCancel();
+
+			await act(async () => onlineManager.setOnline(false));
+			await fireEvent.press(button(CONFIRM_CANCEL_LABEL));
+
+			expect(button(CONFIRM_CANCEL_LABEL)).toBeDisabled();
+			expect(button(KEEP_LESSON_LABEL)).toBeEnabled();
+			expect(patchRequests(PHILOSOPHY)).toHaveLength(0);
+		});
+
+		it("enables the actions again when the connection is back", async () => {
+			cacheLessonsAndPlans();
+			onlineManager.setOnline(false);
+			await openLoadedLesson(PHILOSOPHY);
+
+			await act(async () => onlineManager.setOnline(true));
+
+			expect(button(CHANGE_PLAN_LABEL)).toBeEnabled();
+			expect(button(UNLINK_LABEL)).toBeEnabled();
+			expect(button(CANCEL_LINK_LABEL)).toBeEnabled();
+		});
+	});
+
 	describe("navigation", () => {
 		it("opens the edition of the lesson from the pencil", async () => {
 			const { router } = await openLoadedLesson(PHILOSOPHY);

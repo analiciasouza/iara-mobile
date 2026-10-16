@@ -251,6 +251,53 @@ describe("edit lesson screen", () => {
 		});
 	});
 
+	describe("offline submit", () => {
+		function cacheLessonAndPlans() {
+			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY]);
+			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
+		}
+
+		it("disables Salvar alterações without connection, keeping the fields editable and what was typed", async () => {
+			cacheLessonAndPlans();
+			onlineManager.setOnline(false);
+			await openLoadedForm(PHILOSOPHY);
+
+			await fireEvent.changeText(
+				screen.getByLabelText(SUBJECT_LABEL),
+				"Filosofia Política",
+			);
+			await save();
+
+			expect(button(SUBMIT_LABEL)).toBeDisabled();
+			expect(patchRequests(PHILOSOPHY)).toHaveLength(0);
+			expect(screen.getByLabelText(SUBJECT_LABEL)).toHaveDisplayValue(
+				"Filosofia Política",
+			);
+		});
+
+		it("saves what was typed offline once the connection is back", async () => {
+			cacheLessonAndPlans();
+			onlineManager.setOnline(false);
+			const { router } = await openLoadedForm(PHILOSOPHY);
+			await fireEvent.changeText(
+				screen.getByLabelText(SUBJECT_LABEL),
+				"Filosofia Política",
+			);
+			acceptPatch(PHILOSOPHY);
+
+			await act(async () => onlineManager.setOnline(true));
+			await save();
+
+			await waitFor(() => expect(patchRequests(PHILOSOPHY)).toHaveLength(1));
+			expect(patchRequests(PHILOSOPHY)[0].body).toMatchObject({
+				subject: "Filosofia Política",
+			});
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(lessonUrl(PHILOSOPHY)),
+			);
+		});
+	});
+
 	describe("canceled lesson", () => {
 		it("says it cannot be edited and shows no form", async () => {
 			await openEdition(CANCELED_BIOLOGY);

@@ -321,6 +321,31 @@ describe("lesson plan detail screen (mocked generation)", () => {
 		});
 	});
 
+	describe("retry without connection", () => {
+		it("keeps Tentar novamente disabled for a cached failed plan, without retrying", async () => {
+			const retry = jest.spyOn(mockedLessonPlanBackend, "retry");
+			queryClient.setQueryData(queryKeys.lessonPlan(VARGAS_ERA.id), VARGAS_ERA);
+			onlineManager.setOnline(false);
+			await openPlan(VARGAS_ERA.id);
+
+			await fireEvent.press(button("Tentar novamente"));
+
+			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+			expect(button("Tentar novamente")).toBeDisabled();
+			expect(retry).not.toHaveBeenCalled();
+		});
+
+		it("enables Tentar novamente again when the connection is back", async () => {
+			queryClient.setQueryData(queryKeys.lessonPlan(VARGAS_ERA.id), VARGAS_ERA);
+			onlineManager.setOnline(false);
+			await openPlan(VARGAS_ERA.id);
+
+			await act(async () => onlineManager.setOnline(true));
+
+			expect(button("Tentar novamente")).toBeEnabled();
+		});
+	});
+
 	describe("navigation", () => {
 		it("goes back to the list of plans, with the Planos de Aula tab selected", async () => {
 			const { router } = await openLoadedPlan(COLD_WAR);

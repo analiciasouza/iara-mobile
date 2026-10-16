@@ -5,6 +5,7 @@
 // 1. Filtro do dia: `GET /schedule/lessons/` não aceita `starts_after` e `starts_before`.
 // 2. Tema do card (chip): a aula não tem campo de tema.
 // 3. `title` do `POST`: obrigatório na API e sem campo no design.
+// 4. Total de aulas da semana na Agenda: sem a janela, não há `count` da semana.
 import type { LessonPlan } from "@/api/lesson-plans";
 import { type Lesson, useLessons } from "@/api/schedule";
 import {
@@ -37,6 +38,20 @@ export function mockedLessonsInWindow(
  */
 export function useLessonsInWindow(window: UtcWindow) {
 	return useLessons((lessons) => mockedLessonsInWindow(lessons, window));
+}
+
+/**
+ * Total do resumo da Agenda ("Você possui o total de N aulas programadas para essa semana"): as
+ * aulas recebidas, menos as canceladas, que não estão mais programadas.
+ * TODO: a listagem não aceita a janela da semana (`TODO.md` 1.4), e por isso o app conta as aulas
+ * já recortadas. Quando houver a janela, o `count` da resposta da semana só vai bater com este
+ * número se a API também filtrar por status (deixar as canceladas de fora); sem esse filtro, o app
+ * continua contando aqui.
+ */
+export function mockedScheduledLessonCount(
+	lessons: readonly Pick<Lesson, "is_canceled">[],
+): number {
+	return lessons.filter((lesson) => !lesson.is_canceled).length;
 }
 
 /**

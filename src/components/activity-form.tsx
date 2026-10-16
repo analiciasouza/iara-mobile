@@ -16,6 +16,7 @@ import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { TimeField } from "@/components/ui/time-field";
 import { Colors, type ColorToken, Sizes } from "@/constants/theme";
+import { useCanWrite } from "@/hooks/use-can-write";
 import { STANDALONE_LABEL, WITH_LESSON_LABEL } from "@/lib/activity-lesson";
 import { toLocal, toUtcIso, withLocalTime } from "@/lib/dates";
 import { formApiErrors } from "@/lib/form-api-errors";
@@ -115,6 +116,8 @@ export function ActivityForm({
 	lessonOptions,
 	onSubmit,
 }: ActivityFormProps) {
+	// Sem rede o envio fica desabilitado, e os campos continuam editáveis com o que foi digitado.
+	const canWrite = useCanWrite();
 	const [formError, setFormError] = useState<string | null>(null);
 	const [isLessonListOpen, setIsLessonListOpen] = useState(false);
 	const { control, handleSubmit, setError, formState } = useForm<
@@ -266,6 +269,7 @@ export function ActivityForm({
 			<Button
 				label={SUBMIT_LABEL}
 				loading={formState.isSubmitting}
+				disabled={!canWrite}
 				onPress={submit}
 			/>
 		</View>

@@ -586,6 +586,67 @@ describe("activity detail screen", () => {
 		});
 	});
 
+	describe("actions without connection", () => {
+		function cacheActivityAndLessons() {
+			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
+			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+		}
+
+		it("disables the status, Excluir and Lembrete, without sending anything", async () => {
+			cacheActivityAndLessons();
+			onlineManager.setOnline(false);
+			await openLoadedActivity(READING);
+
+			await fireEvent.press(statusOption(DONE_OPTION));
+			await fireEvent.press(button("Excluir"));
+			await fireEvent.press(button("Lembrete"));
+
+			expect(statusOption(DONE_OPTION)).toBeDisabled();
+			expect(statusOption(NOT_DONE_OPTION)).toBeDisabled();
+			expect(button("Excluir")).toBeDisabled();
+			expect(button("Lembrete")).toBeDisabled();
+			expect(screen.queryByRole("header", { name: DELETE_TITLE })).toBeNull();
+			expect(screen.queryByRole("header", { name: REMINDER_TITLE })).toBeNull();
+			expect(patchRequests(READING)).toHaveLength(0);
+			expect(deleteRequests(READING)).toHaveLength(0);
+		});
+
+		it("still opens the edition from Editar", async () => {
+			cacheActivityAndLessons();
+			onlineManager.setOnline(false);
+			const { router } = await openLoadedActivity(READING);
+
+			expect(button("Editar")).toBeEnabled();
+			await fireEvent.press(button("Editar"));
+
+			expect(router.getPathname()).toBe(`${activityUrl(READING)}/edit`);
+		});
+
+		it("disables the confirmation when the connection drops with it open", async () => {
+			await openLoadedActivity(READING);
+			await askToDelete();
+
+			await act(async () => onlineManager.setOnline(false));
+			await fireEvent.press(confirmDeleteButton());
+
+			expect(confirmDeleteButton()).toBeDisabled();
+			expect(button("Cancelar")).toBeEnabled();
+			expect(deleteRequests(READING)).toHaveLength(0);
+		});
+
+		it("enables the actions again when the connection is back", async () => {
+			cacheActivityAndLessons();
+			onlineManager.setOnline(false);
+			await openLoadedActivity(READING);
+
+			await act(async () => onlineManager.setOnline(true));
+
+			expect(statusOption(DONE_OPTION)).toBeEnabled();
+			expect(button("Excluir")).toBeEnabled();
+			expect(button("Lembrete")).toBeEnabled();
+		});
+	});
+
 	describe("navigation", () => {
 		it("opens the edition of the activity from Editar", async () => {
 			const { router } = await openLoadedActivity(READING);

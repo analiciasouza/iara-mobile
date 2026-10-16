@@ -11,6 +11,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import { TextField } from "@/components/ui/text-field";
 import { TimeField } from "@/components/ui/time-field";
+import { useCanWrite } from "@/hooks/use-can-write";
 import { toLocal, toUtcIso, withLocalTime } from "@/lib/dates";
 import { formApiErrors } from "@/lib/form-api-errors";
 import { requiredDate } from "@/lib/form-schemas";
@@ -119,6 +120,8 @@ export function LessonForm({
 	submitLabel,
 	onSubmit,
 }: LessonFormProps) {
+	// Sem rede o envio fica desabilitado, e os campos continuam editáveis com o que foi digitado.
+	const canWrite = useCanWrite();
 	const [formError, setFormError] = useState<string | null>(null);
 	const { control, handleSubmit, setError, formState } = useForm<
 		LessonFormInput,
@@ -247,6 +250,7 @@ export function LessonForm({
 			<Button
 				label={submitLabel}
 				loading={formState.isSubmitting}
+				disabled={!canWrite}
 				onPress={submit}
 			/>
 		</View>

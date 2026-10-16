@@ -84,6 +84,36 @@ describe("ActionMenu", () => {
 		expect(onView).not.toHaveBeenCalled();
 	});
 
+	it("keeps a disabled action in the menu without running it", async () => {
+		const onView = jest.fn();
+		const onDelete = jest.fn();
+		await render(
+			<SafeAreaProvider initialMetrics={DEVICE_METRICS}>
+				<ActionMenu
+					visible
+					title={TITLE}
+					items={[
+						{ label: "Ver plano", icon: Eye, onPress: onView },
+						{
+							label: "Excluir",
+							icon: Trash,
+							onPress: onDelete,
+							disabled: true,
+						},
+					]}
+					onRequestClose={jest.fn()}
+				/>
+			</SafeAreaProvider>,
+		);
+		const deleteItem = screen.getByRole("menuitem", { name: "Excluir" });
+
+		await fireEvent.press(deleteItem);
+
+		expect(deleteItem).toBeDisabled();
+		expect(onDelete).not.toHaveBeenCalled();
+		expect(screen.getByRole("menuitem", { name: "Ver plano" })).toBeEnabled();
+	});
+
 	it("shows nothing when not visible", async () => {
 		await renderMenu({ visible: false }).rendered;
 

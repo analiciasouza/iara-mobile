@@ -172,6 +172,20 @@ describe("ConfirmModal", () => {
 		expect(onPress).not.toHaveBeenCalled();
 	});
 
+	it("keeps a disabled main action on the card, without running it", async () => {
+		const onPress = jest.fn();
+		await renderModal({
+			primaryAction: { label: "Excluir", disabled: true, onPress },
+		});
+		const button = screen.getByRole("button", { name: "Excluir" });
+
+		await fireEvent.press(button);
+
+		expect(button).toBeDisabled();
+		expect(screen.getByText("Excluir")).toBeOnTheScreen();
+		expect(onPress).not.toHaveBeenCalled();
+	});
+
 	it("has a single button when there is no secondary action", async () => {
 		await renderModal();
 

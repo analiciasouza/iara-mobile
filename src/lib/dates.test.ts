@@ -1,12 +1,21 @@
 import {
+	addLocalDays,
+	addLocalWeeks,
 	compareInstants,
 	isSameLocalDay,
 	isWithinUtcWindow,
 	localDayAndMonth,
+	localDayOfMonth,
 	localLongDate,
+	localMonthAndYear,
 	localShortDate,
 	localShortTime,
 	localToday,
+	localWeekDays,
+	localWeekdayAbbreviation,
+	localWeekdayDayAndMonth,
+	localWeekEnd,
+	localWeekStart,
 	relativeDayLabel,
 	relativeShortDateTime,
 	shortTime,
@@ -597,6 +606,159 @@ describe("dates", () => {
 			expect(() => isWithinUtcWindow("not-a-date", dayInMaceio)).toThrow(
 				RangeError,
 			);
+		});
+	});
+
+	describe("localWeekdayDayAndMonth", () => {
+		it("names the weekday, capitalized, before the day and the month", () => {
+			expect(localWeekdayDayAndMonth(wallClock(2026, 8, 14))).toBe(
+				"Segunda-feira, 14 de setembro",
+			);
+			expect(localWeekdayDayAndMonth(wallClock(2026, 8, 20, 23, 59))).toBe(
+				"Domingo, 20 de setembro",
+			);
+		});
+	});
+
+	describe("localWeekdayAbbreviation", () => {
+		it("abbreviates every weekday in capitals, from Monday to Sunday", () => {
+			const abbreviations = [14, 15, 16, 17, 18, 19, 20].map((day) =>
+				localWeekdayAbbreviation(wallClock(2026, 8, day)),
+			);
+
+			expect(abbreviations).toEqual([
+				"SEG",
+				"TER",
+				"QUA",
+				"QUI",
+				"SEX",
+				"SAB",
+				"DOM",
+			]);
+		});
+	});
+
+	describe("localDayOfMonth", () => {
+		it("writes the day of the month without a leading zero", () => {
+			expect(localDayOfMonth(wallClock(2026, 9, 6))).toBe("6");
+			expect(localDayOfMonth(wallClock(2026, 8, 14, 23, 30))).toBe("14");
+		});
+	});
+
+	describe("localMonthAndYear", () => {
+		it("writes the month, capitalized, and the year", () => {
+			expect(localMonthAndYear(wallClock(2026, 8, 14))).toBe("Setembro 2026");
+			expect(localMonthAndYear(wallClock(2027, 0, 1))).toBe("Janeiro 2027");
+		});
+	});
+
+	describe("localWeekStart", () => {
+		it("goes back to the Monday of the week, at midnight", () => {
+			expect(
+				wallClockFields(localWeekStart(wallClock(2026, 8, 16, 15))),
+			).toEqual({ year: 2026, monthIndex: 8, day: 14, hours: 0, minutes: 0 });
+		});
+
+		it("keeps a Monday as the start of its own week", () => {
+			expect(
+				wallClockFields(localWeekStart(wallClock(2026, 8, 14, 10))),
+			).toEqual({ year: 2026, monthIndex: 8, day: 14, hours: 0, minutes: 0 });
+		});
+
+		it("treats Sunday as the last day of the week, not the first", () => {
+			expect(
+				wallClockFields(localWeekStart(wallClock(2026, 8, 20, 23, 59))),
+			).toEqual({ year: 2026, monthIndex: 8, day: 14, hours: 0, minutes: 0 });
+		});
+
+		it("crosses back into the previous month and year", () => {
+			expect(wallClockFields(localWeekStart(wallClock(2027, 0, 1)))).toEqual({
+				year: 2026,
+				monthIndex: 11,
+				day: 28,
+				hours: 0,
+				minutes: 0,
+			});
+		});
+	});
+
+	describe("localWeekEnd", () => {
+		it("is the Sunday of the week, at midnight", () => {
+			expect(wallClockFields(localWeekEnd(wallClock(2026, 8, 16, 15)))).toEqual(
+				{
+					year: 2026,
+					monthIndex: 8,
+					day: 20,
+					hours: 0,
+					minutes: 0,
+				},
+			);
+		});
+
+		it("crosses into the next month", () => {
+			expect(wallClockFields(localWeekEnd(wallClock(2026, 8, 30)))).toEqual({
+				year: 2026,
+				monthIndex: 9,
+				day: 4,
+				hours: 0,
+				minutes: 0,
+			});
+		});
+	});
+
+	describe("localWeekDays", () => {
+		it("lists the seven days of the week, from Monday to Sunday", () => {
+			const days = localWeekDays(wallClock(2026, 8, 30, 9));
+
+			expect(days.map((day) => wallClockFields(day))).toEqual(
+				[
+					[8, 28],
+					[8, 29],
+					[8, 30],
+					[9, 1],
+					[9, 2],
+					[9, 3],
+					[9, 4],
+				].map(([monthIndex, day]) => ({
+					year: 2026,
+					monthIndex,
+					day,
+					hours: 0,
+					minutes: 0,
+				})),
+			);
+		});
+	});
+
+	describe("addLocalDays", () => {
+		it("moves by calendar days, keeping the wall clock", () => {
+			expect(
+				wallClockFields(addLocalDays(wallClock(2026, 8, 30, 8), 1)),
+			).toEqual({ year: 2026, monthIndex: 9, day: 1, hours: 8, minutes: 0 });
+			expect(wallClockFields(addLocalDays(wallClock(2026, 8, 1), -1))).toEqual({
+				year: 2026,
+				monthIndex: 7,
+				day: 31,
+				hours: 0,
+				minutes: 0,
+			});
+		});
+	});
+
+	describe("addLocalWeeks", () => {
+		it("moves forward and back by whole weeks", () => {
+			expect(wallClockFields(addLocalWeeks(wallClock(2026, 8, 14), 1))).toEqual(
+				{
+					year: 2026,
+					monthIndex: 8,
+					day: 21,
+					hours: 0,
+					minutes: 0,
+				},
+			);
+			expect(
+				wallClockFields(addLocalWeeks(wallClock(2026, 8, 14), -3)),
+			).toEqual({ year: 2026, monthIndex: 7, day: 24, hours: 0, minutes: 0 });
 		});
 	});
 });

@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import {
 	act,
 	fireEvent,
@@ -122,6 +123,38 @@ function rejectingWith(error: unknown): SubmitHandler {
 }
 
 describe("ActivityForm", () => {
+	describe("without connection", () => {
+		afterEach(async () => {
+			await act(async () => onlineManager.setOnline(true));
+		});
+
+		it("disables the submit button and sends nothing, keeping the fields editable and what was typed", async () => {
+			onlineManager.setOnline(false);
+			const { onSubmit } = await renderForm();
+
+			await fillRequiredFields();
+			await submit();
+
+			expect(submitButton()).toBeDisabled();
+			expect(onSubmit).not.toHaveBeenCalled();
+			expect(
+				screen.getByLabelText(`${TITLE_LABEL}, obrigatório`),
+			).toHaveDisplayValue("Correção de provas");
+		});
+
+		it("enables the submit button again when the connection is back", async () => {
+			onlineManager.setOnline(false);
+			const { onSubmit } = await renderForm();
+			await fillRequiredFields();
+
+			await act(async () => onlineManager.setOnline(true));
+			await submit();
+
+			expect(submitButton()).toBeEnabled();
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+		});
+	});
+
 	describe("fields", () => {
 		it("opens empty, with the fields of the design and the Salvar button", async () => {
 			await renderForm();

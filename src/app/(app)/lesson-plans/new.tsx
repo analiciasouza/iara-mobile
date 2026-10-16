@@ -13,7 +13,9 @@ import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { FormAlert } from "@/components/ui/form-alert";
+import { OfflineNotice } from "@/components/ui/offline-notice";
 import { SelectField } from "@/components/ui/select-field";
+import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { formApiErrors } from "@/lib/form-api-errors";
 import { mockedClassOptions, useCreateLessonPlan } from "@/mocks/lesson-plans";
@@ -60,6 +62,8 @@ export default function NewLessonPlanScreen() {
 	const goBack = useGoBack("/lesson-plans");
 	const { data: currentUser } = useCurrentUser();
 	const createPlan = useCreateLessonPlan();
+	// Sem rede o envio fica desabilitado, e as respostas continuam editáveis com o que foi digitado.
+	const canWrite = useCanWrite();
 	const [formError, setFormError] = useState<string | null>(null);
 	const [createdPlanId, setCreatedPlanId] = useState<string | null>(null);
 	const { control, handleSubmit, setError } = useForm<AnswersForm>({
@@ -102,6 +106,7 @@ export default function NewLessonPlanScreen() {
 	return (
 		<Screen header={<CurvedHeader title={SCREEN_TITLE} onBackPress={goBack} />}>
 			<View className="gap-three py-four">
+				{canWrite ? null : <OfflineNotice />}
 				<ChatBubble message={greetingFor(currentUser?.name)} />
 				<ChatBubble message={SUBJECT_AND_CLASS_QUESTION} />
 				<View className={ANSWER_BLOCK_CLASS}>
@@ -169,6 +174,7 @@ export default function NewLessonPlanScreen() {
 				<Button
 					label="Gerar Plano de Aula"
 					loading={createPlan.isPending}
+					disabled={!canWrite}
 					onPress={submit}
 				/>
 			</View>

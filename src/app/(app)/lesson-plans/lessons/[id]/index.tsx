@@ -22,6 +22,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TextLink } from "@/components/ui/text-link";
 import { Colors, TextStyles } from "@/constants/theme";
+import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { apiErrorMessage } from "@/lib/api-error-message";
@@ -64,6 +65,9 @@ export default function LessonScreen() {
 	// Os planos dão o título do plano vinculado e as opções de "Trocar Plano".
 	const plansQuery = useAllLessonPlans();
 	const updateLesson = useUpdateLesson();
+	// Vincular, trocar, desvincular e cancelar gravam no servidor: sem rede, ficam desabilitados.
+	// Editar só abre outra tela, e continua liberado.
+	const canWrite = useCanWrite();
 	const state = useQueryScreenState([lessonQuery, plansQuery]);
 	const [isPlanListOpen, setIsPlanListOpen] = useState(false);
 	const [isCancelConfirmationOpen, setIsCancelConfirmationOpen] =
@@ -210,7 +214,7 @@ export default function LessonScreen() {
 									<LessonPlanActions
 										hasPlan={lesson.lesson_plan !== null}
 										pendingAction={pendingAction}
-										isUpdating={isUpdating}
+										isDisabled={isUpdating || !canWrite}
 										onChoosePlanPress={() => setIsPlanListOpen(true)}
 										onUnlinkPress={() =>
 											runAction(
@@ -230,7 +234,7 @@ export default function LessonScreen() {
 									tone="error"
 									role="button"
 									centered
-									disabled={isUpdating}
+									disabled={isUpdating || !canWrite}
 									onPress={() => setIsCancelConfirmationOpen(true)}
 								/>
 							)}
@@ -256,6 +260,8 @@ export default function LessonScreen() {
 					label: "Ok, Cancelar aula.",
 					variant: "destructive",
 					loading: pendingAction === "cancel",
+					// A conexão pode cair com a confirmação já aberta.
+					disabled: !canWrite,
 					onPress: () =>
 						runAction("cancel", { is_canceled: true }, LESSON_CANCELED_MESSAGE),
 				}}
@@ -276,7 +282,8 @@ export default function LessonScreen() {
 type LessonPlanActionsProps = {
 	hasPlan: boolean;
 	pendingAction: LessonAction | null;
-	isUpdating: boolean;
+	// Há uma ação a caminho, ou não há conexão para gravar.
+	isDisabled: boolean;
 	onChoosePlanPress: () => void;
 	onUnlinkPress: () => void;
 };
@@ -286,7 +293,7 @@ type LessonPlanActionsProps = {
 function LessonPlanActions({
 	hasPlan,
 	pendingAction,
-	isUpdating,
+	isDisabled,
 	onChoosePlanPress,
 	onUnlinkPress,
 }: LessonPlanActionsProps) {
@@ -296,7 +303,7 @@ function LessonPlanActions({
 				variant="outline"
 				label="Vincular Plano"
 				loading={pendingAction === "link"}
-				disabled={isUpdating}
+				disabled={isDisabled}
 				onPress={onChoosePlanPress}
 			/>
 		);
@@ -316,7 +323,7 @@ function LessonPlanActions({
 						variant="outline"
 						label="Trocar Plano"
 						loading={pendingAction === "link"}
-						disabled={isUpdating}
+						disabled={isDisabled}
 						onPress={onChoosePlanPress}
 					/>
 				</View>
@@ -325,7 +332,7 @@ function LessonPlanActions({
 						variant="destructive-outline"
 						label="Desvincular"
 						loading={pendingAction === "unlink"}
-						disabled={isUpdating}
+						disabled={isDisabled}
 						onPress={onUnlinkPress}
 					/>
 				</View>

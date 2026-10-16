@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import {
 	act,
 	fireEvent,
@@ -120,6 +121,38 @@ function rejectingWith(error: unknown): SubmitHandler {
 }
 
 describe("LessonForm", () => {
+	describe("without connection", () => {
+		afterEach(async () => {
+			await act(async () => onlineManager.setOnline(true));
+		});
+
+		it("disables the submit button and sends nothing, keeping the fields editable and what was typed", async () => {
+			onlineManager.setOnline(false);
+			const { onSubmit } = await renderForm();
+
+			await fillRequiredFields();
+			await submit();
+
+			expect(submitButton()).toBeDisabled();
+			expect(onSubmit).not.toHaveBeenCalled();
+			expect(screen.getByLabelText(SUBJECT_LABEL)).toHaveDisplayValue(
+				"Sociologia",
+			);
+		});
+
+		it("enables the submit button again when the connection is back", async () => {
+			onlineManager.setOnline(false);
+			const { onSubmit } = await renderForm();
+			await fillRequiredFields();
+
+			await act(async () => onlineManager.setOnline(true));
+			await submit();
+
+			expect(submitButton()).toBeEnabled();
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+		});
+	});
+
 	describe("blocks", () => {
 		it("shows the two blocks of the design, the first marked as required", async () => {
 			await renderForm();

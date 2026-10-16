@@ -22,6 +22,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert, type FormAlertTone } from "@/components/ui/form-alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Colors } from "@/constants/theme";
+import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
@@ -58,6 +59,7 @@ export default function LessonPlansScreen() {
 	const isOnline = useIsOnline();
 	const plansQuery = useLessonPlans();
 	const deletePlan = useDeleteLessonPlan();
+	const canWrite = useCanWrite();
 	const state = useQueryScreenState([plansQuery]);
 	const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -257,6 +259,7 @@ export default function LessonPlansScreen() {
 							label: "Excluir",
 							icon: Trash,
 							onPress: () => askToDelete(menuPlan),
+							disabled: !canWrite,
 						},
 					]}
 					onRequestClose={() => setMenuPlan(null)}
@@ -273,6 +276,8 @@ export default function LessonPlansScreen() {
 						label: "Excluir",
 						variant: "destructive",
 						loading: deletePlan.isPending,
+						// A conexão pode cair com a confirmação já aberta.
+						disabled: !canWrite,
 						onPress: () => deleteConfirmedPlan(planToDelete),
 					}}
 					secondaryAction={{
