@@ -470,6 +470,55 @@ describe("new lesson screen", () => {
 		});
 	});
 
+	describe("offline submit", () => {
+		function cachePlans() {
+			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
+		}
+
+		it("disables Criar aula without connection, keeping the fields editable and what was typed", async () => {
+			cachePlans();
+			onlineManager.setOnline(false);
+			const { router } = await openLoadedForm();
+
+			await sendLesson();
+
+			expect(button(SUBMIT_LABEL)).toBeDisabled();
+			expect(postRequests()).toHaveLength(0);
+			expect(router.getPathname()).toBe(NEW_LESSON_URL);
+			expect(screen.getByLabelText(SUBJECT_LABEL)).toHaveDisplayValue(
+				CREATED_LESSON.subject,
+			);
+			expect(screen.getByLabelText(CLASS_LABEL)).toHaveDisplayValue(
+				CREATED_LESSON.location,
+			);
+		});
+
+		it("sends what was typed offline once the connection is back", async () => {
+			cachePlans();
+			onlineManager.setOnline(false);
+			const { router } = await openLoadedForm();
+			await fillLesson();
+			acceptPost();
+
+			await act(async () => onlineManager.setOnline(true));
+			expect(button(SUBMIT_LABEL)).toBeEnabled();
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			await waitFor(() => expect(router.getPathname()).toBe(LESSONS_URL));
+			expect(postRequests()).toHaveLength(1);
+		});
+
+		it("disables Criar aula when the connection drops with the form open", async () => {
+			await openLoadedForm();
+			expect(button(SUBMIT_LABEL)).toBeEnabled();
+
+			await act(async () => onlineManager.setOnline(false));
+
+			expect(button(SUBMIT_LABEL)).toBeDisabled();
+			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+		});
+	});
+
 	describe("navigation", () => {
 		it("goes back to Minhas Aulas from the back arrow, without creating anything", async () => {
 			const router = renderRouter(APP_DIRECTORY, { initialUrl: LESSONS_URL });

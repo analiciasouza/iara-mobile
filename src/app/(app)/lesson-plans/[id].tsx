@@ -9,6 +9,7 @@ import { QueryStateView } from "@/components/query-state-view";
 import { Screen } from "@/components/screen";
 import { FormAlert } from "@/components/ui/form-alert";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { apiErrorMessage } from "@/lib/api-error-message";
@@ -30,6 +31,7 @@ export default function LessonPlanScreen() {
 	const goBack = useGoBack("/lesson-plans");
 	const planQuery = useLessonPlan(id);
 	const retryPlan = useRetryLessonPlan();
+	const canWrite = useCanWrite();
 	const state = useQueryScreenState([planQuery]);
 
 	const plan = planQuery.data;
@@ -84,6 +86,7 @@ export default function LessonPlanScreen() {
 									isReloading={planQuery.isFetching}
 									onRetry={() => retryPlan.mutate(plan.id)}
 									isRetrying={retryPlan.isPending}
+									isRetryDisabled={!canWrite}
 								/>
 							)}
 						</>

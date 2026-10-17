@@ -404,6 +404,40 @@ describe("new activity screen", () => {
 		});
 	});
 
+	describe("offline submit", () => {
+		it("disables Salvar without connection, keeping the fields editable and what was typed", async () => {
+			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			onlineManager.setOnline(false);
+			const { router } = await openLoadedForm();
+
+			await sendActivity();
+
+			expect(button(SUBMIT_LABEL)).toBeDisabled();
+			expect(postRequests()).toHaveLength(0);
+			expect(router.getPathname()).toBe(NEW_ACTIVITY_URL);
+			expect(screen.getByLabelText(TITLE_LABEL)).toHaveDisplayValue(
+				CREATED_ACTIVITY.title,
+			);
+			expect(screen.getByLabelText(DESCRIPTION_LABEL)).toHaveDisplayValue(
+				CREATED_ACTIVITY.description,
+			);
+		});
+
+		it("sends what was typed offline once the connection is back", async () => {
+			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			onlineManager.setOnline(false);
+			const { router } = await openLoadedForm();
+			await fillActivity();
+			acceptPost();
+
+			await act(async () => onlineManager.setOnline(true));
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			expect(postRequests()).toHaveLength(1);
+		});
+	});
+
 	describe("navigation", () => {
 		it("goes back to Minhas Atividades from the back arrow, without creating anything", async () => {
 			const router = renderRouter(APP_DIRECTORY, {

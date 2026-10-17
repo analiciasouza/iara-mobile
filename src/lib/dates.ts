@@ -1,10 +1,13 @@
 import {
+	addDays,
+	addWeeks,
 	differenceInCalendarDays,
 	endOfDay,
 	format,
 	isSameDay,
 	set,
 	startOfDay,
+	startOfWeek,
 } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
@@ -14,6 +17,13 @@ const SHORT_DATE_PATTERN = "dd/MM/yyyy";
 const LONG_DATE_PATTERN = "d 'de' MMMM 'de' yyyy";
 const DAY_AND_MONTH_PATTERN = "d 'de' MMMM";
 const WEEKDAY_PATTERN = "EEEE";
+const WEEKDAY_ABBREVIATION_PATTERN = "EEEEEE";
+const DAY_OF_MONTH_PATTERN = "d";
+const MONTH_AND_YEAR_PATTERN = "MMMM yyyy";
+
+// A semana da agenda vai de segunda a domingo, como no design (decisão de 15 de outubro de 2026).
+const MONDAY = 1;
+const DAYS_IN_A_WEEK = 7;
 
 const TODAY_LABEL = "Hoje";
 const TOMORROW_LABEL = "Amanhã";
@@ -111,6 +121,59 @@ function capitalized(text: string): string {
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** Dia da semana, dia e mês (`Segunda-feira, 14 de setembro`), lidos dos campos de relógio local de `localDate`. */
+export function localWeekdayDayAndMonth(localDate: Date): string {
+	const weekday = format(localDate, WEEKDAY_PATTERN, { locale: ptBR });
+	return `${capitalized(weekday)}, ${localDayAndMonth(localDate)}`;
+}
+
+/** Abreviação do dia da semana em maiúsculas (`SEG`), como na faixa de dias da agenda. */
+export function localWeekdayAbbreviation(localDate: Date): string {
+	return format(localDate, WEEKDAY_ABBREVIATION_PATTERN, {
+		locale: ptBR,
+	}).toUpperCase();
+}
+
+/** Dia do mês sem zero à esquerda (`14`). */
+export function localDayOfMonth(localDate: Date): string {
+	return format(localDate, DAY_OF_MONTH_PATTERN, { locale: ptBR });
+}
+
+/** Mês e ano (`Setembro 2026`), lidos dos campos de relógio local de `localDate`. */
+export function localMonthAndYear(localDate: Date): string {
+	return capitalized(
+		format(localDate, MONTH_AND_YEAR_PATTERN, { locale: ptBR }),
+	);
+}
+
+/** A segunda-feira, à 0h, da semana de `localDate`. */
+export function localWeekStart(localDate: Date): Date {
+	return startOfWeek(startOfDay(localDate), { weekStartsOn: MONDAY });
+}
+
+/** O domingo, à 0h, da semana de `localDate`. */
+export function localWeekEnd(localDate: Date): Date {
+	return addDays(localWeekStart(localDate), DAYS_IN_A_WEEK - 1);
+}
+
+/** Os sete dias, de segunda a domingo e à 0h, da semana de `localDate`. */
+export function localWeekDays(localDate: Date): Date[] {
+	const monday = localWeekStart(localDate);
+	return Array.from({ length: DAYS_IN_A_WEEK }, (_, dayIndex) =>
+		addDays(monday, dayIndex),
+	);
+}
+
+/** Soma (ou, com número negativo, subtrai) dias do calendário local, mantendo a hora do relógio. */
+export function addLocalDays(localDate: Date, days: number): Date {
+	return addDays(localDate, days);
+}
+
+/** Soma (ou, com número negativo, subtrai) semanas do calendário local, mantendo a hora do relógio. */
+export function addLocalWeeks(localDate: Date, weeks: number): Date {
+	return addWeeks(localDate, weeks);
+}
+
 /**
  * Dia de um instante UTC da API em relação a hoje, no fuso local: `Hoje, 20 de março`,
  * `Amanhã, 21 de março` e, nos demais dias, o dia da semana (`Segunda-feira, 14 de setembro`).
@@ -132,8 +195,7 @@ export function relativeDayLabel(
 	if (daysFromToday === DAYS_UNTIL_TOMORROW) {
 		return `${TOMORROW_LABEL}, ${dayAndMonth}`;
 	}
-	const weekday = format(localDay, WEEKDAY_PATTERN, { locale: ptBR });
-	return `${capitalized(weekday)}, ${dayAndMonth}`;
+	return localWeekdayDayAndMonth(localDay);
 }
 
 /**

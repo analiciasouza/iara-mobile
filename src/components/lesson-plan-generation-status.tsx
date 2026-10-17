@@ -16,6 +16,8 @@ type LessonPlanGenerationStatusProps = {
 	isReloading: boolean;
 	onRetry: () => void;
 	isRetrying: boolean;
+	// A nova tentativa grava no servidor: sem conexão, o botão fica desabilitado.
+	isRetryDisabled?: boolean;
 };
 
 export const GENERATING_MESSAGE = "A IARA está preparando seu plano de aula.";
@@ -45,6 +47,7 @@ export function LessonPlanGenerationStatus({
 	isReloading,
 	onRetry,
 	isRetrying,
+	isRetryDisabled = false,
 }: LessonPlanGenerationStatusProps) {
 	const hasFailed = status === "FAILED";
 	const failureMessage = errorMessage || FAILED_FALLBACK_MESSAGE;
@@ -69,6 +72,7 @@ export function LessonPlanGenerationStatus({
 				<Button
 					label="Tentar novamente"
 					loading={isRetrying}
+					disabled={isRetryDisabled}
 					onPress={onRetry}
 				/>
 			</View>

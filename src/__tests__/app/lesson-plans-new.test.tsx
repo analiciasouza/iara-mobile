@@ -1,5 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { onlineManager } from "@tanstack/react-query";
 import {
+	act,
 	cleanup,
 	fireEvent,
 	renderRouter,
@@ -9,6 +11,7 @@ import {
 
 import { ApiError } from "@/api/client";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
+import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
 import { queryClient } from "@/lib/query-client";
 import { mockedLessonPlanBackend } from "@/mocks/lesson-plans";
 import {
@@ -111,6 +114,7 @@ describe("create lesson plan screen (mocked generation)", () => {
 		await queryClient.cancelQueries();
 		jest.restoreAllMocks();
 		queryClient.clear();
+		await act(async () => onlineManager.setOnline(true));
 		await clearTokenPair();
 		await AsyncStorage.clear();
 		// O envio é simulado: o plano nunca é criado nem consultado na API.
@@ -207,6 +211,51 @@ describe("create lesson plan screen (mocked generation)", () => {
 				await screen.findByText("Informe o título da aula"),
 			).toBeOnTheScreen();
 			expect(screen.queryByText("Informe a disciplina")).toBeNull();
+		});
+	});
+
+	describe("offline", () => {
+		it("shows the notice that creating needs connection only while offline", async () => {
+			await openConversation();
+			expect(screen.queryByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeNull();
+
+			await act(async () => onlineManager.setOnline(false));
+
+			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+		});
+
+		it("disables Gerar Plano de Aula without connection, keeping the answers editable and what was typed", async () => {
+			const create = jest.spyOn(mockedLessonPlanBackend, "create");
+			onlineManager.setOnline(false);
+			await openConversation();
+
+			await sendAnswers();
+
+			expect(button(SUBMIT_LABEL)).toBeDisabled();
+			expect(create).not.toHaveBeenCalled();
+			expect(screen.queryByRole("header", { name: CREATED_TITLE })).toBeNull();
+			expect(screen.getByLabelText(SUBJECT_LABEL)).toHaveDisplayValue(
+				ANSWERS.subject,
+			);
+			expect(screen.getByLabelText(TOPIC_LABEL)).toHaveDisplayValue(
+				ANSWERS.topic,
+			);
+		});
+
+		it("sends what was typed offline once the connection is back", async () => {
+			const create = jest.spyOn(mockedLessonPlanBackend, "create");
+			onlineManager.setOnline(false);
+			await openConversation();
+			await answerEverything();
+
+			await act(async () => onlineManager.setOnline(true));
+			expect(screen.queryByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeNull();
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			expect(
+				await screen.findByRole("header", { name: CREATED_TITLE }),
+			).toBeOnTheScreen();
+			expect(create).toHaveBeenCalledTimes(1);
 		});
 	});
 

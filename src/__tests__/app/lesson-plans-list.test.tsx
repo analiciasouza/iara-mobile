@@ -395,6 +395,35 @@ describe("lesson plans list screen", () => {
 		});
 	});
 
+	describe("deletion without connection", () => {
+		it("keeps Excluir in the menu, disabled, and Ver plano available", async () => {
+			cacheList([COLD_WAR, ETHICS]);
+			onlineManager.setOnline(false);
+			await openLoadedLessonPlans();
+			await openMenuOf(COLD_WAR);
+			const deleteItem = screen.getByRole("menuitem", { name: "Excluir" });
+
+			await fireEvent.press(deleteItem);
+
+			expect(deleteItem).toBeDisabled();
+			expect(screen.getByRole("menuitem", { name: "Ver plano" })).toBeEnabled();
+			expect(screen.queryByRole("header", { name: DELETE_TITLE })).toBeNull();
+			expect(deleteRequests(COLD_WAR)).toHaveLength(0);
+		});
+
+		it("disables the confirmation when the connection drops with it open", async () => {
+			await openLoadedLessonPlans();
+			await askToDelete(COLD_WAR);
+
+			await act(async () => onlineManager.setOnline(false));
+			await fireEvent.press(button("Excluir"));
+
+			expect(button("Excluir")).toBeDisabled();
+			expect(button("Cancelar")).toBeEnabled();
+			expect(deleteRequests(COLD_WAR)).toHaveLength(0);
+		});
+	});
+
 	describe("pull to refresh", () => {
 		it("asks the API again and shows what changed", async () => {
 			await openLoadedLessonPlans();

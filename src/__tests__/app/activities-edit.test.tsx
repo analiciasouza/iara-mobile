@@ -364,6 +364,53 @@ describe("edit activity screen", () => {
 		});
 	});
 
+	describe("offline submit", () => {
+		function cacheActivityAndLessons() {
+			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
+			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+		}
+
+		it("disables Salvar without connection, keeping the fields editable and what was typed", async () => {
+			cacheActivityAndLessons();
+			onlineManager.setOnline(false);
+			await openLoadedEdit(READING);
+
+			await fireEvent.changeText(
+				screen.getByLabelText(TITLE_LABEL),
+				"Leitura em grupo",
+			);
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			expect(button(SUBMIT_LABEL)).toBeDisabled();
+			expect(patchRequests(READING)).toHaveLength(0);
+			expect(screen.getByLabelText(TITLE_LABEL)).toHaveDisplayValue(
+				"Leitura em grupo",
+			);
+		});
+
+		it("saves what was typed offline once the connection is back", async () => {
+			cacheActivityAndLessons();
+			onlineManager.setOnline(false);
+			const { router } = await openLoadedEdit(READING);
+			await fireEvent.changeText(
+				screen.getByLabelText(TITLE_LABEL),
+				"Leitura em grupo",
+			);
+			acceptPatch(READING, { title: "Leitura em grupo" });
+
+			await act(async () => onlineManager.setOnline(true));
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			await waitFor(() => expect(patchRequests(READING)).toHaveLength(1));
+			expect(patchRequests(READING)[0].body).toMatchObject({
+				title: "Leitura em grupo",
+			});
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(activityUrl(READING)),
+			);
+		});
+	});
+
 	describe("navigation", () => {
 		it("goes back to the detail from the back arrow, without saving", async () => {
 			const router = renderRouter(APP_DIRECTORY, {

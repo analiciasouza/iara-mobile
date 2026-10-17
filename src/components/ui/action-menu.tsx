@@ -10,6 +10,8 @@ export type ActionMenuItem = {
 	// Decorativo: o nome da ação é o rótulo.
 	icon: LucideIcon;
 	onPress: () => void;
+	// Ação que não pode ser feita agora, como excluir sem conexão: fica no menu, sem aceitar toque.
+	disabled?: boolean;
 };
 
 type ActionMenuProps = {
@@ -43,11 +45,13 @@ export function ActionMenu({
 				>
 					{title}
 				</Text>
-				{items.map(({ label, icon: Icon, onPress }) => (
+				{items.map(({ label, icon: Icon, onPress, disabled = false }) => (
 					<Pressable
 						key={label}
 						accessibilityRole="menuitem"
 						accessibilityLabel={label}
+						accessibilityState={{ disabled }}
+						disabled={disabled}
 						onPress={onPress}
 						className="min-h-touch flex-row items-center gap-three"
 					>

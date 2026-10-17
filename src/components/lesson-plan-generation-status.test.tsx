@@ -146,6 +146,22 @@ describe("LessonPlanGenerationStatus", () => {
 			expect(onRetry).toHaveBeenCalledTimes(1);
 		});
 
+		it("keeps Tentar novamente disabled, without retrying, when retrying is not possible", async () => {
+			const onRetry = jest.fn();
+			await renderStatus({
+				status: "FAILED",
+				errorMessage: ERROR_MESSAGE,
+				isRetryDisabled: true,
+				onRetry,
+			});
+			const button = screen.getByRole("button", { name: "Tentar novamente" });
+
+			await fireEvent.press(button);
+
+			expect(button).toBeDisabled();
+			expect(onRetry).not.toHaveBeenCalled();
+		});
+
 		it("shows progress and ignores the press while retrying", async () => {
 			const onRetry = jest.fn();
 			await renderStatus({

@@ -12,6 +12,8 @@ type PrimaryAction = {
 	variant?: "primary" | "destructive";
 	// Para a ação que dispara uma chamada: mostra progresso e não aceita outro toque.
 	loading?: boolean;
+	// Para a ação que não pode ser feita agora, como gravar sem conexão.
+	disabled?: boolean;
 };
 
 type SecondaryAction = {
@@ -72,6 +74,7 @@ export function ConfirmModal({
 						label={primaryAction.label}
 						variant={primaryAction.variant}
 						loading={primaryAction.loading}
+						disabled={primaryAction.disabled}
 						onPress={primaryAction.onPress}
 					/>
 				</View>

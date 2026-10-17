@@ -24,6 +24,7 @@ import { FormAlert, type FormAlertTone } from "@/components/ui/form-alert";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Colors, Sizes, TextStyles } from "@/constants/theme";
+import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { activityLessonText, activityTypeLabel } from "@/lib/activity-lesson";
@@ -74,6 +75,10 @@ export default function ActivityScreen() {
 	const activity = activityQuery.data;
 	const lessons = lessonsQuery.data ?? [];
 	const isBusy = updateActivity.isPending || deleteActivity.isPending;
+	// Concluir, desfazer, excluir e ativar o lembrete gravam (o lembrete, quando sair do mock):
+	// sem rede, ficam desabilitados. Editar só abre outra tela, e continua liberado.
+	const canWrite = useCanWrite();
+	const isWriteDisabled = isBusy || !canWrite;
 
 	const changeDone = (isDone: boolean) => {
 		setFeedback(null);
@@ -188,14 +193,14 @@ export default function ActivityScreen() {
 										label={DONE_OPTION_LABEL}
 										selected={activity.is_done}
 										sending={sendingDone === true}
-										disabled={isBusy}
+										disabled={isWriteDisabled}
 										onSelect={() => changeDone(true)}
 									/>
 									<StatusOption
 										label={NOT_DONE_OPTION_LABEL}
 										selected={!activity.is_done}
 										sending={sendingDone === false}
-										disabled={isBusy}
+										disabled={isWriteDisabled}
 										onSelect={() => changeDone(false)}
 									/>
 								</View>
@@ -215,13 +220,13 @@ export default function ActivityScreen() {
 								<ActionButton
 									icon={Trash}
 									label="Excluir"
-									disabled={isBusy}
+									disabled={isWriteDisabled}
 									onPress={() => setIsDeleteConfirmationOpen(true)}
 								/>
 								<ActionButton
 									icon={BellDot}
 									label="Lembrete"
-									disabled={isBusy}
+									disabled={isWriteDisabled}
 									onPress={showReminder}
 								/>
 							</View>
@@ -239,6 +244,8 @@ export default function ActivityScreen() {
 					label: "Excluir",
 					variant: "destructive",
 					loading: deleteActivity.isPending,
+					// A conexão pode cair com a confirmação já aberta.
+					disabled: !canWrite,
 					onPress: confirmDelete,
 				}}
 				secondaryAction={{

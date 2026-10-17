@@ -27,6 +27,7 @@ import {
 	mockedLessonsInWindow,
 	mockedLessonTitle,
 	mockedLessonTopic,
+	mockedScheduledLessonCount,
 	useLessonsInWindow,
 } from "./lessons";
 
@@ -146,6 +147,24 @@ describe("mocked lessons", () => {
 		it("is nothing when the linked plan is not among the loaded ones", () => {
 			expect(mockedLessonTopic(PHILOSOPHY, [COLD_WAR])).toBeNull();
 			expect(mockedLessonTopic(PHILOSOPHY, [])).toBeNull();
+		});
+	});
+
+	describe("mockedScheduledLessonCount", () => {
+		it("counts the lessons that are still scheduled, leaving the canceled ones out", () => {
+			expect(
+				mockedScheduledLessonCount([
+					PHILOSOPHY,
+					CANCELED_BIOLOGY,
+					SOCIOLOGY,
+					HISTORY,
+				]),
+			).toBe(3);
+		});
+
+		it("is zero when there is no lesson or every lesson was canceled", () => {
+			expect(mockedScheduledLessonCount([])).toBe(0);
+			expect(mockedScheduledLessonCount([CANCELED_BIOLOGY])).toBe(0);
 		});
 	});
 
