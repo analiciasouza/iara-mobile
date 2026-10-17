@@ -8,6 +8,8 @@ export type ButtonVariant =
 	| "destructive"
 	| "destructive-outline"
 	| "neutral"
+	// Pílula branca sobre o cabeçalho `primary-dark`, como "Configurações" em Meu Perfil.
+	| "inverse"
 	| "text";
 
 type ButtonProps = {
@@ -32,6 +34,7 @@ const VARIANT_CONTAINER_CLASS: Record<ButtonVariant, string> = {
 	destructive: "bg-destructive",
 	"destructive-outline": "border border-destructive",
 	neutral: "bg-neutral",
+	inverse: "bg-background",
 	text: "",
 };
 
@@ -41,6 +44,7 @@ const VARIANT_LABEL_CLASS: Record<ButtonVariant, string> = {
 	destructive: "text-on-primary",
 	"destructive-outline": "text-destructive",
 	neutral: "text-on-primary",
+	inverse: "text-primary-dark",
 	text: "text-primary",
 };
 
@@ -51,6 +55,7 @@ const VARIANT_CONTENT_COLOR: Record<ButtonVariant, ColorToken> = {
 	destructive: "on-primary",
 	"destructive-outline": "destructive",
 	neutral: "on-primary",
+	inverse: "primary-dark",
 	text: "primary",
 };
 

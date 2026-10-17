@@ -57,6 +57,31 @@ describe("CurvedHeader", () => {
 		expect(screen.getByText("Maria Souza")).toBeOnTheScreen();
 	});
 
+	it("draws only the extra content, below the top safe area, when there is no title and no back action", async () => {
+		await renderOnDevice(
+			<CurvedHeader>
+				<Text>Olá, Ana!</Text>
+			</CurvedHeader>,
+		);
+
+		const coloredArea = screen.getByText("Olá, Ana!").parent;
+
+		expect(screen.queryByRole("header")).not.toBeOnTheScreen();
+		expect(screen.queryByRole("button")).not.toBeOnTheScreen();
+		expect(StyleSheet.flatten(coloredArea?.props.style)).toMatchObject({
+			paddingTop: TOP_INSET,
+		});
+	});
+
+	it("keeps the back button when there is no title", async () => {
+		const onBackPress = jest.fn();
+		await renderOnDevice(<CurvedHeader onBackPress={onBackPress} />);
+
+		await fireEvent.press(screen.getByRole("button", { name: "Voltar" }));
+
+		expect(onBackPress).toHaveBeenCalledTimes(1);
+	});
+
 	it("keeps the title and the extra content below the top safe area, inside the colored area", async () => {
 		await renderOnDevice(
 			<CurvedHeader title="Meu Perfil">

@@ -42,6 +42,12 @@ const VARIANTS: VariantExpectation[] = [
 		contentColor: "on-primary",
 	},
 	{
+		variant: "inverse",
+		containerClasses: ["bg-background"],
+		labelClass: "text-primary-dark",
+		contentColor: "primary-dark",
+	},
+	{
 		variant: "text",
 		containerClasses: [],
 		labelClass: "text-primary",

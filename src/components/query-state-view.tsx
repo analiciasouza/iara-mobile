@@ -11,6 +11,8 @@ type QueryStateViewProps = {
 	loadingLabel?: string;
 	// Skeletons com a forma do conteúdo final; sem eles, os blocos genéricos do `LoadingState`.
 	skeleton?: ReactNode;
+	// `false` quando a tela tem vários blocos e mostra um aviso de sem conexão só, acima de todos.
+	showOfflineNotice?: boolean;
 	// A tela com dados. Só é desenhada quando há dado para todas as buscas.
 	children: ReactNode;
 };
@@ -24,6 +26,7 @@ export function QueryStateView({
 	state,
 	loadingLabel,
 	skeleton,
+	showOfflineNotice = true,
 	children,
 }: QueryStateViewProps) {
 	if (state.kind === "loading") {
@@ -42,7 +45,7 @@ export function QueryStateView({
 
 	return (
 		<>
-			{state.isOffline ? <OfflineNotice /> : null}
+			{state.isOffline && showOfflineNotice ? <OfflineNotice /> : null}
 			{children}
 		</>
 	);

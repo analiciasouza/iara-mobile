@@ -92,4 +92,14 @@ describe("QueryStateView", () => {
 		expect(screen.getByText(CONTENT)).toBeOnTheScreen();
 		expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
 	});
+
+	it("leaves the offline warning to the screen when asked to", async () => {
+		await renderWith(
+			{ kind: "ready", isOffline: true },
+			{ showOfflineNotice: false },
+		);
+
+		expect(screen.getByText(CONTENT)).toBeOnTheScreen();
+		expect(screen.queryByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeNull();
+	});
 });
