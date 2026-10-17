@@ -15,15 +15,15 @@ Primitivos ficam em `src/components/ui/`; componentes de layout e de domínio em
 | `LessonCard`, `LessonForm`, `FormSection`, `DateSelector`, `OptionListModal`, `ReadOnlyField`, a variante `filled` do `IconButton` e a prop `emptyMessage` do `SelectField` | **Existem** desde a Fase 6 (13 de outubro de 2026), todos com teste ao lado |
 | `ActivityItem`, `ActivityForm`, o `title` opcional do `FormSection` e a prop `labelHidden` dos campos | **Existem** desde a Fase 7 (15 de outubro de 2026), todos com teste ao lado |
 | `WeekStrip`, `WeekLessonsSummary`, o hook `useCanWrite`, o campo `disabled` das ações de `ConfirmModal` e dos itens de `ActionMenu` e a prop `isRetryDisabled` de `LessonPlanGenerationStatus` | **Existem** desde a Fase 8 (15 de outubro de 2026), todos com teste ao lado |
-| `HomeHeader`, `CounterTile`, `HistoryItem` e `SettingsRow` | **Planejados**: nenhum existe ainda |
+| `Avatar`, `HomeHeader`, `CounterTile`, `RecentLessonPlanItem`, `NotificationsModal`, `HistoryItem`, `SettingsRow`, `LessonPlanDeleteModal`, o hook `useLessonPlanDeletion`, o `title` opcional do `CurvedHeader`, a prop `showOfflineNotice` do `QueryStateView` e a variante `inverse` do `Button` | **Existem** desde a Fase 9 (16 de outubro de 2026), todos com teste ao lado; ainda sem commit na branch `feat/phase-9-home-profile` |
 
-Os componentes só rodaram no Jest (`TODO.md` 5.19, 5.25, 5.29, 5.32, 5.35, 5.38 e 5.41): os das fases 4 a 8 não foram vistos em aparelho nem em emulador. As pendências de design de cada um estão em `TODO.md` 2.19 a 2.23 e, para os das fases 5 a 8, em 2.24, 2.26, 2.27 e 2.28.
+Os componentes só rodaram no Jest (`TODO.md` 5.19, 5.25, 5.29, 5.32, 5.35, 5.38, 5.41 e 5.45): os das fases 4 a 9 não foram vistos em aparelho nem em emulador. As pendências de design de cada um estão em `TODO.md` 2.19 a 2.23 e, para os das fases 5 a 9, em 2.24, 2.26, 2.27, 2.28 e 5.44.
 
 ## Primitivos (`src/components/ui/`)
 
 | Componente | Arquivo | Props principais | O que faz |
 |---|---|---|---|
-| `Button` | `button.tsx` | `label`, `onPress`, `variant`, `disabled`, `loading` | Pílula de altura mínima `button`, na largura do contêiner. `variant`: `primary` (padrão), `outline`, `destructive`, `destructive-outline` ("Sair"), `neutral` (cinza, "Cancelar" do modal) e `text` (só texto, em `primary`). `loading` troca o rótulo pelo indicador de progresso e bloqueia o toque |
+| `Button` | `button.tsx` | `label`, `onPress`, `variant`, `disabled`, `loading` | Pílula de altura mínima `button`, na largura do contêiner. `variant`: `primary` (padrão), `outline`, `destructive`, `destructive-outline` ("Sair"), `neutral` (cinza, "Cancelar" do modal), `inverse` (Fase 9: pílula branca, fundo `background`, com texto `primary-dark`, para o cabeçalho `primary-dark`, como "Configurações" em Meu Perfil) e `text` (só texto, em `primary`). `loading` troca o rótulo pelo indicador de progresso e bloqueia o toque |
 | `IconButton` | `icon-button.tsx` | `icon`, `accessibilityLabel` (obrigatório), `onPress`, `variant`, `color`, `disabled` | Só ícone, de 24px, com área de toque de 44pt. `variant`: `plain` (padrão, só o ícone) ou `filled` (círculo `primary`, do "+" e do lápis das telas de aula). `color` é um token de cor (padrão `text` no `plain` e `on-primary` no `filled`) |
 | `TextField` | `text-field.tsx` | `label`, `required`, `optional`, `error`, `variant`, `trailing`, `ref` e as props de `TextInput` | Rótulo acima, caixa e mensagem de erro abaixo. `variant`: `outlined` (padrão; fundo branco com borda `border`, para blocos `surface-form`) e `filled` (fundo `surface-input`, das telas de autenticação) |
 | `PasswordField` | `password-field.tsx` | As de `TextField`, menos `secureTextEntry` e `trailing` | `TextField` com olho para mostrar e ocultar a senha; sem maiúscula automática nem corretor |
@@ -39,7 +39,8 @@ Os componentes só rodaram no Jest (`TODO.md` 5.19, 5.25, 5.29, 5.32, 5.35, 5.38
 | `SectionTitle` | `section-title.tsx` | `title` | Título de bloco, no estilo `title`, com papel de cabeçalho |
 | `FormAlert` | `form-alert.tsx` | `message`, `tone` | Mensagem sobre o formulário inteiro, com papel de alerta e anúncio ao leitor de tela. `tone`: `error` (padrão, cor `error`) ou `success` (cor `primary-dark`). Visual provisório, só texto ⚠️ |
 | `TextLink` | `text-link.tsx` | `label`, `accessibilityLabel`, `onPress`, `tone`, `role`, `icon`, `centered`, `disabled` | Ação em forma de texto, sem caixa, com altura mínima de toque. `accessibilityLabel` é o nome lido pelo leitor de tela quando o texto sozinho não diz o destino, como o "Leia Mais" repetido em cada card (padrão: o próprio `label`). `tone`: `link` (padrão) ou `error`; `role`: `link` (padrão, leva a outra tela) ou `button` (age na própria tela); `icon` é um ícone Lucide decorativo antes do texto; `centered` ocupa a largura do contêiner com o texto centralizado |
-| `PlaceholderScreen` | `placeholder-screen.tsx` | `title` | Tela provisória ("Tela em construção.") das rotas ainda não implementadas |
+| `Avatar` | `avatar.tsx` | `initials` | Círculo `surface-teal` do tamanho `touch` com as iniciais em `primary-dark` (estilo `label`); com `initials` vazio, mostra o ícone `user-round`. Fica fora da árvore de acessibilidade, porque o nome aparece ao lado. Substitui a foto, que `GET /auth/me/` não tem (`TODO.md` 1.1); o desenho sem foto é provisório ⚠️. As iniciais vêm de `nameInitials`, em `src/lib/person-name.ts` |
+| `PlaceholderScreen` | `placeholder-screen.tsx` | `title` | Tela provisória ("Tela em construção.") das rotas ainda não implementadas. Desde a Fase 9 nenhuma rota o usa (`TODO.md` 5.43) |
 
 `DateField` e `TimeField` entregam uma `Date` com os campos do relógio local. A conversão para UTC é de `src/lib/dates.ts`, feita por quem envia à API.
 
@@ -56,7 +57,7 @@ Quem escolhe entre esses estados em uma tela que depende do servidor, em `src/co
 
 | Componente | Arquivo | Props | O que faz |
 |---|---|---|---|
-| `QueryStateView` | `query-state-view.tsx` | `state` (o `QueryScreenState` de `useQueryScreenState`), `loadingLabel`, `skeleton`, `children` | Desenha `LoadingState` (com `skeleton`, se informado), `ErrorState` com nova tentativa, ou `children`, precedido do `OfflineNotice` quando o conteúdo vem do cache. O estado vazio é da tela |
+| `QueryStateView` | `query-state-view.tsx` | `state` (o `QueryScreenState` de `useQueryScreenState`), `loadingLabel`, `skeleton`, `showOfflineNotice`, `children` | Desenha `LoadingState` (com `skeleton`, se informado), `ErrorState` com nova tentativa, ou `children`, precedido do `OfflineNotice` quando o conteúdo vem do cache. `showOfflineNotice` (padrão `true`, Fase 9) em `false` omite o aviso, para a tela com vários blocos mostrar um aviso só, acima de todos, como o Início. O estado vazio é da tela |
 
 Apoio a esses estados, fora de `components/`:
 
@@ -66,6 +67,7 @@ Apoio a esses estados, fora de `components/`:
 - `src/hooks/use-can-write.ts` — `useCanWrite()` diz se a tela pode oferecer as ações que gravam no servidor (criar, editar, excluir, vincular, cancelar). Não há fila de escrita offline: sem rede, a tela desabilita essas ações e mantém os campos editáveis. Hoje devolve o mesmo que `useIsOnline()`. Usado por `LessonForm`, `ActivityForm` e pelas telas das fases 5 a 7 (ver `screens.md`).
 - `src/hooks/use-ios-announcement.ts` — anuncia no leitor de tela do iOS uma mensagem que apareceu sem ação do usuário.
 - `src/hooks/use-go-back.ts` — `useGoBack(fallback)` devolve a ação da seta de voltar do `CurvedHeader`: volta à tela anterior ou, quando não há (tela aberta direto por um link), vai para a rota `fallback`.
+- `src/hooks/use-lesson-plan-deletion.ts` — `useLessonPlanDeletion()` (Fase 9, extraído de Planos de Aula) controla a exclusão de um plano a partir de uma lista e devolve `planToDelete` (o plano à espera de confirmação, ou `null`), `feedback` (`{ tone, message }` para o `FormAlert`: "Plano de aula excluído." ou o texto de `apiErrorMessage`), `isDeleting`, `askToDelete(plan)`, `cancelDeletion()` (não fecha com a exclusão em andamento) e `confirmDeletion(plan)` (`DELETE /lesson-plans/{id}/` por `useDeleteLessonPlan`). Usado por Planos de Aula e pelo Histórico de Meu Perfil, com o `LessonPlanDeleteModal`.
 
 ### Internos
 
@@ -91,12 +93,13 @@ Base de outros primitivos. Tela não importa estes arquivos direto.
 | Componente | Arquivo | Situação | Descrição |
 |---|---|---|---|
 | `TabBar` | `tab-bar.tsx` | Existe | Cinco abas só com ícones, círculo `accent` na ativa. Recebe `state` e `navigation` da prop `tabBar` de `Tabs` |
-| `CurvedHeader` | `curved-header.tsx` | Existe | Cabeçalho `primary-dark` de borda curva. Props: `title`, `onBackPress` (sem ela, a seta não aparece) e `children`, exibido abaixo da linha do título |
+| `CurvedHeader` | `curved-header.tsx` | Existe | Cabeçalho `primary-dark` de borda curva. Props: `title` (opcional desde a Fase 9), `onBackPress` (sem ela, a seta não aparece) e `children`, exibido abaixo da linha do título. Sem `title` e sem `onBackPress`, a linha do título não é desenhada e só aparece `children`, como no Início |
 | `Screen` | `screen.tsx` | Existe | Moldura de tela. Props: `header`, `scrollable` (padrão `true`) e `children`. Trata área segura, rolagem e teclado |
 | `AuthScreen` | `auth-screen.tsx` | Existe | Moldura das telas de autenticação, sobre o `Screen`: fundo branco, sem cabeçalho curvo nem barra de abas, com a barra de status escura. Props: `showLogo` (padrão `false`; o logotipo é a imagem `assets/images/iara-logo.png`, em `Image` do `react-native` com papel de imagem e rótulo acessível "IARA", no tamanho `logo-width` x `logo-height`; usado em Login e "Esqueceu a senha?"), `onBackPress` (sem ela, a linha "Voltar" não aparece) e `children` |
-| `ComponentShowcase` | `component-showcase.tsx` | Provisório | Vitrine dos componentes da Fase 2, exibida na aba Perfil, com o botão provisório "Sair" (props `onSignOutPress` e `isSigningOut`). Sai na Fase 9 (`TODO.md` 5.18); não reutilizar |
 | `FormSection` | `form-section.tsx` | Existe | Bloco de formulário com título no estilo `body` e papel de cabeçalho. Props: `title` (opcional desde a Fase 7: sem ele, só o bloco, como no cadastro de atividade), `required` (asterisco no título, lido como "obrigatório"; marca o bloco inteiro, não cada campo), `boxed` (padrão `true`, cartão `surface-form`; `false` nas telas de detalhe) e `children` |
-| `HomeHeader` | — | Planejado | Variante da aba Início: saudação, sino e contadores |
+| `HomeHeader` | `home-header.tsx` | Existe | Cabeçalho do Início, sobre o `CurvedHeader` sem título nem seta. Props: `firstName` (vazio enquanto o usuário não chegou), `initials`, `onNotificationsPress` e `children` (o bloco de "Atividade do dia"). Mostra `Avatar`, a saudação "Olá, {firstName}!" (sem nome, "Olá!") com papel de cabeçalho, o sino (`IconButton` "Notificações", em `on-primary`) e o título "Atividade do dia" sobre `children`. Sem o e-mail abaixo da saudação, por decisão da usuária em 16 de outubro de 2026. Os contadores ficam inteiros dentro da parte verde, não sobre a curva, como no design ⚠️ (`TODO.md` 5.44) |
+
+`ComponentShowcase` (`component-showcase.tsx`), a vitrine provisória da aba Perfil com o botão "Sair" das fases 2 e 3, foi removida na Fase 9 (`TODO.md` 5.18).
 
 Medidas e comportamento de `TabBar`, `CurvedHeader` e `Screen` estão em [`layout.md`](./layout.md).
 
@@ -128,6 +131,7 @@ Nenhum busca dado: a tela passa tudo por props. Percentual e quantidade de arqui
 | `LessonPlanFilters` | `lesson-plan-filters.tsx` | `totalPlanCount`, `subjectFilters` (`{ subject, planCount }`), `selectedSubject` (`null` = "Todos"), `onSelectSubject`, `isSearchOpen`, `onToggleSearch`, `searchText`, `onChangeSearchText` | Cabeçalho de "Meus Planos de Aula": título, apoio, lupa ("Buscar plano de aula" / "Fechar busca") que abre um `TextField` de busca provisório ⚠️ e chips `filter` com a contagem ("Todos (N)", "{disciplina} (N)") |
 | `ChatBubble` | `chat-bubble.tsx` | `message` | Balão `bubble`, com texto `on-primary`, da fala da IARA em "Criar Plano com IARA". Lido como "IARA: {mensagem}" |
 | `AnswerCard` | `answer-card.tsx` | As de `TextField`, menos `variant`, `trailing` e `ref` | Resposta da conversa: `TextField` com placeholder "digite sua resposta" e lápis ("Editar: {pergunta}") que leva o cursor ao campo |
+| `LessonPlanDeleteModal` | `lesson-plan-delete-modal.tsx` | `plan` (com `title`), `isDeleting`, `canDelete`, `onConfirm`, `onCancel` | Confirmação de exclusão de um plano (Fase 9, extraída de Planos de Aula), sobre o `ConfirmModal`: ícone `trash` em `destructive`, "Excluir este plano de aula?", "O plano “{título}” será excluído. Esta ação não pode ser desfeita.", "Excluir" (`destructive`, com `loading` = `isDeleting` e desabilitado sem `canDelete`) e "Cancelar". Usado por Planos de Aula e pelo Histórico, com o hook `useLessonPlanDeletion` |
 | `LessonPlanGenerationStatus` | `lesson-plan-generation-status.tsx` | `status` (sem `COMPLETED`), `errorMessage`, `isTakingTooLong`, `onReload`, `isReloading`, `onRetry`, `isRetrying`, `isRetryDisabled` | Bloco `surface-form` do detalhe do plano: em geração (indicador e texto), demorando ("Está demorando mais que o normal" e "Atualizar") ou com falha (`error_message` ou texto reserva e "Tentar novamente"). `isRetryDisabled` (padrão `false`, Fase 8) desabilita "Tentar novamente" sem conexão. Visual e textos provisórios ⚠️ (`TODO.md` 2.6) |
 
 ## Domínio (`src/components/`) — Aulas, existem
@@ -156,13 +160,17 @@ Nenhum busca dado: a tela passa tudo por props. As diferenças em relação ao d
 | `WeekStrip` | `week-strip.tsx` | `week` (qualquer dia da semana exibida), `today` | Faixa de dias, só de exibição, sem toque: as siglas ("SEG" a "DOM", ocultas do leitor de tela) e sete pílulas de segunda a domingo, com sigla e dia do mês. Hoje fica em `primary-dark` com texto `on-primary`, os demais em `surface-mint` com texto `primary-dark`; fora da semana exibida, nenhum dia fica em destaque. Cada pílula é lida com a data ("Hoje, …" no dia atual) e marcada como selecionada quando é hoje; a fileira tem papel de lista e o rótulo "Semana de {dia} a {dia}" |
 | `WeekLessonsSummary` | `week-lessons-summary.tsx` | `lessonCount`, `onDetailsPress` | Resumo do topo da Agenda: bloco `info` com o número e "Aulas" (oculto do leitor de tela, porque repete o texto), o texto "Você possui o total de N aulas programadas para essa semana" (no singular para 1: "aula programada", bloco "Aula") e o `Button` `outline` "Ver detalhes" (no design, pílula baixa `primary-dark` ⚠️). O N é calculado pela tela (`TODO.md` 5.39) |
 
-## Domínio (`src/components/`) — planejados
+## Domínio (`src/components/`) — Início e Perfil, existem
 
-| Componente | Descrição | Dados |
-|---|---|---|
-| `CounterTile` | Cartão com número grande e rótulo | Início — ver `screens.md` |
-| `HistoryItem` | Card `surface-mint` com título, tipo, data de criação, olho e lixeira | Perfil |
-| `SettingsRow` | Ícone, rótulo e seta ou valor à direita | Configurações |
+Nenhum busca dado: a tela passa tudo por props. As notificações vêm de `src/mocks/notifications.ts`, e o tipo dos itens do Histórico, de `src/mocks/profile.ts` (`TODO.md` 5.42). As diferenças em relação ao PDF estão em `TODO.md` 5.44.
+
+| Componente | Arquivo | Props | O que faz |
+|---|---|---|---|
+| `CounterTile` | `counter-tile.tsx` | `value`, `label`, `tone` (`counter-1`, `counter-2` ou `counter-3`) | Cartão de "Atividade do dia": número em `font-sans-bold` no estilo `title`, na cor do `tone` (no design o número é maior, sem token ⚠️), e rótulo `caption` em `text-muted` abaixo, sobre fundo `background` com borda `border` no lugar da sombra. Lido como um item só ("3 Planos"). `counter-1` sobre branco fica abaixo do contraste mínimo (`TODO.md` 2.17) |
+| `RecentLessonPlanItem` | `recent-lesson-plan-item.tsx` | `title`, `subject`, `grade`, `onPress` | Item `surface-form` de "Planos recentes": ícone `notebook-text` sobre círculo `chip-neutral` (o mesmo em todo item ⚠️), título em até 2 linhas, "disciplina • turma" e seta. O item inteiro é um controle só, com papel de link e nome "{título}, {disciplina • turma}". Sem sombra ⚠️ |
+| `NotificationsModal` | `notifications-modal.tsx` | `visible`, `notifications` (`{ id, title, message }`), `onRequestClose` | Lista aberta pelo sino do Início, em cartão centralizado (`ModalCard`): título "Notificações", um item por notificação (título e mensagem, lidos juntos) ou "Nenhuma notificação no momento.", e o botão "Fechar"; fecha também ao tocar fora ou voltar. Visual provisório: o design não mostra o que o sino abre ⚠️ |
+| `HistoryItem` | `history-item.tsx` | `title`, `typeLabel`, `createdAt` (UTC da API), `onViewPress`, `onDeletePress`, `isDeleteDisabled` | Card `surface-mint` do Histórico: título, tipo ("Plano de aula"), olho ("Ver: {título}", em `primary-dark`), lixeira ("Excluir: {título}", em `destructive`, desabilitada com `isDeleteDisabled`) e, abaixo de uma linha `border`, "Data de criação: {data}" (`localShortDate`). A lixeira sobre `surface-mint` fica abaixo do contraste mínimo (`TODO.md` 2.17) |
+| `SettingsRow` | `settings-row.tsx` | `icon`, `label` e, ou `onPress` com `accessibilityRole` (`link` leva a outra tela, `button` age na própria tela), ou `value` | Linha de Configurações com borda inferior `border` e altura mínima de toque: ícone Lucide e rótulo; com `onPress`, a seta `chevron-right` e o toque; com `value`, o dado só de leitura à direita em `text-muted`, lido como "{rótulo}: {valor}" (a "Versão") |
 
 `lesson-card.tsx`, `activity-item.tsx` e `plan-status-badge.tsx` são os nomes previstos em `architecture-mobile.md` §2, e existem com esses nomes.
 
