@@ -139,7 +139,9 @@ iara-mobile/
 │   │   └── plan-status-badge.tsx
 │   ├── hooks/
 │   │   ├── use-query-screen-state.ts # estado da tela a partir das buscas
-│   │   └── use-go-back.ts            # seta de voltar, com destino quando não há tela anterior
+│   │   ├── use-go-back.ts            # seta de voltar, com destino quando não há tela anterior
+│   │   ├── use-lesson-plan-polling.ts # polling do status do plano (§7.1)
+│   │   └── use-can-write.ts          # se as ações de escrita ficam habilitadas (§8)
 │   ├── constants/
 │   │   └── theme.ts
 │   ├── lib/
@@ -149,7 +151,9 @@ iara-mobile/
 │   │   └── markdown.ts               # leitor de markdown básico do `body`
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
 │   │   ├── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
-│   │   └── lessons.ts                # filtro do dia, tema do card e `title` da aula
+│   │   ├── lesson-plans.ts           # geração do plano e dados da lista sem campo na API
+│   │   ├── lessons.ts                # recorte por janela, tema do card, `title` da aula e total da semana
+│   │   └── activities.ts             # filtro por tipo e lembrete
 │   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
 │
@@ -498,7 +502,36 @@ export const queryKeys = {
 
 Chave inline duplicada é cache que não invalida — e isso aparece como "criei a aula e ela não apareceu na lista".
 
-> O bloco acima é a proposta inicial. As chaves atuais estão em `src/api/query-keys.ts`, que é a referência, e incluem, desde 13 de outubro de 2026, `lessonsAll` (prefixo de toda chave de aula, que as mutações de aula invalidam), `lessonsList`, `lesson(id)` e `lessonPlansAll`.
+> O bloco acima é a proposta inicial. As chaves atuais estão em `src/api/query-keys.ts`, que é a referência. Estado em 16 de outubro de 2026:
+>
+> | Chave | Valor | Uso |
+> |---|---|---|
+> | `me` | `["me"]` | Usuário logado (`GET /auth/me/`) |
+> | `lessonsAll` | `["lessons"]` | Prefixo de toda chave de aula; é o que as mutações de aula invalidam |
+> | `lessons(startsAfter, startsBefore)` | `["lessons", startsAfter, startsBefore]` | Aulas de uma janela. Declarada, mas sem uso enquanto a listagem não aceita a janela (`TODO.md` 1.4) |
+> | `lessonsList` | `["lessons", "list"]` | Todas as aulas, sem janela; usada por Minhas Aulas, Atividades e Agenda |
+> | `lesson(id)` | `["lessons", "detail", id]` | Detalhe da aula |
+> | `activitiesAll` | `["activities"]` | Prefixo de toda chave de atividade; é o que as mutações de atividade invalidam |
+> | `activitiesList` | `["activities", "list"]` | Todas as atividades, de todas as páginas; o filtro "Com aula" / "Avulsas" é feito no app (`TODO.md` 1.5) |
+> | `activity(id)` | `["activities", "detail", id]` | Detalhe da atividade |
+> | `lessonPlans` | `["lesson-plans"]` | Prefixo das chaves de plano |
+> | `lessonPlansList` | `["lesson-plans", "list"]` | Lista paginada de "Meus Planos de Aula", uma busca só que acumula as páginas pedidas |
+> | `lessonPlansAll` | `["lesson-plans", "all"]` | Todos os planos, para o vínculo da aula e o título do plano vinculado |
+> | `lessonPlan(id)` | `["lesson-plans", id]` | Detalhe do plano |
+> | `wellbeingCategories` | `["wellbeing", "categories"]` | Categorias de bem-estar |
+> | `wellbeingModules` | `["wellbeing", "modules"]` | Módulos de bem-estar |
+> | `wellbeingModule(id)` | `["wellbeing", "modules", id]` | Detalhe do módulo |
+>
+> As chaves de detalhe começam pelo prefixo da lista, para a invalidação da lista alcançar os dois.
+
+**Escrita sem conexão: `useCanWrite`.** `src/hooks/use-can-write.ts` é o ponto único que decide se uma tela oferece as ações que gravam no servidor (criar, editar, excluir, vincular, cancelar). Hoje `useCanWrite()` devolve o mesmo que `useIsOnline()`: estado de rede desconhecido conta como online, e, se a rede de fato faltar, o envio falha com a mensagem de conexão. Como não há fila de escrita, o padrão das telas, desde a Fase 8 (15 de outubro de 2026), é:
+
+1. O `OfflineNotice` explica que criar ou editar exige conexão. Nas telas que leem do servidor, ele vem do `QueryStateView`; na conversa de "Criar Plano com IARA", que não lê nada, a tela o mostra no topo.
+2. O botão de envio e as ações que gravam ficam desabilitados, inclusive o botão de confirmação de um modal já aberto, porque a conexão pode cair com ele na tela.
+3. Os campos continuam editáveis, com o que já foi digitado.
+4. Ações que só leem ("Atualizar", "Carregar mais planos") e abrir a tela de edição continuam liberadas.
+
+`LessonForm` e `ActivityForm` chamam o hook por dentro; as telas o chamam para as demais ações. Para isso, `ConfirmModal` e `ActionMenu` aceitam `disabled` em cada ação, e `LessonPlanGenerationStatus`, a prop `isRetryDisabled`. A lista de ações bloqueadas por tela está em `.claude/skills/iara-app-ui/references/screens.md`.
 
 ---
 

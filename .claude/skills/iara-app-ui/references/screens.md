@@ -70,11 +70,15 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 3. Planos de Aula (p. 6)
 
+**Implementado** na Fase 5, em 11 de outubro de 2026, com as decisões da usuária dessa data (`TODO.md` 2.7 e 2.8): a lista e a exclusão usam a API real (`GET /lesson-plans/` e `DELETE /lesson-plans/{id}/`, em `src/api/lesson-plans.ts`, chave `lessonPlansList`); criar, acompanhar, tentar de novo e detalhar são mock (`src/mocks/lesson-plans.ts`, `TODO.md` 5.14 e 5.30). Só rodou no Jest (`TODO.md` 5.32). As diferenças em relação ao PDF estão em `TODO.md` 2.24. Componentes em `components.md` (Planos de Aula e `ActionMenu`).
+
+**Sem conexão** (Fase 8, `useCanWrite`): a lista e o detalhe mostram o `OfflineNotice` pelo `QueryStateView`, e a conversa, no topo; ficam desabilitados "Gerar Plano de Aula" (respostas editáveis), "Excluir" no menu (⋮) e na confirmação e "Tentar novamente" do plano com falha. "Atualizar" e "Carregar mais planos" só leem e não são bloqueados.
+
 **Lista** — "Pronto para criar seu plano de aula?"; botão "Criar Plano com IARA"; atalhos "Minhas aulas" e "Minhas atividades"; "Meus Planos de Aula" com cards.
 
 - `GET /lesson-plans/` (paginada). Card: `title`, `subject`, `grade`, `status`.
 - Chip de status: `COMPLETED` → "Concluído"; `PENDING`/`PROCESSING` → "Em Andamento"; `FAILED` → "Erro ao Processar".
-- Menu (⋮) do card: ⚠️ ações não desenhadas. A API permite `DELETE /lesson-plans/{id}/` e `POST /lesson-plans/{id}/retry/`.
+- Menu (⋮) do card (`ActionMenu`): "Ver plano" e "Excluir", este com confirmação, por decisão da usuária em 11 de outubro de 2026 (`TODO.md` 2.8); sem "Tentar novamente" no menu. O menu aberto não foi desenhado ⚠️.
 
 **Mockado:** busca (lupa), chips de filtro por disciplina (a listagem só aceita `page` e `page_size`), "N Arquivos" (campo inexistente) e o **percentual** do chip ("100%", "40%") (campo inexistente).
 
@@ -88,14 +92,16 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 | Conceito / objeto de conhecimento | `topic` ⚠️ |
 
 - `POST /lesson-plans/` → `202`. Seguir a skill `lesson-plan-polling`.
-- ⚠️ **`duration_minutes` e `notes` são obrigatórios na API e o design não os pergunta.** Não inventar valor padrão: perguntar ao usuário.
-- Modal "Seu plano de aula está sendo criado nesse momento!" / "Ok, Entendi." ⚠️ Destino após o botão não desenhado; a arquitetura (§7.1) manda acompanhar em `lesson-plans/[id]`.
+- ⚠️ **`duration_minutes` e `notes` são obrigatórios na API e o design não os pergunta** (`TODO.md` 1.3). A conversa não pergunta nenhum dos dois; o `POST` não é chamado, porque a criação é simulada (`TODO.md` 5.14), e o plano criado pelo mock recebe `duration_minutes: 50` e `notes: ""`, os padrões que o schema declara em `LessonPlanCreate` (`src/mocks/lesson-plans.ts`, `TODO.md` 5.30). A saída depende da resposta do backend em 1.3.
+- Modal "Seu plano de aula está sendo criado nesse momento!" / "Ok, Entendi.": o botão abre o detalhe do plano (`lesson-plans/[id]`), que ocupa o lugar da conversa na pilha, por decisão da usuária em 11 de outubro de 2026 (`TODO.md` 2.7).
 
 **Detalhe do plano** ⚠️ — tela **não desenhada**. A API devolve `content` sem formato documentado. Não inventar o layout: perguntar antes de implementar.
 
 ## 4. Minhas Aulas (p. 7)
 
 **Implementado** na Fase 6, em 13 de outubro de 2026, com as decisões da usuária dessa data: integração com a API real para listar, detalhar, criar, editar, vincular, trocar e desvincular plano e cancelar. Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.35). As diferenças em relação ao PDF e as escolhas provisórias estão em `TODO.md` 2.26. Os hooks ficam em `src/api/schedule.ts`; as quatro telas usam `useQueryScreenState` e `QueryStateView`.
+
+**Sem conexão** (Fase 8, `useCanWrite`): as quatro telas mostram o `OfflineNotice` pelo `QueryStateView`; "Criar aula" e "Salvar alterações" ficam desabilitados, com os campos editáveis, e, em Dados da aula, também "Vincular Plano", "Trocar Plano", "Desvincular", "Cancelar esta aula" e "Ok, Cancelar aula.". Abrir a edição continua permitido.
 
 **Lista** (`lesson-plans/lessons/index.tsx`) — seletor de data no cabeçalho (`DateSelector`); "Minhas aulas hoje" ou, em outro dia, "Minhas aulas em 14 de setembro"; botão "+"; `LessonCard`; puxar para atualizar.
 
@@ -136,38 +142,47 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 5. Minhas Atividades (p. 8)
 
-**Lista** — vazia: botão "Cadastrar Atividades" e título "Minhas Atividades". Com itens: "+ Nova atividade", filtros e `ActivityItem`.
+**Implementado** na Fase 7, em 15 de outubro de 2026, com as decisões da usuária de 14 de outubro de 2026 (`TODO.md` 1.5 e 2.14). Listar, detalhar, criar, editar, concluir, desfazer e excluir chamam a API real (`src/api/schedule.ts`, chaves `activitiesAll`, `activitiesList` e `activity(id)`). Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.38). As diferenças em relação ao design e as escolhas provisórias estão em `TODO.md` 2.27. As quatro telas têm o cabeçalho "Atividades" e usam `useQueryScreenState` e `QueryStateView`.
 
-- `GET /schedule/activities/` (paginada).
+**Lista** (`lesson-plans/activities/index.tsx`) — vazia: botão "Cadastrar Atividades" e título "Minhas Atividades". Com itens: botão "Nova atividade" (sem o "+" do design ⚠️), chips "Todas / Com aula / Avulsas", título "Minhas atividades" e `ActivityItem`; puxar para atualizar.
 
-**Mockado:** filtros "Todas / Com aula / Avulsas" (a listagem não tem filtro).
+- `GET /schedule/activities/`, em todas as páginas, na ordem da API, sem ordenar por data. As aulas (`useLessons`) dão a linha "disciplina – turma" de cada item.
+- Chip sem resultado: "Você ainda não tem atividades.", "Nenhuma atividade vinculada a uma aula." ou "Nenhuma atividade avulsa." (textos do app).
 
-**Cadastro / edição** — botão "Salvar".
+**Cadastro / edição** (`activities/new.tsx` e `activities/[id]/edit.tsx`, com o `ActivityForm`) — bloco único, sem título; botão "Salvar". A edição é o mesmo formulário, preenchido (decisão de 14 de outubro de 2026, `TODO.md` 2.14).
 
 | Campo no design | Campo da API |
 |---|---|
 | Título da atividade * | `title` |
-| Vincular a uma aula (opcional) | `lesson_id` — ⚠️ a lista de aulas exige janela de datas; qual janela usar |
+| Vincular a uma aula (opcional) | `lesson_id` — opções de todas as aulas, todas as páginas e sem janela (decisão de 14 de outubro de 2026, `TODO.md` 1.5) |
 | Tipo: "Com aula" / "Avulsa" | Não é campo: decorre de `lesson_id` preenchido ou nulo |
-| Data e hora | `starts_at` |
-| Descrição (opcional) | `description` — ⚠️ **obrigatória na API** |
+| Data e horário | `starts_at` |
+| Descrição | `description` — obrigatória também no app, com asterisco, embora o design a marque como opcional: no `types.gen.ts`, `ActivityCreate` declara `description` obrigatória (com `@default` vazio), e a usuária decidiu em 14 de outubro de 2026 exigir o campo (`TODO.md` 1.5) |
 
-- O segundo grupo aparece rotulado "Tipo de atividade" por engano: usar "Data e horário" (p. 17).
-- `POST /schedule/activities/`; `PATCH /schedule/activities/{id}/`.
+- O segundo grupo usa "Data e horário", a correção da p. 17.
+- `POST /schedule/activities/` (sem `id` na resposta: depois de "Salvar", volta para Minhas Atividades); `PATCH /schedule/activities/{id}/` (depois de "Salvar", volta para o detalhe).
 
-**Detalhe** — título, aula e turma, horário, chip do tipo, descrição; "Concluída" / "Marcar como não concluída"; ações Editar, Excluir, Lembrete.
+**Detalhe** (`activities/[id]/index.tsx`) — título, aula e turma, horário, chip do tipo, descrição; "Concluída" / "Marcar como não concluída"; ações Editar, Excluir, Lembrete.
 
-- Concluir: `PATCH` com `is_done`. Excluir: modal "Excluir esta atividade?" → `DELETE /schedule/activities/{id}/`.
-- ⚠️ Não há `GET /schedule/activities/{id}/` na API: o detalhe vem do item já carregado na lista.
+- `GET /schedule/activities/{id}/`, declarado no `types.gen.ts` (`schedule_activities_retrieve`): o detalhe parte da atividade que está na lista em cache e busca pelo id a que não está. O endpoint não foi conferido contra o backend (`TODO.md` 1.5).
+- Concluir e desfazer: `PATCH` com `is_done`, com retorno em `FormAlert`. Excluir: modal "Excluir esta atividade?" → `DELETE /schedule/activities/{id}/`, que volta para Minhas Atividades.
 
-**Mockado:** ação "Lembrete" e modal "Lembrete ativado!". Não há endpoint de lembrete: quem decide quando notificar é o backend.
+**Sem conexão** (Fase 8, `useCanWrite`): as quatro telas mostram o `OfflineNotice` pelo `QueryStateView`; "Salvar" fica desabilitado no cadastro e na edição, com os campos editáveis, e, no detalhe, "Concluída", "Marcar como não concluída", "Excluir" (a ação e a confirmação) e "Lembrete". "Editar" continua liberado. O "Lembrete" fica bloqueado por decisão da usuária em 16 de outubro de 2026: a notificação é enviada pelo backend (`architecture-core.md` §5.2), e ativar o lembrete será uma chamada à API.
+
+**Mockado** (`src/mocks/activities.ts`, `TODO.md` 5.36): o filtro "Todas / Com aula / Avulsas", feito no app sobre todas as atividades carregadas, e a ação "Lembrete", que só abre o modal "Lembrete ativado!", sem chamar a rede e sem guardar nada. Não há endpoint de lembrete (`TODO.md` 1.5).
 
 ## 6. Agenda (p. 9)
 
-- Resumo "Você possui o total de N aulas programadas para essa semana" → `count` de `GET /schedule/lessons/` na janela da semana. "Ver detalhes": ⚠️ destino não desenhado.
-- Mês e `WeekStrip` com o dia atual em destaque; seta para avançar ⚠️ (semana ou mês).
-- "Compromissos de hoje" e "Próximas aulas": cards de aula da mesma janela; tocar abre `lesson-plans/lessons/[id]`. ⚠️ Se atividades também entram em "Compromissos".
-- É a tela que precisa abrir sem conexão (skill `offline-cache`).
+**Implementado** na Fase 8, em 15 de outubro de 2026, em `schedule/index.tsx`, com as decisões da usuária dessa data (`TODO.md` 2.10, 2.18 e 5.39). Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.41). As diferenças em relação ao PDF estão em `TODO.md` 2.28. Cabeçalho curvo "Agenda", com a seta de voltar para o Início.
+
+- Resumo (`WeekLessonsSummary`): "Você possui o total de N aulas programadas para essa semana" (no singular para uma aula). O N **não** vem do `count` da API: é contado no app, sobre as aulas da semana exibida, sem as canceladas (`mockedScheduledLessonCount`, mock, `TODO.md` 1.4 e 5.39). "Ver detalhes" abre Minhas Aulas (`/lesson-plans/lessons`), no dia de hoje, sem rota nova.
+- Mês e ano do primeiro dia da semana exibida ("Setembro 2026"), com as setas "‹" ("Semana anterior", fora do PDF) e "›" ("Próxima semana"), que voltam e avançam uma semana. A semana vai de segunda a domingo (`TODO.md` 2.18).
+- `WeekStrip`, só de exibição, com o dia de hoje em destaque.
+- "Compromissos de hoje", com a data por extenso abaixo do título, é sempre o dia de hoje, qualquer que seja a semana exibida; só aulas, sem atividades. "Próximas aulas" é o resto da semana exibida: na semana atual, de amanhã até domingo; nas outras, a semana inteira.
+- Cards: o `LessonCard` de Minhas Aulas, com o chip de tema do mock (no PDF, uma linha compacta ⚠️); aula cancelada aparece com a marca "Cancelada", mas não entra no N. Tocar abre `lesson-plans/lessons/[id]`.
+- Dados: não há endpoint novo. A tela lê todas as aulas (`useLessons`, chave `lessonsList`, persistida) e recorta a semana e o dia de hoje no app (`useLessonsInWindow`, mock, `TODO.md` 1.4); trocar de semana não faz requisição. Os planos (`useAllLessonPlans`) dão o chip de tema.
+- Estados: carregando com skeleton ("Carregando agenda"), erro com "Tentar novamente", vazios "Nenhuma aula hoje.", "Nenhuma outra aula nesta semana." (semana atual) e "Nenhuma aula nesta semana." (outras), sem ação de criar; puxar para atualizar, que não faz nada sem rede.
+- Abre sem conexão a partir do cache persistido, com o `OfflineNotice` (skill `offline-cache`); conferido só no Jest.
 
 ## 7. Bem-Estar (p. 10)
 
