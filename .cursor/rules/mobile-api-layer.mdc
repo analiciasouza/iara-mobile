@@ -1,0 +1,8 @@
+---
+description: Centraliza toda chamada à API em src/api/ — client.ts com Bearer e erro tipado, um hook TanStack Query por recurso, chaves em um único queryKeys, tipos só de types.gen.ts e datas convertidas só em src/lib/dates.ts. Use sempre que for ler, escrever ou exibir dado do backend.
+globs: src/**
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/mobile-api-layer/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/architecture/architecture-mobile.md`.

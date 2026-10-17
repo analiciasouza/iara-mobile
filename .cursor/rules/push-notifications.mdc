@@ -1,0 +1,8 @@
+---
+description: Notificações push com expo-notifications — permissão pedida depois do login, token registrado a cada login, deep link ao tocar e desregistro no logout. Use ao tocar em permissão de notificação, registro de aparelho ou tratamento de notificação recebida.
+globs: src/**
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/push-notifications/SKILL.md` — mesmo procedimento vale
+para Cursor e Claude Code, não repita aqui. Fonte: `docs/architecture/architecture-mobile.md`.

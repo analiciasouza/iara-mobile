@@ -1,0 +1,8 @@
+---
+description: Mantém cor, tipografia, raio e espaçamento como tokens do tema em tailwind.config.js e src/constants/theme.ts, consumidos por classe NativeWind — sem cor literal nem valor arbitrário em tela ou componente. Use sempre que for escrever ou revisar estilo, cor ou tema.
+globs: src/**
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/design-tokens/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/architecture/architecture-mobile.md`.

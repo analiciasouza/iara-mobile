@@ -1,0 +1,8 @@
+---
+description: Passo a passo para criar ou atualizar um documento .md do projeto seguindo as diretrizes de documentação — use ao escrever, revisar ou reorganizar documentação.
+globs: **/*.md
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/doc-writing/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/documentation-guidelines.md`.

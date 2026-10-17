@@ -1,0 +1,8 @@
+---
+description: Acessibilidade nativa em React Native — papel, rótulo e estado em todo elemento interativo, área de toque mínima de 44pt, status nunca só por cor e suporte a leitor de tela e fonte ampliada. Use sempre que for criar ou revisar componente, formulário ou tela.
+globs: src/**
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/native-accessibility/SKILL.md` — mesmo procedimento vale
+para Cursor e Claude Code, não repita aqui. Fonte: `docs/architecture/architecture-mobile.md`.

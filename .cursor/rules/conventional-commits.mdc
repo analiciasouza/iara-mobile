@@ -1,0 +1,7 @@
+---
+description: Como escrever e executar commits em Conventional Commits, inteiramente em inglês — use antes de qualquer git commit.
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/conventional-commits/SKILL.md` — mesmo procedimento vale
+para Cursor e Claude Code, não repita aqui. Fonte: `docs/git-workflow.md`.
