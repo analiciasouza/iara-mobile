@@ -1,0 +1,8 @@
+---
+description: Geração assíncrona do plano de aula — POST devolve 202, o app navega e acompanha o status por polling de 3 s, pausa em background, desiste em cerca de 3 minutos e sempre dá saída para FAILED. Use em qualquer tela ou hook de criação ou detalhe de plano de aula.
+globs: src/**
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/lesson-plan-polling/SKILL.md` — mesmo procedimento vale
+para Cursor e Claude Code, não repita aqui. Fonte: `docs/architecture/architecture-mobile.md`.

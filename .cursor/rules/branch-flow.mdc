@@ -1,0 +1,7 @@
+---
+description: Fluxo de branches do repositório (main/develop + branches de trabalho) — use ao criar, nomear, atualizar ou limpar uma branch, ou para decidir em qual branch commitar.
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/branch-flow/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/git-workflow.md`.

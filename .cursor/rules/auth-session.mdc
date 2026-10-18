@@ -1,0 +1,8 @@
+---
+description: Sessão do app — tokens no SecureStore (nunca AsyncStorage), fila única de refresh no 401, auth gate no layout raiz e limpeza completa no logout. Use sempre que for tocar em login, logout, token, rota protegida ou no client da API.
+globs: src/**
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/auth-session/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/architecture/architecture-mobile.md`.

@@ -1,0 +1,7 @@
+---
+description: Verificações antes de commitar e de abrir PR — inspeção do que vai em stage (segredos, artefatos, lockfile) e lint/typecheck do projeto. Use antes de git add e antes de gh pr create.
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/git-checks/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/git-workflow.md`.
