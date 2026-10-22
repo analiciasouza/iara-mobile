@@ -32,6 +32,8 @@ jest.mock("expo-splash-screen", () => ({
 }));
 
 const APP_DIRECTORY = "./src/app";
+// O Início não tem título de tela: quem o identifica é a saudação, com ou sem o nome.
+const HOME_GREETING = /^Olá/;
 const LESSON_PLANS = { count: 1, results: [{ id: "plan-1" }] };
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 // O persister grava no máximo uma vez por segundo: a espera precisa cobrir esse intervalo.
@@ -62,6 +64,10 @@ describe("root layout", () => {
 		// A tela sai antes de o cache ser limpo: com ela montada, a limpeza agendaria uma gravação que
 		// ficaria presa quando o próximo `renderRouter` reinicia o relógio falso.
 		await cleanup();
+		// O Início busca dados ao abrir, e o persister agenda a gravação no relógio falso do
+		// `renderRouter`. Se ela não terminar aqui, o próximo `renderRouter` troca o relógio, a
+		// gravação nunca acontece, e o persister, que só grava uma vez por vez, para de gravar.
+		await act(() => jest.advanceTimersByTimeAsync(PERSIST_WAIT_MS));
 		queryClient.clear();
 		await clearTokenPair();
 	});
@@ -89,7 +95,7 @@ describe("root layout", () => {
 		await renderRouter(APP_DIRECTORY);
 
 		expect(
-			await screen.findByRole("header", { name: "Início" }),
+			await screen.findByRole("header", { name: HOME_GREETING }),
 		).toBeOnTheScreen();
 		expect(hideSplash).toHaveBeenCalledTimes(1);
 	});
@@ -100,7 +106,7 @@ describe("root layout", () => {
 		await renderRouter(APP_DIRECTORY);
 
 		expect(
-			await screen.findByRole("header", { name: "Início" }),
+			await screen.findByRole("header", { name: HOME_GREETING }),
 		).toBeOnTheScreen();
 		expect(hideSplash).toHaveBeenCalledTimes(1);
 	});
@@ -151,7 +157,9 @@ describe("root layout", () => {
 		it("opens the app when the device has a session", async () => {
 			const { router } = await openApp();
 
-			expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: HOME_GREETING }),
+			).toBeOnTheScreen();
 			expect(router.getSegments()).toEqual(["(app)"]);
 		});
 
@@ -181,7 +189,9 @@ describe("root layout", () => {
 		it("sends to the app whoever tries to open the login with a session", async () => {
 			const { router } = await openApp("/login");
 
-			expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: HOME_GREETING }),
+			).toBeOnTheScreen();
 			expect(router.getSegments()).toEqual(["(app)"]);
 		});
 
@@ -199,7 +209,7 @@ describe("root layout", () => {
 			await act(async () => storedAccess.resolve(TOKEN_PAIR.access));
 
 			expect(
-				await screen.findByRole("header", { name: "Início" }),
+				await screen.findByRole("header", { name: HOME_GREETING }),
 			).toBeOnTheScreen();
 			expect(screen.queryByRole("header", { name: "Bem-Vindo" })).toBeNull();
 			expect(hideSplash).toHaveBeenCalledTimes(1);

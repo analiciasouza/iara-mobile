@@ -8,12 +8,18 @@ import {
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 
 const APP_DIRECTORY = "./src/app";
+// O Início não tem título de tela: quem o identifica é a saudação, com ou sem o nome.
+const HOME_GREETING = /^Olá/;
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 
-// `header` é o título da tela que a aba abre; só difere do rótulo da aba no Perfil, que por
-// enquanto mostra a vitrine provisória de componentes (TODO.md 5.18).
+// `header` é o título da tela que a aba abre: a saudação no Início e "Meu Perfil" no Perfil.
 const TABS = [
-	{ label: "Início", header: "Início", pathname: "/", segments: ["(app)"] },
+	{
+		label: "Início",
+		header: HOME_GREETING,
+		pathname: "/",
+		segments: ["(app)"],
+	},
 	{
 		label: "Planos de Aula",
 		header: "Planos de Aula",
@@ -34,7 +40,7 @@ const TABS = [
 	},
 	{
 		label: "Perfil",
-		header: "Componentes",
+		header: "Meu Perfil",
 		pathname: "/profile",
 		segments: ["(app)", "profile"],
 	},
@@ -75,7 +81,9 @@ describe("app navigation", () => {
 	it("opens on the home screen of the (app) group", async () => {
 		const route = await openApp();
 
-		expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+		expect(
+			screen.getByRole("header", { name: HOME_GREETING }),
+		).toBeOnTheScreen();
 		expect(route).toEqual({ pathname: "/", segments: ["(app)"] });
 	});
 
@@ -126,7 +134,9 @@ describe("app navigation", () => {
 
 		await fireEvent.press(screen.getByRole("tab", { name: "Início" }));
 
-		expect(screen.getByRole("header", { name: "Início" })).toBeOnTheScreen();
+		expect(
+			screen.getByRole("header", { name: HOME_GREETING }),
+		).toBeOnTheScreen();
 		expect(selectedTabLabels()).toEqual(["Início"]);
 		expect(router.getPathname()).toBe("/");
 	});

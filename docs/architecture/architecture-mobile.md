@@ -111,9 +111,9 @@ iara-mobile/
 │   │       │       └── pdf/
 │   │       │           └── [mediaId].tsx   # prévia e "Abrir PDF"
 │   │       └── profile/
-│   │           ├── index.tsx         # Meu Perfil
-│   │           ├── settings.tsx
-│   │           └── about.tsx
+│   │           ├── index.tsx         # Meu Perfil e Histórico
+│   │           ├── settings.tsx      # Configurações, versão e "Sair"
+│   │           └── about.tsx         # Sobre o Aplicativo
 │   │
 │   ├── api/
 │   │   ├── client.ts                 # fetch + auth + refresh + erro
@@ -141,19 +141,26 @@ iara-mobile/
 │   │   ├── use-query-screen-state.ts # estado da tela a partir das buscas
 │   │   ├── use-go-back.ts            # seta de voltar, com destino quando não há tela anterior
 │   │   ├── use-lesson-plan-polling.ts # polling do status do plano (§7.1)
-│   │   └── use-can-write.ts          # se as ações de escrita ficam habilitadas (§8)
+│   │   ├── use-can-write.ts          # se as ações de escrita ficam habilitadas (§8)
+│   │   └── use-lesson-plan-deletion.ts # exclusão de plano a partir de uma lista
 │   ├── constants/
 │   │   └── theme.ts
 │   ├── lib/
 │   │   ├── dates.ts                  # UTC → local, em um lugar só
 │   │   ├── query-client.ts
 │   │   ├── wellbeing-media.ts        # capa e mídias de um módulo
-│   │   └── markdown.ts               # leitor de markdown básico do `body`
+│   │   ├── markdown.ts               # leitor de markdown básico do `body`
+│   │   ├── app-version.ts            # versão do app, da configuração do Expo
+│   │   └── person-name.ts            # primeiro nome e iniciais
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
 │   │   ├── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
 │   │   ├── lesson-plans.ts           # geração do plano e dados da lista sem campo na API
 │   │   ├── lessons.ts                # recorte por janela, tema do card, `title` da aula e total da semana
-│   │   └── activities.ts             # filtro por tipo e lembrete
+│   │   ├── activities.ts             # filtro por tipo e lembrete
+│   │   ├── home.ts                   # contadores de "Atividade do dia"
+│   │   ├── notifications.ts          # notificações do sino
+│   │   ├── profile.ts                # Histórico, "Alterar Senha" e "Alterar Meus Dados"
+│   │   └── about.ts                  # nomes de "Sobre o Aplicativo"
 │   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
 │
@@ -165,7 +172,7 @@ iara-mobile/
 └── package.json
 ```
 
-> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) são proposta, a confirmar na implementação. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026. Na mesma data foram criadas as rotas de bem-estar: o detalhe passou de `wellbeing/[id].tsx` para `wellbeing/[id]/index.tsx`, e `video/[mediaId].tsx` e `pdf/[mediaId].tsx` são novas, por causa da decisão da §7.3. A árvore mostra só parte dos arquivos de `hooks/`, `lib/` e `mocks/`; o estado completo de `src/` está no `TODO.md` 5.4. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
+> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) eram proposta; `lessons/`, `activities/`, `profile/settings` e `profile/about` foram criados com esses nomes nas fases 6, 7 e 9 (13, 15 e 16 de outubro de 2026), e `enable-reminders` segue como proposta. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026. Na mesma data foram criadas as rotas de bem-estar: o detalhe passou de `wellbeing/[id].tsx` para `wellbeing/[id]/index.tsx`, e `video/[mediaId].tsx` e `pdf/[mediaId].tsx` são novas, por causa da decisão da §7.3. A árvore mostra só parte dos arquivos de `hooks/`, `lib/` e `mocks/`; o estado completo de `src/` está no `TODO.md` 5.4. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
 
 **`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
 

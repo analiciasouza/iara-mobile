@@ -55,13 +55,16 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 2. Início (p. 5)
 
-- Saudação "Olá, {nome}!" → `GET /auth/me/` (`name`; `email` abaixo ⚠️).
-- Botão "Criar Plano com IARA" → `lesson-plans/new`.
-- "Planos recentes": cards com título e "disciplina • turma" → `GET /lesson-plans/` (primeira página; `title`, `subject`, `grade`). ⚠️ Quantos itens.
-- "Cuide-se": carrossel de `WellbeingCard` → `GET /wellbeing/modules/`.
-- "Atividade do dia": três contadores. ⚠️ O que cada um conta não está definido; o PDF (p. 17) aponta que dois têm o mesmo rótulo "Planos" e um deveria ser "Aulas" ou "Atividades". Perguntar antes de implementar.
+**Implementado** na Fase 9, em 16 de outubro de 2026, em `(app)/index.tsx`, com as decisões da usuária dessa data (`TODO.md` 2.1 e 5.42). Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.45). As diferenças em relação ao PDF estão em `TODO.md` 5.44. Componentes em `components.md` (`HomeHeader` e Início e Perfil).
 
-**Mockado:** foto do usuário (a API não tem foto), sino de notificações (não há lista de notificações), números dos contadores até a definição acima.
+- Saudação "Olá, {primeiro nome}!" → `GET /auth/me/` (`name`, por `useCurrentUser`; `firstName` em `src/lib/person-name.ts`). Sem nome carregado, "Olá!". Sem o e-mail abaixo, por decisão da usuária. Se `GET /auth/me/` falhar, não há mensagem de erro (`TODO.md` 5.43).
+- Botão "Criar Plano com IARA" (`Button` primário, sem ícone ⚠️) → `lesson-plans/new`.
+- "Planos recentes": 3 itens (`RecentLessonPlanItem`), com título e "disciplina • turma", da primeira página de `GET /lesson-plans/`, na ordem da API (`useLessonPlans`); tocar abre `lesson-plans/[id]`. Vazio: o mesmo texto de Planos de Aula.
+- "Cuide-se": fileira horizontal de `WellbeingCard`, cada um com 62% da largura da tela (medida aproximada ⚠️) → `GET /wellbeing/modules/` e `GET /wellbeing/categories/` (só categorias ativas na etiqueta); tocar abre `wellbeing/[id]`.
+- "Atividade do dia": três contadores (`CounterTile`), "Planos", "Aulas" e "Atividades", por decisão da usuária (`TODO.md` 2.1). Contam os planos criados hoje (`useAllLessonPlans`), as aulas de hoje sem as canceladas (`useLessonsInWindow`) e as atividades de hoje (`useActivities`). Ficam inteiros dentro do cabeçalho verde, não sobre a curva ⚠️.
+- Estados: cada bloco tem carregando e erro próprios (`QueryStateView` com `showOfflineNotice={false}`), e um `OfflineNotice` só aparece acima de todos quando algum bloco vem do cache sem conexão. Sem puxar para atualizar.
+
+**Mockado** (`TODO.md` 5.42): os três números dos contadores, calculados no app sem endpoint (`mockedDailyActivityCounts` em `src/mocks/home.ts`, `TODO.md` 1.2); o sino, que abre o `NotificationsModal` com três notificações fixas, sem rede (`useNotifications` em `src/mocks/notifications.ts`, `TODO.md` 1.2; a lista aberta não foi desenhada ⚠️); a foto do usuário, trocada pelo `Avatar` com as iniciais (`src/components/ui/avatar.tsx`, `TODO.md` 1.1).
 
 **Ativar lembretes** — "Ative os lembretes de atividades do IARA"; três benefícios (lembretes pontuais, avisos prévios de planejamento, respeito ao seu descanso); "Permitir Notificações"; "Agora Não (Lembrar mais tarde)".
 
@@ -219,18 +222,27 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 8. Perfil (p. 11)
 
-**Meu Perfil** — nome e e-mail no cabeçalho → `GET /auth/me/`; botão "Configurações"; "Histórico".
+**Implementado** na Fase 9, em 16 de outubro de 2026, com as decisões da usuária dessa data (`TODO.md` 1.1, 2.13 e 5.42). Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.45). As diferenças em relação ao PDF estão em `TODO.md` 5.44. A pilha `profile/` tem `initialRouteName` (`TODO.md` 5.20): Configurações e Sobre o Aplicativo abertas por link voltam para Meu Perfil.
 
-**Mockado:** foto, busca do histórico e a lista "Histórico" (não há endpoint de histórico; ⚠️ se ela deve ser alimentada por `GET /lesson-plans/`).
+**Meu Perfil** (`profile/index.tsx`) — cabeçalho "Meu Perfil" com seta (sem tela anterior, leva ao Início), `Avatar`, nome e e-mail → `GET /auth/me/` (o e-mail em `on-primary`, não no tom claro do PDF ⚠️); botão "Configurações" (`Button` `inverse`) → `profile/settings`; "Histórico".
 
-**Configurações** — "Alterar Senha", "Alterar Meus Dados", "Sobre o Aplicativo", "Versão", "Sair".
+- Histórico: a lista inteira de planos de aula (`useAllLessonPlans`, `GET /lesson-plans/` em todas as páginas), do criado mais recentemente para o mais antigo, em `HistoryItem`, com o tipo "Plano de aula" em todo item; puxar para atualizar.
+- Lupa: abre o campo "Buscar no histórico", que filtra por título no app (visual copiado da busca de Planos de Aula ⚠️) e limpa ao fechar.
+- "Ver" abre `lesson-plans/[id]`. Excluir, mantido por decisão da usuária, abre o `LessonPlanDeleteModal` → `DELETE /lesson-plans/{id}/` (`useLessonPlanDeletion`), com o retorno em `FormAlert`. Sem conexão, a lixeira e a confirmação ficam desabilitadas (`useCanWrite`).
+- Vazio: "Seu histórico ainda está vazio. Os planos de aula que você criar aparecem aqui." e, com busca, "Nenhum item do histórico com esse título." (textos do app).
 
-- "Versão": versão do app pela configuração do Expo, não texto fixo.
-- "Sair": fluxo de logout da skill `auth-session` (`POST /auth/logout/`, desregistro do aparelho, limpeza).
+**Mockado** (`src/mocks/profile.ts`, `TODO.md` 1.1 e 5.42): a lista do Histórico, que é a de planos de aula, com a ordenação, a busca e o tipo feitos no app (`mockedProfileHistory` e `MOCKED_HISTORY_ITEM_TYPE`); a foto, trocada pelas iniciais (`Avatar`).
 
-**Mockado:** "Alterar Senha" e "Alterar Meus Dados" (sem endpoint).
+**Configurações** (`profile/settings.tsx`) — grupo "Configurações", com "Alterar Senha" e "Alterar Meus Dados"; grupo "Informações", com "Sobre o Aplicativo" e "Versão"; botão "Sair". As linhas são `SettingsRow`.
 
-**Sobre o Aplicativo** — conteúdo estático: "Desenvolvido por" (CESMAC/CITEC), professores e pesquisadores, desenvolvedores, designers, colaboração. ⚠️ Os nomes estão como "Nome" no design.
+- "Versão": `appVersion()` de `src/lib/app-version.ts`, que lê `Constants.expoConfig?.version` (`version` do `app.json`) e mostra "Não informada" quando vem vazia.
+- "Sair" (`Button` `destructive-outline`): abre a confirmação "Deseja sair da sua conta?", com "Sair" e "Cancelar" (não desenhada ⚠️), e chama o `signOut` do `auth-context`, conforme a skill `auth-session`. Vale também sem rede: o aviso ao backend é de melhor esforço e a sessão é apagada do aparelho. Se a limpeza no aparelho falhar: "Não foi possível sair da conta neste aparelho. Tente novamente.". O desregistro do aparelho do push segue como `TODO` da Fase 10 em `src/auth/auth-context.tsx`.
+
+**Mockado** (`src/mocks/profile.ts`, `TODO.md` 1.1): "Alterar Senha" e "Alterar Meus Dados" só abrem o aviso "Em breve" / "Esta função ainda não está disponível.", com "Entendi", sem chamar a rede. Dependem de endpoint no backend.
+
+**Sobre o Aplicativo** (`profile/about.tsx`) — conteúdo estático: "Desenvolvido por:" com "CESMAC/CITEC" em texto (não há arquivo do logotipo do CESMAC ⚠️) e os grupos "Professores e Pesquisadores envolvidos:", "Desenvolvedores responsáveis:" (com a correção da p. 17), "Designers:" e "Colaboração:", este vazio, como no PDF.
+
+**Mockado** (`src/mocks/about.ts`, `TODO.md` 2.13): os nomes, provisórios ("Nome"), na quantidade do PDF, por decisão da usuária, até a lista ser definida.
 
 ## Correções de texto (PDF p. 17)
 

@@ -22,7 +22,9 @@ const CURVE_PATH = `M0 0 H${CURVE_VIEWBOX_WIDTH} Q${CURVE_VIEWBOX_WIDTH / 2} ${S
 export const CURVED_HEADER_CURVE_TEST_ID = "curved-header-curve";
 
 type CurvedHeaderProps = {
-	title: string;
+	// Sem título e sem seta, a linha do título não é desenhada: é o cabeçalho do Início, que só
+	// tem o conteúdo de `children`.
+	title?: string;
 	// Quem decide para onde voltar é a tela: sem esta ação, a seta não aparece.
 	onBackPress?: () => void;
 	children?: ReactNode;
@@ -34,6 +36,7 @@ export function CurvedHeader({
 	children,
 }: CurvedHeaderProps) {
 	const { top: topInset } = useSafeAreaInsets();
+	const hasTitleRow = title !== undefined || onBackPress !== undefined;
 
 	return (
 		<View>
@@ -42,25 +45,27 @@ export function CurvedHeader({
 				className="bg-primary-dark px-five"
 				style={{ paddingTop: topInset }}
 			>
-				<View
-					className="flex-row items-center gap-three"
-					style={{ minHeight: STRAIGHT_HEIGHT }}
-				>
-					{onBackPress ? (
-						<IconButton
-							icon={ArrowLeft}
-							accessibilityLabel="Voltar"
-							color="on-primary"
-							onPress={onBackPress}
-						/>
-					) : null}
-					<Text
-						accessibilityRole="header"
-						className="flex-1 text-right font-sans-medium text-header-title text-on-primary"
+				{hasTitleRow ? (
+					<View
+						className="flex-row items-center gap-three"
+						style={{ minHeight: STRAIGHT_HEIGHT }}
 					>
-						{title}
-					</Text>
-				</View>
+						{onBackPress ? (
+							<IconButton
+								icon={ArrowLeft}
+								accessibilityLabel="Voltar"
+								color="on-primary"
+								onPress={onBackPress}
+							/>
+						) : null}
+						<Text
+							accessibilityRole="header"
+							className="flex-1 text-right font-sans-medium text-header-title text-on-primary"
+						>
+							{title}
+						</Text>
+					</View>
+				) : null}
 				{children}
 			</View>
 			<Svg

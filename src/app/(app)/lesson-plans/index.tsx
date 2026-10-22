@@ -4,27 +4,24 @@ import Trash from "lucide-react-native/icons/trash";
 import { useState } from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
 
-import {
-	type LessonPlan,
-	useDeleteLessonPlan,
-	useLessonPlans,
-} from "@/api/lesson-plans";
+import { type LessonPlan, useLessonPlans } from "@/api/lesson-plans";
 import { CurvedHeader } from "@/components/curved-header";
 import { LessonPlanCard } from "@/components/lesson-plan-card";
+import { LessonPlanDeleteModal } from "@/components/lesson-plan-delete-modal";
 import { LessonPlanFilters } from "@/components/lesson-plan-filters";
 import { LessonPlansIntro } from "@/components/lesson-plans-intro";
 import { QueryStateView } from "@/components/query-state-view";
 import { Screen } from "@/components/screen";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
-import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
-import { FormAlert, type FormAlertTone } from "@/components/ui/form-alert";
+import { FormAlert } from "@/components/ui/form-alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Colors } from "@/constants/theme";
 import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
+import { useLessonPlanDeletion } from "@/hooks/use-lesson-plan-deletion";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import {
@@ -41,24 +38,18 @@ const NO_PLANS_MESSAGE =
 	"Você ainda não tem planos de aula. Toque em “Criar Plano com IARA” para começar.";
 const NO_PLANS_IN_FILTER_MESSAGE =
 	"Nenhum plano de aula encontrado com esse filtro.";
-const PLAN_DELETED_MESSAGE = "Plano de aula excluído.";
-const DELETE_CONFIRMATION_TITLE = "Excluir este plano de aula?";
 const LOADING_MORE_LABEL = "Carregando mais planos de aula";
 
 // Fração da altura da lista que ainda falta rolar quando a página seguinte é pedida.
 const NEXT_PAGE_THRESHOLD = 0.5;
-
-type DeletionFeedback = {
-	tone: FormAlertTone;
-	message: string;
-};
 
 export default function LessonPlansScreen() {
 	const router = useRouter();
 	const goBack = useGoBack("/");
 	const isOnline = useIsOnline();
 	const plansQuery = useLessonPlans();
-	const deletePlan = useDeleteLessonPlan();
+	const deletion = useLessonPlanDeletion();
+	const { planToDelete } = deletion;
 	const canWrite = useCanWrite();
 	const state = useQueryScreenState([plansQuery]);
 	const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
@@ -66,9 +57,6 @@ export default function LessonPlansScreen() {
 	const [searchText, setSearchText] = useState("");
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [menuPlan, setMenuPlan] = useState<LessonPlan | null>(null);
-	const [planToDelete, setPlanToDelete] = useState<LessonPlan | null>(null);
-	const [deletionFeedback, setDeletionFeedback] =
-		useState<DeletionFeedback | null>(null);
 
 	const pages = plansQuery.data?.pages ?? [];
 	const plans = pages.flatMap((page) => page.results);
@@ -121,28 +109,7 @@ export default function LessonPlansScreen() {
 
 	const askToDelete = (plan: LessonPlan) => {
 		setMenuPlan(null);
-		setPlanToDelete(plan);
-	};
-
-	const closeDeleteConfirmation = () => {
-		// Com a exclusão a caminho, fechar o modal esconderia o andamento e o resultado.
-		if (!deletePlan.isPending) {
-			setPlanToDelete(null);
-		}
-	};
-
-	const deleteConfirmedPlan = (plan: LessonPlan) => {
-		setDeletionFeedback(null);
-		deletePlan.mutate(plan.id, {
-			onSuccess: () =>
-				setDeletionFeedback({ tone: "success", message: PLAN_DELETED_MESSAGE }),
-			onError: (error) =>
-				setDeletionFeedback({
-					tone: "error",
-					message: apiErrorMessage(error),
-				}),
-			onSettled: () => setPlanToDelete(null),
-		});
+		deletion.askToDelete(plan);
 	};
 
 	const intro = (
@@ -162,10 +129,10 @@ export default function LessonPlansScreen() {
 			header={<CurvedHeader title={SCREEN_TITLE} onBackPress={goBack} />}
 		>
 			<View className="flex-1 gap-three pt-four">
-				{deletionFeedback ? (
+				{deletion.feedback ? (
 					<FormAlert
-						tone={deletionFeedback.tone}
-						message={deletionFeedback.message}
+						tone={deletion.feedback.tone}
+						message={deletion.feedback.message}
 					/>
 				) : null}
 				{/* O topo não depende da lista: continua na tela enquanto ela carrega ou falha. */}
@@ -266,25 +233,12 @@ export default function LessonPlansScreen() {
 				/>
 			) : null}
 			{planToDelete ? (
-				<ConfirmModal
-					visible
-					title={DELETE_CONFIRMATION_TITLE}
-					message={`O plano “${planToDelete.title}” será excluído. Esta ação não pode ser desfeita.`}
-					icon={Trash}
-					iconColor="destructive"
-					primaryAction={{
-						label: "Excluir",
-						variant: "destructive",
-						loading: deletePlan.isPending,
-						// A conexão pode cair com a confirmação já aberta.
-						disabled: !canWrite,
-						onPress: () => deleteConfirmedPlan(planToDelete),
-					}}
-					secondaryAction={{
-						label: "Cancelar",
-						onPress: closeDeleteConfirmation,
-					}}
-					onRequestClose={closeDeleteConfirmation}
+				<LessonPlanDeleteModal
+					plan={planToDelete}
+					isDeleting={deletion.isDeleting}
+					canDelete={canWrite}
+					onConfirm={() => deletion.confirmDeletion(planToDelete)}
+					onCancel={deletion.cancelDeletion}
 				/>
 			) : null}
 		</Screen>

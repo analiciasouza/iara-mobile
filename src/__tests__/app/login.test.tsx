@@ -20,6 +20,8 @@ import {
 jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
 
 const APP_DIRECTORY = "./src/app";
+// O Início não tem título de tela: quem o identifica é a saudação, com ou sem o nome.
+const HOME_GREETING = /^Olá/;
 const EMAIL = "ana@escola.br";
 const PASSWORD = "Senha@123";
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
@@ -186,7 +188,7 @@ describe("login screen", () => {
 			await fillAndSubmit();
 
 			expect(
-				await screen.findByRole("header", { name: "Início" }),
+				await screen.findByRole("header", { name: HOME_GREETING }),
 			).toBeOnTheScreen();
 			expect(router.getSegments()).toEqual(["(app)"]);
 			expect(tokenRequests()[0].body).toEqual({
@@ -204,7 +206,7 @@ describe("login screen", () => {
 
 			await fillAndSubmit(`  ${EMAIL} `);
 
-			await screen.findByRole("header", { name: "Início" });
+			await screen.findByRole("header", { name: HOME_GREETING });
 			expect(tokenRequests()[0].body).toMatchObject({ email: EMAIL });
 		});
 
@@ -216,7 +218,7 @@ describe("login screen", () => {
 			await fireEvent(passwordField(), "submitEditing");
 
 			expect(
-				await screen.findByRole("header", { name: "Início" }),
+				await screen.findByRole("header", { name: HOME_GREETING }),
 			).toBeOnTheScreen();
 		});
 
@@ -357,7 +359,7 @@ describe("login screen", () => {
 			await fireEvent.press(submitButton());
 
 			expect(
-				await screen.findByRole("header", { name: "Início" }),
+				await screen.findByRole("header", { name: HOME_GREETING }),
 			).toBeOnTheScreen();
 		});
 	});
