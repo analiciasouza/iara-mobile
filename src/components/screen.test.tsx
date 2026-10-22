@@ -5,7 +5,7 @@ import {
 	screen,
 	waitFor,
 } from "@testing-library/react-native";
-import { Tabs } from "expo-router";
+import { Stack, Tabs } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import type { ReactElement } from "react";
 import { DeviceEventEmitter, StyleSheet, Text } from "react-native";
@@ -190,7 +190,16 @@ describe("Screen", () => {
 			);
 		}
 
-		await renderRouter({ _layout: TabsLayout, index: HomeScreen });
+		// Como no app: o Início é a primeira tela da pilha da aba `(home)`.
+		function HomeStackLayout() {
+			return <Stack screenOptions={{ headerShown: false }} />;
+		}
+
+		await renderRouter({
+			_layout: TabsLayout,
+			"(home)/_layout": HomeStackLayout,
+			"(home)/index": HomeScreen,
+		});
 
 		const lastItem = screen.getByText("Última aula da lista");
 		const tabBar = screen.getByRole("tab", { name: "Início" }).parent?.parent;

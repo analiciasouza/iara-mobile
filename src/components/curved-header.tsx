@@ -58,12 +58,15 @@ export function CurvedHeader({
 								onPress={onBackPress}
 							/>
 						) : null}
-						<Text
-							accessibilityRole="header"
-							className="flex-1 text-right font-sans-medium text-header-title text-on-primary"
-						>
-							{title}
-						</Text>
+						{/* Sem título, nenhum cabeçalho vazio é anunciado pelo leitor de tela. */}
+						{title !== undefined ? (
+							<Text
+								accessibilityRole="header"
+								className="flex-1 text-right font-sans-medium text-header-title text-on-primary"
+							>
+								{title}
+							</Text>
+						) : null}
 					</View>
 				) : null}
 				{children}

@@ -6,9 +6,11 @@ import {
 	requestTokenPair,
 	revokeRefreshToken,
 } from "@/api/auth";
+import { unregisterPushDevice } from "@/api/push-devices";
 import { queryKeys } from "@/api/query-keys";
 import { queryClient } from "@/lib/query-client";
 
+import { readPushDeviceId } from "./push-device-storage";
 import { bindSessionToApi, discardLocalSession } from "./refresh-queue";
 import { clearTokenPair, readTokenPair, saveTokenPair } from "./token-storage";
 
@@ -38,6 +40,20 @@ async function revokeQuietly(refresh: string): Promise<void> {
 		await revokeRefreshToken(refresh);
 	} catch {
 		// Sem rede ou com erro do backend o refresh só deixa de valer quando expirar.
+	}
+}
+
+// Melhor esforço: sem o id, sem rede ou com erro do backend, o logout segue. O registro que ficar
+// no backend só passa a outra conta quando ela registrar o mesmo token (o backend faz
+// `update_or_create` pelo token, `architecture-mobile.md` §7.4).
+async function unregisterPushDeviceQuietly(): Promise<void> {
+	try {
+		const pushDeviceId = await readPushDeviceId();
+		if (pushDeviceId) {
+			await unregisterPushDevice(pushDeviceId);
+		}
+	} catch {
+		// O aparelho pode continuar recebendo push desta conta até o próximo registro.
 	}
 }
 
@@ -103,11 +119,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
 	};
 
 	const signOut = async (): Promise<void> => {
+		// Antes de revogar o refresh: o `DELETE` precisa da sessão, e pode renová-la se o access
+		// tiver vencido. Por isso o refresh é lido só depois.
+		await unregisterPushDeviceQuietly();
 		const refresh = await readStoredRefresh();
 		if (refresh) {
 			await revokeQuietly(refresh);
 		}
-		// TODO: desregistrar o aparelho do push antes de limpar a sessão (Fase 10 do `TODO.md`).
 		await discardLocalSession();
 		setStatus("signed-out");
 	};
