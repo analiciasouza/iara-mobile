@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { Colors, type ColorToken } from "@/constants/theme";
+import Bell from "lucide-react-native/icons/bell";
+
+import { Colors, type ColorToken, TextStyles } from "@/constants/theme";
 
 import { Button, type ButtonVariant } from "./button";
 
@@ -164,6 +166,49 @@ describe("Button", () => {
 
 		expect(button).toBeDisabled();
 		expect(onPress).not.toHaveBeenCalled();
+	});
+
+	it("shows no icon unless one is given", async () => {
+		await render(<Button label="Entrar" onPress={jest.fn()} />);
+
+		expect(screen.getByRole("button").children).toEqual([
+			screen.getByText("Entrar"),
+		]);
+	});
+
+	it.each(VARIANTS)(
+		"shows the icon before the label of the $variant variant, in the label color",
+		async ({ variant, contentColor }) => {
+			await render(
+				<Button
+					label="Permitir Notificações"
+					variant={variant}
+					icon={Bell}
+					onPress={jest.fn()}
+				/>,
+			);
+
+			const button = screen.getByRole("button", {
+				name: "Permitir Notificações",
+			});
+			const [icon, label] = button.children;
+			expect(label).toBe(screen.getByText("Permitir Notificações"));
+			expect(icon).toHaveProp("stroke", Colors[contentColor]);
+			expect(icon).toHaveStyle({
+				width: TextStyles.button.lineHeight,
+				height: TextStyles.button.lineHeight,
+			});
+		},
+	);
+
+	it("hides the icon with the label while loading", async () => {
+		await render(
+			<Button label="Entrar" icon={Bell} onPress={jest.fn()} loading />,
+		);
+
+		const button = screen.getByRole("button", { name: "Entrar" });
+		expect(button.children).toHaveLength(1);
+		expect(progressIndicatorOf(button)?.type).toBe(PROGRESS_INDICATOR_HOST);
 	});
 
 	it.each(VARIANTS)(

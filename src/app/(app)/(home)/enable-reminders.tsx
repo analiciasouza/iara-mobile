@@ -1,11 +1,12 @@
 import AlarmClock from "lucide-react-native/icons/alarm-clock";
+import Bell from "lucide-react-native/icons/bell";
 import BellDot from "lucide-react-native/icons/bell-dot";
-import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import Moon from "lucide-react-native/icons/moon";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
 import { CurvedHeader } from "@/components/curved-header";
+import { CalendarPen } from "@/components/icons/calendar-pen";
 import { ReminderBenefit } from "@/components/reminder-benefit";
 import { Screen } from "@/components/screen";
 import { Button } from "@/components/ui/button";
@@ -24,8 +25,7 @@ const BENEFITS = [
 			"Avisos calibrados para atividades com horário fixo de aplicação e correção.",
 	},
 	{
-		// TODO: no design o ícone é um calendário com lápis, que o Lucide 1.53 não tem.
-		icon: CalendarClock,
+		icon: CalendarPen,
 		title: "Avisos prévios de planejamento",
 		description:
 			"Antecipe planos de aula e submissões pendentes sem correria de última hora.",
@@ -85,15 +85,16 @@ export default function EnableRemindersScreen() {
 					))}
 				</View>
 				<View className="gap-two">
-					{/* TODO: no design o botão tem o ícone de sino; o `Button` não tem ícone. */}
 					<Button
 						label="Permitir Notificações"
+						icon={Bell}
 						onPress={allowNotifications}
 						loading={isEnabling}
 					/>
 					<TextLink
 						label="Agora Não (Lembrar mais tarde)"
 						role="button"
+						tone="neutral"
 						centered
 						disabled={isEnabling}
 						onPress={remindLater}

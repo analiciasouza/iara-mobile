@@ -1,10 +1,13 @@
-import type { LucideIcon } from "lucide-react-native";
+import type { ComponentType } from "react";
 import { Text, View } from "react-native";
 
 import { Colors, TextStyles } from "@/constants/theme";
 
+// Aceita os ícones do Lucide e os desenhados no projeto, como `CalendarPen`.
+type BenefitIcon = ComponentType<{ size?: number; color?: string }>;
+
 type ReminderBenefitProps = {
-	icon: LucideIcon;
+	icon: BenefitIcon;
 	title: string;
 	description: string;
 };

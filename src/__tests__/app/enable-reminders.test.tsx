@@ -10,6 +10,7 @@ import {
 } from "expo-router/testing-library";
 
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
+import { Colors } from "@/constants/theme";
 import { queryClient } from "@/lib/query-client";
 import { REMINDERS_SNOOZE_DAYS } from "@/push/reminders-prompt";
 import { serveActivities } from "@/test-support/activity-fixtures";
@@ -205,6 +206,19 @@ describe("enable reminders screen", () => {
 			expect(
 				screen.getByRole("button", { name: LATER_LABEL }),
 			).toBeOnTheScreen();
+		});
+
+		it("draws the bell before Permitir Notificações and Agora Não in gray, as in the design", async () => {
+			await openScreenFromHome();
+
+			const [bell, allowText] = screen.getByRole("button", {
+				name: ALLOW_LABEL,
+			}).children;
+			expect(allowText).toBe(screen.getByText(ALLOW_LABEL));
+			expect(bell).toHaveProp("stroke", Colors["on-primary"]);
+			expect(String(screen.getByText(LATER_LABEL).props.className)).toContain(
+				"text-neutral",
+			);
 		});
 
 		it("does not ask for the permission before the person chooses", async () => {
