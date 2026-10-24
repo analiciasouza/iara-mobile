@@ -1,5 +1,7 @@
 import type { UtcWindow } from "@/lib/dates";
 
+import type { LessonPlanListFilters } from "./lesson-plans";
+
 // Toda chave de cache do app nasce aqui: chave escrita na tela é cache que a mutação não invalida.
 // As chaves de detalhe começam pela chave da lista para a invalidação da lista alcançar os dois.
 export const queryKeys = {
@@ -24,6 +26,12 @@ export const queryKeys = {
 	// A lista é uma busca só, que acumula as páginas já pedidas: por isso a página não entra na
 	// chave. O segmento fixo a separa de quem usar `lessonPlans` para outra leitura da lista.
 	lessonPlansList: ["lesson-plans", "list"] as const,
+	// Lista com busca por título ou filtro por disciplina: cada combinação tem o próprio cache, sob
+	// o prefixo da lista, para a invalidação da lista alcançar todas. Sem filtro, é a lista inteira.
+	lessonPlansListWith: ({ search, subject }: LessonPlanListFilters) =>
+		search || subject
+			? (["lesson-plans", "list", search ?? null, subject ?? null] as const)
+			: (["lesson-plans", "list"] as const),
 	// Todos os planos, de todas as páginas, para quem precisa da lista completa: as opções de
 	// vínculo da aula e o título do plano vinculado.
 	lessonPlansAll: ["lesson-plans", "all"] as const,

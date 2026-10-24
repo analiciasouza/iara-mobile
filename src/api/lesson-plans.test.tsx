@@ -12,9 +12,12 @@ import {
 import type { ReactNode } from "react";
 
 import {
+	deferred,
 	errorResponse,
 	type FakeApi,
+	type FakeApiResponse,
 	installFakeApi,
+	queryParamsOf,
 } from "@/test-support/fake-api";
 import {
 	BRAZIL_EMPIRE,
@@ -29,18 +32,41 @@ import {
 
 import { bindApiAuth } from "./client";
 import {
+	createLessonPlan,
 	deleteLessonPlan,
 	fetchAllLessonPlans,
+	fetchLessonPlan,
 	fetchLessonPlansPage,
-	findCachedLessonPlan,
+	type LessonPlan,
+	type LessonPlanAnswers,
 	type LessonPlanPage,
+	retryLessonPlan,
 	useAllLessonPlans,
+	useCreateLessonPlan,
 	useDeleteLessonPlan,
+	useLessonPlan,
 	useLessonPlans,
+	useRetryLessonPlan,
 } from "./lesson-plans";
 import { queryKeys } from "./query-keys";
 
 const ACCESS_TOKEN = "access-token";
+const LESSON_PLANS_PATH = "/lesson-plans/";
+const ANSWERS: LessonPlanAnswers = {
+	title: "A Célula Viva e suas Organelas",
+	subject: "Biologia",
+	grade: "1º ano Ensino Médio",
+	topic: "Organelas celulares",
+};
+const CREATED_PLAN: LessonPlan = {
+	...BRAZIL_EMPIRE,
+	...ANSWERS,
+	id: "dd000000-0000-4000-8000-0000000000aa",
+};
+
+function retryPath(planId: string): string {
+	return `${lessonPlanPath(planId)}retry/`;
+}
 
 // Sem coleta de cache: o temporizador dela seguraria o Jest aberto depois do último teste.
 function newQueryClient() {
@@ -320,39 +346,316 @@ describe("lesson plans api", () => {
 		});
 	});
 
-	describe("findCachedLessonPlan", () => {
-		it("finds a plan in any loaded page of the list", async () => {
-			api.on("GET", lessonPlansPagePath(1), () => ({
-				status: 200,
-				body: lessonPlansPage([COLD_WAR], { count: 2, nextPage: 2 }),
-			}));
-			api.on("GET", lessonPlansPagePath(2), () => ({
-				status: 200,
-				body: lessonPlansPage([VARGAS_ERA], { count: 2 }),
-			}));
-			const { result } = await renderLessonPlans();
-			await act(async () => {
-				void result.current.fetchNextPage();
+	describe("filtered list", () => {
+		// O backend de mentira filtra como o real: parte do título e disciplina inteira, sem
+		// diferenciar maiúsculas.
+		function serveFilteredPlans(plans: LessonPlan[]) {
+			api.onAnyQuery("GET", "/lesson-plans/", (request) => {
+				const { search = "", subject = "" } = queryParamsOf(request);
+				const matching = plans.filter(
+					(plan) =>
+						plan.title.toLowerCase().includes(search.toLowerCase()) &&
+						(subject === "" ||
+							plan.subject.toLowerCase() === subject.toLowerCase()),
+				);
+				return { status: 200, body: lessonPlansPage(matching) };
 			});
+		}
+
+		function sentQueries() {
+			return api.requestsToAnyQuery("GET", "/lesson-plans/").map(queryParamsOf);
+		}
+
+		it("sends the search and the subject to the API, with the page", async () => {
+			serveFilteredPlans([COLD_WAR]);
+
+			await fetchLessonPlansPage(2, { search: "guerra", subject: "História" });
+
+			expect(sentQueries()).toEqual([
+				{ page: "2", search: "guerra", subject: "História" },
+			]);
+		});
+
+		it("does not send an empty or blank search, nor an empty subject", async () => {
+			serveFilteredPlans([COLD_WAR]);
+
+			await fetchLessonPlansPage(1, { search: "   ", subject: "" });
+
+			expect(sentQueries()).toEqual([{ page: "1" }]);
+		});
+
+		it("sends the search without the spaces around it", async () => {
+			serveFilteredPlans([COLD_WAR]);
+
+			await fetchLessonPlansPage(1, { search: "  guerra " });
+
+			expect(sentQueries()).toEqual([{ page: "1", search: "guerra" }]);
+		});
+
+		it("shows what the API found, under a key of its own inside the list key", async () => {
+			serveFilteredPlans([COLD_WAR, ETHICS, VARGAS_ERA]);
+
+			const { result } = await renderHook(
+				() => useLessonPlans({ subject: "História" }),
+				{ wrapper: providerOf(queryClient) },
+			);
 
 			await waitFor(() =>
-				expect(findCachedLessonPlan(queryClient, VARGAS_ERA.id)).toEqual(
-					VARGAS_ERA,
+				expect(
+					result.current.data?.pages.flatMap((page) => page.results),
+				).toEqual([VARGAS_ERA]),
+			);
+			expect(
+				queryClient.getQueryData(
+					queryKeys.lessonPlansListWith({ subject: "História" }),
 				),
+			).toBeDefined();
+			expect(cachedList()).toBeUndefined();
+		});
+
+		it("keeps the previous plans on the screen while a new filter is on its way", async () => {
+			serveFilteredPlans([COLD_WAR, VARGAS_ERA]);
+			const searchGate = deferred<FakeApiResponse>();
+			const { result, rerender } = await renderHook(
+				({ search }: { search: string }) => useLessonPlans({ search }),
+				{
+					wrapper: providerOf(queryClient),
+					initialProps: { search: "" },
+				},
+			);
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			api.onAnyQuery("GET", "/lesson-plans/", () => searchGate.promise);
+
+			await rerender({ search: "guerra" });
+
+			expect(
+				result.current.data?.pages.flatMap((page) => page.results),
+			).toEqual([COLD_WAR, VARGAS_ERA]);
+			expect(result.current.isPlaceholderData).toBe(true);
+			await act(async () =>
+				searchGate.resolve({
+					status: 200,
+					body: lessonPlansPage([COLD_WAR]),
+				}),
+			);
+			await waitFor(() =>
+				expect(
+					result.current.data?.pages.flatMap((page) => page.results),
+				).toEqual([COLD_WAR]),
+			);
+		});
+	});
+
+	describe("fetchLessonPlan", () => {
+		it("asks for the plan by its id with the session token", async () => {
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: COLD_WAR,
+			}));
+
+			await expect(fetchLessonPlan(COLD_WAR.id)).resolves.toEqual(COLD_WAR);
+			expect(
+				api.requestsTo("GET", lessonPlanPath(COLD_WAR.id))[0].authorization,
+			).toBe(`Bearer ${ACCESS_TOKEN}`);
+		});
+
+		it("rejects when the plan does not exist", async () => {
+			api.on("GET", lessonPlanPath("missing"), () =>
+				errorResponse(404, "NOT_FOUND", "Plano não encontrado."),
+			);
+
+			await expect(fetchLessonPlan("missing")).rejects.toMatchObject({
+				code: "NOT_FOUND",
+			});
+		});
+	});
+
+	describe("createLessonPlan", () => {
+		it("sends only the four answers and resolves with the plan accepted in PENDING", async () => {
+			api.on("POST", LESSON_PLANS_PATH, () => ({
+				status: 202,
+				body: CREATED_PLAN,
+			}));
+			const answersWithExtras = {
+				...ANSWERS,
+				duration_minutes: 90,
+				notes: "não enviar",
+			};
+
+			await expect(createLessonPlan(answersWithExtras)).resolves.toEqual(
+				CREATED_PLAN,
+			);
+			expect(api.requestsTo("POST", LESSON_PLANS_PATH)[0].body).toEqual(
+				ANSWERS,
 			);
 		});
 
-		it("finds nothing for a plan that is not in the list", async () => {
-			serveLessonPlans(api, [COLD_WAR]);
-			await renderLessonPlans();
+		it("rejects with the VALIDATION details of the API", async () => {
+			api.on("POST", LESSON_PLANS_PATH, () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					title: ["Informe o título."],
+				}),
+			);
 
+			await expect(createLessonPlan(ANSWERS)).rejects.toMatchObject({
+				code: "VALIDATION",
+				details: { title: ["Informe o título."] },
+			});
+		});
+	});
+
+	describe("retryLessonPlan", () => {
+		it("sends the retry of the plan, without a body, and resolves with the plan in PENDING", async () => {
+			const retried = { ...VARGAS_ERA, status: "PENDING", error_message: "" };
+			api.on("POST", retryPath(VARGAS_ERA.id), () => ({
+				status: 200,
+				body: retried,
+			}));
+
+			await expect(retryLessonPlan(VARGAS_ERA.id)).resolves.toEqual(retried);
+			expect(api.requestsTo("POST", retryPath(VARGAS_ERA.id))[0].body).toBe(
+				undefined,
+			);
+		});
+	});
+
+	describe("useCreateLessonPlan", () => {
+		async function renderListAndCreation() {
+			const rendered = await renderHook(
+				() => ({
+					list: useListUnderTest(),
+					all: useAllLessonPlans(),
+					creation: useCreateLessonPlan(),
+				}),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => {
+				expect(rendered.result.current.list.isSuccess).toBe(true);
+				expect(rendered.result.current.all.isSuccess).toBe(true);
+			});
+			return rendered;
+		}
+
+		it("caches the created plan for its detail and shows it in the lists", async () => {
+			serveLessonPlans(api, [COLD_WAR]);
+			api.on("POST", LESSON_PLANS_PATH, () => {
+				serveLessonPlans(api, [CREATED_PLAN, COLD_WAR]);
+				return { status: 202, body: CREATED_PLAN };
+			});
+			const { result } = await renderListAndCreation();
+
+			await act(async () => {
+				result.current.creation.mutate(ANSWERS);
+			});
+
+			await waitFor(() =>
+				expect(result.current.list.titles).toEqual([
+					CREATED_PLAN.title,
+					COLD_WAR.title,
+				]),
+			);
+			await waitFor(() =>
+				expect(result.current.all.data).toEqual([CREATED_PLAN, COLD_WAR]),
+			);
 			expect(
-				findCachedLessonPlan(queryClient, BRAZIL_EMPIRE.id),
-			).toBeUndefined();
+				queryClient.getQueryData(queryKeys.lessonPlan(CREATED_PLAN.id)),
+			).toEqual(CREATED_PLAN);
+			expect(
+				queryClient.getQueryState(queryKeys.lessonPlan(CREATED_PLAN.id))
+					?.isInvalidated,
+			).toBe(false);
 		});
 
-		it("finds nothing when the list was never loaded", () => {
-			expect(findCachedLessonPlan(queryClient, COLD_WAR.id)).toBeUndefined();
+		it("exposes the error and never sends the plan again by itself", async () => {
+			serveLessonPlans(api, [COLD_WAR]);
+			api.on("POST", LESSON_PLANS_PATH, () =>
+				errorResponse(429, "RATE_LIMITED", "Limite diário atingido."),
+			);
+			const { result } = await renderListAndCreation();
+
+			await act(async () => {
+				result.current.creation.mutate(ANSWERS);
+			});
+
+			await waitFor(() =>
+				expect(result.current.creation.error).toMatchObject({
+					code: "RATE_LIMITED",
+				}),
+			);
+			expect(api.requestsTo("POST", LESSON_PLANS_PATH)).toHaveLength(1);
+			expect(listRequests()).toHaveLength(2);
+		});
+	});
+
+	describe("useLessonPlan", () => {
+		it("fetches the plan from the API under its detail key", async () => {
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: COLD_WAR,
+			}));
+
+			const { result } = await renderHook(() => useLessonPlan(COLD_WAR.id), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.data).toEqual(COLD_WAR));
+			expect(result.current.isTakingTooLong).toBe(false);
+			expect(
+				queryClient.getQueryData(queryKeys.lessonPlan(COLD_WAR.id)),
+			).toEqual(COLD_WAR);
+		});
+	});
+
+	describe("useRetryLessonPlan", () => {
+		const RETRIED_PLAN: LessonPlan = {
+			...VARGAS_ERA,
+			status: "PENDING",
+			error_message: "",
+		};
+
+		it("caches the plan again in PENDING and updates the lists", async () => {
+			serveLessonPlans(api, [VARGAS_ERA]);
+			api.on("POST", retryPath(VARGAS_ERA.id), () => {
+				serveLessonPlans(api, [RETRIED_PLAN]);
+				return { status: 200, body: RETRIED_PLAN };
+			});
+			queryClient.setQueryData(queryKeys.lessonPlan(VARGAS_ERA.id), VARGAS_ERA);
+			const { result } = await renderHook(
+				() => ({ list: useListUnderTest(), retry: useRetryLessonPlan() }),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+			await act(async () => {
+				result.current.retry.mutate(VARGAS_ERA.id);
+			});
+
+			await waitFor(() => expect(result.current.retry.isSuccess).toBe(true));
+			expect(
+				queryClient.getQueryData(queryKeys.lessonPlan(VARGAS_ERA.id)),
+			).toEqual(RETRIED_PLAN);
+			await waitFor(() => expect(listRequests()).toHaveLength(2));
+		});
+
+		it("exposes the error and keeps the cached plan", async () => {
+			api.on("POST", retryPath(VARGAS_ERA.id), () =>
+				errorResponse(500, "INTERNAL_ERROR", "Erro interno."),
+			);
+			queryClient.setQueryData(queryKeys.lessonPlan(VARGAS_ERA.id), VARGAS_ERA);
+			const { result } = await renderHook(() => useRetryLessonPlan(), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await act(async () => {
+				result.current.mutate(VARGAS_ERA.id);
+			});
+
+			await waitFor(() =>
+				expect(result.current.error).toMatchObject({ code: "INTERNAL_ERROR" }),
+			);
+			expect(
+				queryClient.getQueryData(queryKeys.lessonPlan(VARGAS_ERA.id)),
+			).toEqual(VARGAS_ERA);
 		});
 	});
 

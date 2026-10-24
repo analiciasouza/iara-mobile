@@ -12,7 +12,6 @@ import {
 	screen,
 } from "expo-router/testing-library";
 
-import { ApiError } from "@/api/client";
 import type { LessonPlan, LessonPlanPage } from "@/api/lesson-plans";
 import { queryKeys } from "@/api/query-keys";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
@@ -28,32 +27,44 @@ import {
 import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
 import { queryClient } from "@/lib/query-client";
 import {
-	mockedLessonPlanBackend,
-	SIMULATED_COMPLETED_AFTER_MS,
-	SIMULATED_RESPONSE_DELAY_MS,
-} from "@/mocks/lesson-plans";
-import { type FakeApi, installFakeApi } from "@/test-support/fake-api";
+	deferred,
+	errorResponse,
+	type FakeApi,
+	type FakeApiResponse,
+	installFakeApi,
+} from "@/test-support/fake-api";
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
 	lessonPlanPath,
 	lessonPlansPage,
+	lessonPlansPagePath,
 	serveLessonPlans,
 	VARGAS_ERA,
 } from "@/test-support/lesson-plan-fixtures";
 
 const APP_DIRECTORY = "./src/app";
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
-const SAMPLE_NOTICE =
-	"Conteúdo de exemplo: a geração pela IARA ainda não está integrada ao aplicativo.";
 const NOT_FOUND_MESSAGE =
 	"Não encontramos este item. Ele pode ter sido removido.";
 const RETRY_FAILED_MESSAGE = "Não foi possível tentar de novo agora.";
 const UNKNOWN_ID = "dd000000-0000-4000-8000-00000000ffff";
 const LISTED_PLANS = [COLD_WAR, VARGAS_ERA, BRAZIL_EMPIRE];
+const SAMPLE_NOTICE = /Conteúdo de exemplo/;
+const RETRIED_PLAN: LessonPlan = {
+	...VARGAS_ERA,
+	status: "PENDING",
+	error_message: "",
+};
+const COMPLETED_AFTER_RETRY: LessonPlan = {
+	...VARGAS_ERA,
+	status: "COMPLETED",
+	error_message: "",
+	content: COLD_WAR.content,
+};
 
-// O relógio é falso: a resposta simulada, o intervalo de consulta e o prazo de desistência só
-// andam quando o teste avança o tempo.
+// O relógio é falso: o intervalo de consulta e o prazo de desistência só andam quando o teste
+// avança o tempo.
 async function advanceTime(milliseconds: number) {
 	await act(async () => {
 		await jest.advanceTimersByTimeAsync(milliseconds);
@@ -67,14 +78,14 @@ async function openPlan(planId: string) {
 		initialUrl: `/lesson-plans/${planId}`,
 	});
 	await router;
-	// A sessão é lida do aparelho antes de qualquer tela aparecer.
+	// A sessão é lida do aparelho, e a resposta da API chega, sem o relógio andar.
+	await advanceTime(0);
 	await advanceTime(0);
 	return { router };
 }
 
 async function openLoadedPlan(plan: LessonPlan) {
 	const opened = await openPlan(plan.id);
-	await advanceTime(SIMULATED_RESPONSE_DELAY_MS);
 	expect(screen.getByRole("header", { name: plan.title })).toBeOnTheScreen();
 	return opened;
 }
@@ -83,8 +94,24 @@ function button(name: string) {
 	return screen.getByRole("button", { name });
 }
 
-describe("lesson plan detail screen (mocked generation)", () => {
+function retryPath(planId: string) {
+	return `${lessonPlanPath(planId)}retry/`;
+}
+
+describe("lesson plan detail screen", () => {
 	let api: FakeApi;
+
+	function servePlan(plan: LessonPlan) {
+		api.on("GET", lessonPlanPath(plan.id), () => ({ status: 200, body: plan }));
+	}
+
+	function detailRequests(plan: LessonPlan) {
+		return api.requestsTo("GET", lessonPlanPath(plan.id));
+	}
+
+	function retryRequests(plan: LessonPlan) {
+		return api.requestsTo("POST", retryPath(plan.id));
+	}
 
 	// O que a lista de planos, por baixo do detalhe na pilha, já tem em cache.
 	function cacheList(plans: LessonPlan[]) {
@@ -108,6 +135,12 @@ describe("lesson plan detail screen (mocked generation)", () => {
 	beforeEach(async () => {
 		api = installFakeApi();
 		serveLessonPlans(api, LISTED_PLANS);
+		for (const plan of LISTED_PLANS) {
+			servePlan(plan);
+		}
+		api.on("GET", lessonPlanPath(UNKNOWN_ID), () =>
+			errorResponse(404, "NOT_FOUND", NOT_FOUND_MESSAGE),
+		);
 		cacheList(LISTED_PLANS);
 		await saveTokenPair(TOKEN_PAIR);
 		jest.useFakeTimers();
@@ -118,23 +151,17 @@ describe("lesson plan detail screen (mocked generation)", () => {
 		// Uma consulta ainda a caminho é encerrada antes de o cache ser limpo, senão ela deixa um
 		// temporizador de descarte pendurado e o Jest não termina.
 		await queryClient.cancelQueries();
-		jest.restoreAllMocks();
 		jest.useRealTimers();
 		queryClient.clear();
 		onlineManager.setOnline(true);
 		await clearTokenPair();
 		await AsyncStorage.clear();
-		// O detalhe é mockado: o plano nunca é consultado nem reenviado na API.
-		for (const { id } of LISTED_PLANS) {
-			expect(api.requestsTo("GET", lessonPlanPath(id))).toHaveLength(0);
-			expect(
-				api.requestsTo("POST", `${lessonPlanPath(id)}retry/`),
-			).toHaveLength(0);
-		}
 	});
 
 	describe("loading", () => {
-		it("announces the loading until the plan arrives", async () => {
+		it("announces the loading until the plan arrives from the API", async () => {
+			const planGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => planGate.promise);
 			await openPlan(COLD_WAR.id);
 
 			expect(
@@ -142,43 +169,69 @@ describe("lesson plan detail screen (mocked generation)", () => {
 			).toBeOnTheScreen();
 			expect(screen.queryByRole("header", { name: COLD_WAR.title })).toBeNull();
 
-			await advanceTime(SIMULATED_RESPONSE_DELAY_MS);
+			await act(async () => planGate.resolve({ status: 200, body: COLD_WAR }));
+			await advanceTime(0);
 
 			expect(
 				screen.getByRole("header", { name: COLD_WAR.title }),
 			).toBeOnTheScreen();
 			expect(screen.queryByRole("progressbar")).toBeNull();
+			expect(detailRequests(COLD_WAR)).toHaveLength(1);
 		});
 	});
 
-	describe("completed plan of the list", () => {
-		it("shows the data of the card and the status in text", async () => {
+	describe("completed plan", () => {
+		it("shows the data of the plan and the status in text", async () => {
 			await openLoadedPlan(COLD_WAR);
 
 			expect(screen.getByText("Sociologia • Ensino Médio")).toBeOnTheScreen();
 			expect(screen.getByText("Concluído 100%")).toBeOnTheScreen();
 		});
 
-		it("shows the example content, saying that it is an example", async () => {
+		it("shows the content of the API in its four sections, without an example notice", async () => {
 			await openLoadedPlan(COLD_WAR);
 
-			expect(screen.getByText(SAMPLE_NOTICE)).toBeOnTheScreen();
+			for (const section of [
+				"Objetivos",
+				"Desenvolvimento",
+				"Recursos",
+				"Avaliação",
+			]) {
+				expect(screen.getByRole("header", { name: section })).toBeOnTheScreen();
+			}
 			expect(
-				screen.getByRole("header", { name: "Objetivos de aprendizagem" }),
+				screen.getByText("Compreender a bipolaridade do pós-guerra"),
 			).toBeOnTheScreen();
+			expect(screen.getByText("Abertura")).toBeOnTheScreen();
+			expect(screen.getByText("10 min")).toBeOnTheScreen();
+			expect(screen.getByText("Mapa-múndi de 1960")).toBeOnTheScreen();
 			expect(
-				screen.getByRole("header", { name: "Avaliação" }),
+				screen.getByText("Debate em grupos sobre a corrida armamentista."),
 			).toBeOnTheScreen();
+			expect(screen.queryByText(SAMPLE_NOTICE)).toBeNull();
 		});
 
-		it("offers no generation action for a plan that is ready", async () => {
+		it("shows only the header of a completed plan that came without content", async () => {
+			const withoutContent = { ...COLD_WAR, content: null };
+			servePlan(withoutContent);
+			await openLoadedPlan(withoutContent);
+
+			expect(screen.getByText("Concluído 100%")).toBeOnTheScreen();
+			expect(screen.queryByRole("header", { name: "Objetivos" })).toBeNull();
+			expect(screen.queryByText(GENERATING_MESSAGE)).toBeNull();
+		});
+
+		it("offers no generation action and asks nothing more for a plan that is ready", async () => {
 			await openLoadedPlan(COLD_WAR);
+
+			await advanceTime(10 * POLLING_INTERVAL_MS);
 
 			expect(
 				screen.queryByRole("button", { name: "Tentar novamente" }),
 			).toBeNull();
 			expect(screen.queryByRole("button", { name: "Atualizar" })).toBeNull();
 			expect(screen.queryByText(GENERATING_MESSAGE)).toBeNull();
+			expect(detailRequests(COLD_WAR)).toHaveLength(1);
 		});
 	});
 
@@ -188,47 +241,86 @@ describe("lesson plan detail screen (mocked generation)", () => {
 
 			expect(screen.getByText("Em Andamento 40%")).toBeOnTheScreen();
 			expect(screen.getByText(GENERATING_MESSAGE)).toBeOnTheScreen();
-			expect(screen.queryByText(SAMPLE_NOTICE)).toBeNull();
+			expect(screen.queryByRole("header", { name: "Objetivos" })).toBeNull();
 		});
 
-		it("asks for the status again every 3 seconds", async () => {
-			const retrieve = jest.spyOn(mockedLessonPlanBackend, "retrieve");
+		it("asks the API for the status again every 3 seconds", async () => {
 			await openLoadedPlan(BRAZIL_EMPIRE);
-			expect(retrieve).toHaveBeenCalledTimes(1);
+			expect(detailRequests(BRAZIL_EMPIRE)).toHaveLength(1);
 
 			await advanceTime(POLLING_INTERVAL_MS);
-			expect(retrieve).toHaveBeenCalledTimes(2);
+			expect(detailRequests(BRAZIL_EMPIRE)).toHaveLength(2);
 
-			// O intervalo recomeça quando a resposta chega.
-			await advanceTime(SIMULATED_RESPONSE_DELAY_MS + POLLING_INTERVAL_MS);
-			expect(retrieve).toHaveBeenCalledTimes(3);
+			await advanceTime(POLLING_INTERVAL_MS);
+			expect(detailRequests(BRAZIL_EMPIRE)).toHaveLength(3);
+		});
+
+		it("shows the content as soon as the API says the plan is completed, and stops asking", async () => {
+			await openLoadedPlan(BRAZIL_EMPIRE);
+			servePlan({
+				...BRAZIL_EMPIRE,
+				status: "COMPLETED",
+				content: COLD_WAR.content,
+			});
+
+			await advanceTime(POLLING_INTERVAL_MS);
+
+			expect(screen.getByText("Concluído 100%")).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: "Objetivos" }),
+			).toBeOnTheScreen();
+			const requestsWhenCompleted = detailRequests(BRAZIL_EMPIRE).length;
+			await advanceTime(10 * POLLING_INTERVAL_MS);
+			expect(detailRequests(BRAZIL_EMPIRE)).toHaveLength(requestsWhenCompleted);
+		});
+
+		it("shows the error of the plan when the generation fails while it is followed", async () => {
+			await openLoadedPlan(BRAZIL_EMPIRE);
+			servePlan({
+				...BRAZIL_EMPIRE,
+				status: "FAILED",
+				error_message: VARGAS_ERA.error_message,
+			});
+
+			await advanceTime(POLLING_INTERVAL_MS);
+
+			expect(screen.getByText("Erro ao Processar")).toBeOnTheScreen();
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				VARGAS_ERA.error_message,
+			);
+			expect(button("Tentar novamente")).toBeEnabled();
 		});
 
 		it("gives up after about 3 minutes, changing the message and offering the reload", async () => {
-			const retrieve = jest.spyOn(mockedLessonPlanBackend, "retrieve");
 			await openLoadedPlan(BRAZIL_EMPIRE);
 
 			await advanceTime(POLLING_GIVE_UP_AFTER_MS);
-			const callsAtTheLimit = retrieve.mock.calls.length;
+			const requestsAtTheLimit = detailRequests(BRAZIL_EMPIRE).length;
 			await advanceTime(10 * POLLING_INTERVAL_MS);
 
 			expect(screen.getByText(TAKING_TOO_LONG_MESSAGE)).toBeOnTheScreen();
 			expect(screen.queryByText(GENERATING_MESSAGE)).toBeNull();
 			expect(button("Atualizar")).toBeEnabled();
-			expect(retrieve).toHaveBeenCalledTimes(callsAtTheLimit);
+			expect(detailRequests(BRAZIL_EMPIRE)).toHaveLength(requestsAtTheLimit);
 		});
 
 		it("asks once more when Atualizar is pressed, showing progress meanwhile", async () => {
-			const retrieve = jest.spyOn(mockedLessonPlanBackend, "retrieve");
 			await openLoadedPlan(BRAZIL_EMPIRE);
 			await advanceTime(POLLING_GIVE_UP_AFTER_MS + POLLING_INTERVAL_MS);
-			const callsAtTheLimit = retrieve.mock.calls.length;
+			const requestsAtTheLimit = detailRequests(BRAZIL_EMPIRE).length;
+			const reloadGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonPlanPath(BRAZIL_EMPIRE.id), () => reloadGate.promise);
 
 			await fireEvent.press(button("Atualizar"));
 			expect(button("Atualizar")).toBeDisabled();
-			await advanceTime(SIMULATED_RESPONSE_DELAY_MS);
+			await act(async () =>
+				reloadGate.resolve({ status: 200, body: BRAZIL_EMPIRE }),
+			);
+			await advanceTime(0);
 
-			expect(retrieve).toHaveBeenCalledTimes(callsAtTheLimit + 1);
+			expect(detailRequests(BRAZIL_EMPIRE)).toHaveLength(
+				requestsAtTheLimit + 1,
+			);
 			expect(button("Atualizar")).toBeEnabled();
 			expect(screen.getByText(TAKING_TOO_LONG_MESSAGE)).toBeOnTheScreen();
 		});
@@ -243,38 +335,60 @@ describe("lesson plan detail screen (mocked generation)", () => {
 				VARGAS_ERA.error_message,
 			);
 			expect(button("Tentar novamente")).toBeEnabled();
-			expect(screen.queryByText(SAMPLE_NOTICE)).toBeNull();
+			expect(retryRequests(VARGAS_ERA)).toHaveLength(0);
 		});
 
 		it("restarts the generation from Tentar novamente and follows it to the content", async () => {
-			// O backend de mentira guarda na memória o plano que ele passa a gerar: o id próprio
-			// impede que o plano reenviado aqui apareça em geração nos outros testes.
-			const failedPlan = { ...VARGAS_ERA, id: "retried-on-the-detail-screen" };
-			cacheList([failedPlan]);
-			await openLoadedPlan(failedPlan);
+			const retryGate = deferred<FakeApiResponse>();
+			api.on("POST", retryPath(VARGAS_ERA.id), () => retryGate.promise);
+			await openLoadedPlan(VARGAS_ERA);
 
 			await fireEvent.press(button("Tentar novamente"));
 			expect(button("Tentar novamente")).toBeDisabled();
-			await advanceTime(SIMULATED_RESPONSE_DELAY_MS);
+			servePlan(RETRIED_PLAN);
+			await act(async () =>
+				retryGate.resolve({ status: 200, body: RETRIED_PLAN }),
+			);
+			await advanceTime(0);
 
+			expect(retryRequests(VARGAS_ERA)).toHaveLength(1);
 			expect(screen.getByText("Em Andamento 40%")).toBeOnTheScreen();
 			expect(screen.getByText(GENERATING_MESSAGE)).toBeOnTheScreen();
 			expect(screen.queryByRole("alert")).toBeNull();
 
-			await advanceTime(SIMULATED_COMPLETED_AFTER_MS + POLLING_INTERVAL_MS);
+			servePlan(COMPLETED_AFTER_RETRY);
+			await advanceTime(POLLING_INTERVAL_MS);
 
 			expect(screen.getByText("Concluído 100%")).toBeOnTheScreen();
-			expect(screen.getByText(SAMPLE_NOTICE)).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: "Objetivos" }),
+			).toBeOnTheScreen();
+		});
+
+		it("updates the list under it with the plan in generation again", async () => {
+			api.on("POST", retryPath(VARGAS_ERA.id), () => ({
+				status: 200,
+				body: RETRIED_PLAN,
+			}));
+			await openLoadedPlan(VARGAS_ERA);
+			const listRequestsBefore = api.requestsTo(
+				"GET",
+				lessonPlansPagePath(),
+			).length;
+			serveLessonPlans(api, [COLD_WAR, RETRIED_PLAN, BRAZIL_EMPIRE]);
+
+			await fireEvent.press(button("Tentar novamente"));
+			await advanceTime(0);
+			await advanceTime(0);
+
+			expect(api.requestsTo("GET", lessonPlansPagePath())).toHaveLength(
+				listRequestsBefore + 1,
+			);
 		});
 
 		it("explains when the new attempt fails and keeps the retry button", async () => {
-			jest.spyOn(mockedLessonPlanBackend, "retry").mockRejectedValue(
-				new ApiError({
-					code: "INTERNAL_ERROR",
-					request: "POST /lesson-plans/{id}/retry/",
-					status: 500,
-					userMessage: RETRY_FAILED_MESSAGE,
-				}),
+			api.on("POST", retryPath(VARGAS_ERA.id), () =>
+				errorResponse(500, "INTERNAL_ERROR", RETRY_FAILED_MESSAGE),
 			);
 			await openLoadedPlan(VARGAS_ERA);
 
@@ -284,13 +398,24 @@ describe("lesson plan detail screen (mocked generation)", () => {
 			expect(screen.getByText(RETRY_FAILED_MESSAGE)).toBeOnTheScreen();
 			expect(screen.getByText(VARGAS_ERA.error_message)).toBeOnTheScreen();
 			expect(button("Tentar novamente")).toBeEnabled();
+			expect(retryRequests(VARGAS_ERA)).toHaveLength(1);
+		});
+
+		it("says there is no connection when the new attempt cannot reach the API", async () => {
+			api.failNetwork("POST", retryPath(VARGAS_ERA.id));
+			await openLoadedPlan(VARGAS_ERA);
+
+			await fireEvent.press(button("Tentar novamente"));
+			await advanceTime(0);
+
+			expect(screen.getByText(OFFLINE_MESSAGE)).toBeOnTheScreen();
+			expect(button("Tentar novamente")).toBeEnabled();
 		});
 	});
 
 	describe("plan that does not exist", () => {
 		it("says that the plan was not found, with a way out", async () => {
 			await openPlan(UNKNOWN_ID);
-			await advanceTime(SIMULATED_RESPONSE_DELAY_MS);
 
 			const alert = screen.getByRole("alert");
 
@@ -302,11 +427,12 @@ describe("lesson plan detail screen (mocked generation)", () => {
 	});
 
 	describe("offline", () => {
-		it("says there is no connection when the plan is not cached", async () => {
+		it("says there is no connection when the plan is not cached, without calling the API", async () => {
 			onlineManager.setOnline(false);
 			await openPlan(COLD_WAR.id);
 
 			expect(screen.getByRole("alert")).toHaveTextContent(OFFLINE_MESSAGE);
+			expect(detailRequests(COLD_WAR)).toHaveLength(0);
 		});
 
 		it("opens the cached plan with the notice that it may be outdated", async () => {
@@ -317,13 +443,15 @@ describe("lesson plan detail screen (mocked generation)", () => {
 			expect(
 				screen.getByRole("header", { name: COLD_WAR.title }),
 			).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: "Objetivos" }),
+			).toBeOnTheScreen();
 			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
 		});
 	});
 
 	describe("retry without connection", () => {
 		it("keeps Tentar novamente disabled for a cached failed plan, without retrying", async () => {
-			const retry = jest.spyOn(mockedLessonPlanBackend, "retry");
 			queryClient.setQueryData(queryKeys.lessonPlan(VARGAS_ERA.id), VARGAS_ERA);
 			onlineManager.setOnline(false);
 			await openPlan(VARGAS_ERA.id);
@@ -332,7 +460,7 @@ describe("lesson plan detail screen (mocked generation)", () => {
 
 			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
 			expect(button("Tentar novamente")).toBeDisabled();
-			expect(retry).not.toHaveBeenCalled();
+			expect(retryRequests(VARGAS_ERA)).toHaveLength(0);
 		});
 
 		it("enables Tentar novamente again when the connection is back", async () => {

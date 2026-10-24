@@ -9,17 +9,25 @@ import {
 	waitFor,
 } from "expo-router/testing-library";
 
-import { ApiError } from "@/api/client";
+import type { LessonPlan } from "@/api/lesson-plans";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
+import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
 import { queryClient } from "@/lib/query-client";
-import { mockedLessonPlanBackend } from "@/mocks/lesson-plans";
 import {
+	deferred,
 	errorResponse,
 	type FakeApi,
+	type FakeApiResponse,
 	installFakeApi,
 } from "@/test-support/fake-api";
-import { serveLessonPlans } from "@/test-support/lesson-plan-fixtures";
+import {
+	BRAZIL_EMPIRE,
+	COLD_WAR,
+	lessonPlanPath,
+	lessonPlansPagePath,
+	serveLessonPlans,
+} from "@/test-support/lesson-plan-fixtures";
 
 const APP_DIRECTORY = "./src/app";
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
@@ -49,7 +57,14 @@ const ANSWERS = {
 	title: "A Célula Viva e suas Organelas",
 	topic: "Organelas celulares",
 };
-const MOCKED_PLAN_PATH = /^\/lesson-plans\/mocked-plan-/;
+const LESSON_PLANS_PATH = "/lesson-plans/";
+// O plano que o backend aceita, em `PENDING`, com os padrões dos campos que o app não envia.
+const CREATED_PLAN: LessonPlan = {
+	...BRAZIL_EMPIRE,
+	...ANSWERS,
+	grade: CLASS_OPTION,
+	id: "dd000000-0000-4000-8000-0000000000aa",
+};
 
 type HostElement = ReturnType<typeof screen.getByRole>;
 
@@ -97,12 +112,28 @@ async function sendAnswers() {
 	await fireEvent.press(button(SUBMIT_LABEL));
 }
 
-describe("create lesson plan screen (mocked generation)", () => {
+describe("create lesson plan screen", () => {
 	let api: FakeApi;
+
+	function createRequests() {
+		return api.requestsTo("POST", LESSON_PLANS_PATH);
+	}
+
+	function failCreationWith(response: FakeApiResponse) {
+		api.on("POST", LESSON_PLANS_PATH, () => response);
+	}
 
 	beforeEach(async () => {
 		api = installFakeApi();
 		serveLessonPlans(api);
+		api.on("POST", LESSON_PLANS_PATH, () => ({
+			status: 202,
+			body: CREATED_PLAN,
+		}));
+		api.on("GET", lessonPlanPath(CREATED_PLAN.id), () => ({
+			status: 200,
+			body: CREATED_PLAN,
+		}));
 		api.on("GET", "/auth/me/", () => ({ status: 200, body: TEACHER }));
 		await saveTokenPair(TOKEN_PAIR);
 	});
@@ -117,8 +148,6 @@ describe("create lesson plan screen (mocked generation)", () => {
 		await act(async () => onlineManager.setOnline(true));
 		await clearTokenPair();
 		await AsyncStorage.clear();
-		// O envio é simulado: o plano nunca é criado nem consultado na API.
-		expect(api.requestsTo("POST", "/lesson-plans/")).toHaveLength(0);
 	});
 
 	describe("conversation", () => {
@@ -179,7 +208,6 @@ describe("create lesson plan screen (mocked generation)", () => {
 
 	describe("validation", () => {
 		it("asks for every answer that is missing and sends nothing", async () => {
-			const create = jest.spyOn(mockedLessonPlanBackend, "create");
 			const { router } = await openConversation();
 
 			await fireEvent.press(button(SUBMIT_LABEL));
@@ -196,7 +224,7 @@ describe("create lesson plan screen (mocked generation)", () => {
 				"accessibilityHint",
 				"Informe a disciplina",
 			);
-			expect(create).not.toHaveBeenCalled();
+			expect(createRequests()).toHaveLength(0);
 			expect(router.getPathname()).toBe("/lesson-plans/new");
 		});
 
@@ -211,6 +239,7 @@ describe("create lesson plan screen (mocked generation)", () => {
 				await screen.findByText("Informe o título da aula"),
 			).toBeOnTheScreen();
 			expect(screen.queryByText("Informe a disciplina")).toBeNull();
+			expect(createRequests()).toHaveLength(0);
 		});
 	});
 
@@ -225,14 +254,13 @@ describe("create lesson plan screen (mocked generation)", () => {
 		});
 
 		it("disables Gerar Plano de Aula without connection, keeping the answers editable and what was typed", async () => {
-			const create = jest.spyOn(mockedLessonPlanBackend, "create");
 			onlineManager.setOnline(false);
 			await openConversation();
 
 			await sendAnswers();
 
 			expect(button(SUBMIT_LABEL)).toBeDisabled();
-			expect(create).not.toHaveBeenCalled();
+			expect(createRequests()).toHaveLength(0);
 			expect(screen.queryByRole("header", { name: CREATED_TITLE })).toBeNull();
 			expect(screen.getByLabelText(SUBJECT_LABEL)).toHaveDisplayValue(
 				ANSWERS.subject,
@@ -243,7 +271,6 @@ describe("create lesson plan screen (mocked generation)", () => {
 		});
 
 		it("sends what was typed offline once the connection is back", async () => {
-			const create = jest.spyOn(mockedLessonPlanBackend, "create");
 			onlineManager.setOnline(false);
 			await openConversation();
 			await answerEverything();
@@ -255,12 +282,14 @@ describe("create lesson plan screen (mocked generation)", () => {
 			expect(
 				await screen.findByRole("header", { name: CREATED_TITLE }),
 			).toBeOnTheScreen();
-			expect(create).toHaveBeenCalledTimes(1);
+			expect(createRequests()).toHaveLength(1);
 		});
 	});
 
 	describe("sending", () => {
 		it("disables the button and shows progress while the plan is being sent", async () => {
+			const creationGate = deferred<FakeApiResponse>();
+			api.on("POST", LESSON_PLANS_PATH, () => creationGate.promise);
 			await openConversation();
 
 			await sendAnswers();
@@ -269,13 +298,17 @@ describe("create lesson plan screen (mocked generation)", () => {
 			expect(button(SUBMIT_LABEL).props.accessibilityState).toMatchObject({
 				busy: true,
 			});
+			expect(screen.queryByRole("header", { name: CREATED_TITLE })).toBeNull();
+
+			await act(async () =>
+				creationGate.resolve({ status: 202, body: CREATED_PLAN }),
+			);
 			expect(
 				await screen.findByRole("header", { name: CREATED_TITLE }),
 			).toBeOnTheScreen();
 		});
 
 		it("sends the four answers, trimmed, and nothing the design does not ask", async () => {
-			const create = jest.spyOn(mockedLessonPlanBackend, "create");
 			await openConversation();
 			await answerEverything();
 			await fireEvent.changeText(
@@ -286,11 +319,29 @@ describe("create lesson plan screen (mocked generation)", () => {
 			await fireEvent.press(button(SUBMIT_LABEL));
 			await screen.findByRole("header", { name: CREATED_TITLE });
 
-			expect(create).toHaveBeenCalledTimes(1);
-			expect(create).toHaveBeenCalledWith({
+			expect(createRequests()).toHaveLength(1);
+			expect(createRequests()[0].body).toEqual({
 				...ANSWERS,
 				grade: CLASS_OPTION,
 			});
+		});
+
+		it("updates the list of plans under the conversation with the new plan", async () => {
+			await openConversation();
+			const listRequestsBefore = api.requestsTo(
+				"GET",
+				lessonPlansPagePath(),
+			).length;
+			serveLessonPlans(api, [CREATED_PLAN, COLD_WAR]);
+
+			await sendAnswers();
+			await screen.findByRole("header", { name: CREATED_TITLE });
+
+			await waitFor(() =>
+				expect(api.requestsTo("GET", lessonPlansPagePath())).toHaveLength(
+					listRequestsBefore + 1,
+				),
+			);
 		});
 
 		it("says that the plan is being created, with the texts of the design", async () => {
@@ -313,7 +364,7 @@ describe("create lesson plan screen (mocked generation)", () => {
 
 			await fireEvent.press(button("Ok, Entendi."));
 
-			expect(router.getPathname()).toMatch(MOCKED_PLAN_PATH);
+			expect(router.getPathname()).toBe(`/lesson-plans/${CREATED_PLAN.id}`);
 			expect(
 				await screen.findByRole("header", { name: ANSWERS.title }),
 			).toBeOnTheScreen();
@@ -336,23 +387,15 @@ describe("create lesson plan screen (mocked generation)", () => {
 
 			await fireEvent(modalAround(noticeTitle), "requestClose");
 
-			expect(router.getPathname()).toMatch(MOCKED_PLAN_PATH);
+			expect(router.getPathname()).toBe(`/lesson-plans/${CREATED_PLAN.id}`);
 		});
 	});
 
 	describe("errors of the API", () => {
-		function failCreationWith(error: ApiError) {
-			jest.spyOn(mockedLessonPlanBackend, "create").mockRejectedValue(error);
-		}
-
 		it("shows a VALIDATION error on its field and keeps what was typed", async () => {
 			failCreationWith(
-				new ApiError({
-					code: "VALIDATION",
-					request: "POST /lesson-plans/",
-					status: 400,
-					userMessage: "Dados inválidos.",
-					details: { title: ["O título deve ter no máximo 120 caracteres."] },
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					title: ["O título deve ter no máximo 120 caracteres."],
 				}),
 			);
 			const { router } = await openConversation();
@@ -375,11 +418,8 @@ describe("create lesson plan screen (mocked generation)", () => {
 
 		it("shows on the form a VALIDATION error of a field the screen does not have", async () => {
 			failCreationWith(
-				new ApiError({
-					code: "VALIDATION",
-					request: "POST /lesson-plans/",
-					status: 400,
-					details: { duration_minutes: ["Informe a duração da aula."] },
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					duration_minutes: ["Informe a duração da aula."],
 				}),
 			);
 			await openConversation();
@@ -391,43 +431,55 @@ describe("create lesson plan screen (mocked generation)", () => {
 			);
 		});
 
-		it("says that the daily limit was reached on RATE_LIMITED", async () => {
-			const create = jest
-				.spyOn(mockedLessonPlanBackend, "create")
-				.mockRejectedValue(
-					new ApiError({
-						code: "RATE_LIMITED",
-						request: "POST /lesson-plans/",
-						status: 429,
-					}),
-				);
+		it("says that the daily limit was reached on RATE_LIMITED, without sending again", async () => {
+			failCreationWith(
+				errorResponse(
+					429,
+					"RATE_LIMITED",
+					"Você atingiu o limite de gerações de hoje. Tente amanhã.",
+				),
+			);
 			await openConversation();
 
 			await sendAnswers();
 
 			const alert = await screen.findByRole("alert");
 			expect(alert).toHaveTextContent(
-				"Você atingiu o limite de gerações de hoje",
+				"Você atingiu o limite de gerações de hoje. Tente amanhã.",
 			);
 			expect(alert).not.toHaveTextContent(/429|RATE_LIMITED/);
 			// O envio nunca é repetido por conta própria.
-			expect(create).toHaveBeenCalledTimes(1);
+			expect(createRequests()).toHaveLength(1);
+		});
+
+		it("says there is no connection when the plan cannot reach the API, keeping the answers", async () => {
+			api.failNetwork("POST", LESSON_PLANS_PATH);
+			await openConversation();
+
+			await sendAnswers();
+
+			const alert = await screen.findByRole("alert");
+			expect(alert).toHaveTextContent(OFFLINE_MESSAGE);
+			expect(alert).not.toHaveTextContent(/NETWORK_UNAVAILABLE/);
+			expect(screen.getByDisplayValue(ANSWERS.title)).toBeOnTheScreen();
+			expect(button(SUBMIT_LABEL)).toBeEnabled();
 		});
 
 		it("clears the alert when the answers are sent again and accepted", async () => {
-			const create = jest
-				.spyOn(mockedLessonPlanBackend, "create")
-				.mockRejectedValueOnce(
-					new ApiError({
-						code: "INTERNAL_ERROR",
-						request: "POST /lesson-plans/",
-						status: 500,
-						userMessage: "Tivemos um problema ao criar o plano.",
-					}),
-				);
+			failCreationWith(
+				errorResponse(
+					500,
+					"INTERNAL_ERROR",
+					"Tivemos um problema ao criar o plano.",
+				),
+			);
 			await openConversation();
 			await sendAnswers();
 			await screen.findByText("Tivemos um problema ao criar o plano.");
+			api.on("POST", LESSON_PLANS_PATH, () => ({
+				status: 202,
+				body: CREATED_PLAN,
+			}));
 
 			await fireEvent.press(button(SUBMIT_LABEL));
 
@@ -437,7 +489,7 @@ describe("create lesson plan screen (mocked generation)", () => {
 			expect(
 				screen.queryByText("Tivemos um problema ao criar o plano."),
 			).toBeNull();
-			expect(create).toHaveBeenCalledTimes(2);
+			expect(createRequests()).toHaveLength(2);
 		});
 	});
 

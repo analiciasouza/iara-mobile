@@ -90,6 +90,33 @@ describe("queryKeys", () => {
 		expect(queryKeys.lessonPlansList).toEqual(["lesson-plans", "list"]);
 	});
 
+	it("uses the list key itself for the list without search and without subject", () => {
+		expect(queryKeys.lessonPlansListWith({})).toEqual(
+			queryKeys.lessonPlansList,
+		);
+		expect(queryKeys.lessonPlansListWith({ search: "", subject: "" })).toEqual(
+			queryKeys.lessonPlansList,
+		);
+	});
+
+	it("includes the search and the subject in the filtered list key, under the list key", () => {
+		const searchKey = queryKeys.lessonPlansListWith({ search: "guerra" });
+		const subjectKey = queryKeys.lessonPlansListWith({ subject: "História" });
+		const bothKey = queryKeys.lessonPlansListWith({
+			search: "guerra",
+			subject: "História",
+		});
+
+		expect(searchKey).toEqual(["lesson-plans", "list", "guerra", null]);
+		expect(subjectKey).toEqual(["lesson-plans", "list", null, "História"]);
+		expect(bothKey).toEqual(["lesson-plans", "list", "guerra", "História"]);
+		expect(
+			new Set(
+				[searchKey, subjectKey, bothKey].map((key) => JSON.stringify(key)),
+			).size,
+		).toBe(3);
+	});
+
 	it("includes the id in the wellbeing module key, under the list key", () => {
 		expect(queryKeys.wellbeingModule(WELLBEING_MODULE_ID)).toEqual([
 			...queryKeys.wellbeingModules,
@@ -129,9 +156,11 @@ describe("queryKeys", () => {
 	it("invalidates every lesson plan detail together with the list, and nothing else", async () => {
 		const queryClient = new QueryClient();
 		const lessonsKey = queryKeys.lessonsInWindow(WEEK);
+		const filteredListKey = queryKeys.lessonPlansListWith({ search: "guerra" });
 		const cachedKeys = [
 			queryKeys.lessonPlans,
 			queryKeys.lessonPlansList,
+			filteredListKey,
 			queryKeys.lessonPlansAll,
 			queryKeys.lessonPlan(LESSON_PLAN_ID),
 			queryKeys.lessonPlan(OTHER_LESSON_PLAN_ID),
@@ -146,6 +175,7 @@ describe("queryKeys", () => {
 
 		expect(isInvalidated(queryClient, queryKeys.lessonPlans)).toBe(true);
 		expect(isInvalidated(queryClient, queryKeys.lessonPlansList)).toBe(true);
+		expect(isInvalidated(queryClient, filteredListKey)).toBe(true);
 		expect(isInvalidated(queryClient, queryKeys.lessonPlansAll)).toBe(true);
 		expect(
 			isInvalidated(queryClient, queryKeys.lessonPlan(LESSON_PLAN_ID)),

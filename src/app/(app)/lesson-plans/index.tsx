@@ -19,17 +19,14 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Colors } from "@/constants/theme";
 import { useCanWrite } from "@/hooks/use-can-write";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
 import { useLessonPlanDeletion } from "@/hooks/use-lesson-plan-deletion";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { apiErrorMessage } from "@/lib/api-error-message";
-import {
-	mockedFileCount,
-	mockedFilterLessonPlans,
-	mockedProgressPercent,
-	mockedSubjectFilters,
-} from "@/mocks/lesson-plans";
+import { lessonPlanProgressPercent } from "@/lib/lesson-plan-progress";
+import { mockedSubjectFilters } from "@/mocks/lesson-plans";
 
 const LESSON_PLANS_LIST_TEST_ID = "lesson-plans-list";
 
@@ -43,38 +40,51 @@ const LOADING_MORE_LABEL = "Carregando mais planos de aula";
 // Fração da altura da lista que ainda falta rolar quando a página seguinte é pedida.
 const NEXT_PAGE_THRESHOLD = 0.5;
 
+// Espera depois da última letra digitada antes de buscar na API: sem ela, cada letra seria uma
+// requisição.
+const SEARCH_DEBOUNCE_MS = 400;
+
 export default function LessonPlansScreen() {
 	const router = useRouter();
 	const goBack = useGoBack("/");
 	const isOnline = useIsOnline();
-	const plansQuery = useLessonPlans();
+	// A lista sem filtro dá os chips de disciplina e o total de "Todos"; com busca ou disciplina,
+	// a lista da tela é outra busca, filtrada pela API. Sem filtro, as duas são a mesma.
+	const unfilteredQuery = useLessonPlans();
 	const deletion = useLessonPlanDeletion();
 	const { planToDelete } = deletion;
 	const canWrite = useCanWrite();
-	const state = useQueryScreenState([plansQuery]);
 	const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
 	const [searchText, setSearchText] = useState("");
+	const debouncedSearchText = useDebouncedValue(searchText, SEARCH_DEBOUNCE_MS);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const [menuPlan, setMenuPlan] = useState<LessonPlan | null>(null);
 
-	const pages = plansQuery.data?.pages ?? [];
-	const plans = pages.flatMap((page) => page.results);
-	const totalPlanCount = pages[0]?.count ?? 0;
+	const unfilteredPages = unfilteredQuery.data?.pages ?? [];
+	const unfilteredPlans = unfilteredPages.flatMap((page) => page.results);
+	const totalPlanCount = unfilteredPages[0]?.count ?? 0;
 
-	// TODO: a API não busca nem filtra por disciplina (`TODO.md` 1.3). Os chips e a busca agem
-	// só sobre os planos já carregados, pelo mock.
-	const subjectFilters = mockedSubjectFilters(plans);
+	// TODO: a API não informa as disciplinas nem a contagem de cada uma (`TODO.md` 1.3): os chips
+	// saem dos planos já carregados da lista sem filtro, pelo mock.
+	const subjectFilters = mockedSubjectFilters(unfilteredPlans);
 	// Uma disciplina que saiu da lista (o último plano dela foi excluído) deixa de valer como filtro.
 	const activeSubject = subjectFilters.some(
 		({ subject }) => subject === selectedSubject,
 	)
 		? selectedSubject
 		: null;
-	const visiblePlans = mockedFilterLessonPlans(plans, {
-		subject: activeSubject,
-		searchText,
+	// Fechar a busca mostra a lista inteira na hora, sem esperar a pausa da digitação.
+	const searchedTitle = isSearchOpen ? debouncedSearchText.trim() : "";
+	const hasFilters = searchedTitle !== "" || activeSubject !== null;
+	const plansQuery = useLessonPlans({
+		search: searchedTitle,
+		subject: activeSubject ?? undefined,
 	});
+	const state = useQueryScreenState([plansQuery]);
+	const visiblePlans = (plansQuery.data?.pages ?? []).flatMap(
+		(page) => page.results,
+	);
 
 	const toggleSearch = () => {
 		setIsSearchOpen(!isSearchOpen);
@@ -87,7 +97,11 @@ export default function LessonPlansScreen() {
 			return;
 		}
 		setIsRefreshing(true);
-		plansQuery.refetch().finally(() => setIsRefreshing(false));
+		// Com filtro, a lista sem filtro também é buscada de novo, para os chips acompanharem.
+		const refetches = hasFilters
+			? [plansQuery.refetch(), unfilteredQuery.refetch()]
+			: [plansQuery.refetch()];
+		Promise.all(refetches).finally(() => setIsRefreshing(false));
 	};
 
 	const loadNextPage = () => {
@@ -121,7 +135,9 @@ export default function LessonPlansScreen() {
 	);
 
 	const emptyMessage =
-		plans.length === 0 ? NO_PLANS_MESSAGE : NO_PLANS_IN_FILTER_MESSAGE;
+		unfilteredPlans.length === 0
+			? NO_PLANS_MESSAGE
+			: NO_PLANS_IN_FILTER_MESSAGE;
 
 	return (
 		<Screen
@@ -204,8 +220,7 @@ export default function LessonPlansScreen() {
 								subject={plan.subject}
 								grade={plan.grade}
 								status={plan.status}
-								progressPercent={mockedProgressPercent(plan.status)}
-								fileCount={mockedFileCount(plan)}
+								progressPercent={lessonPlanProgressPercent(plan.status)}
 								onMenuPress={() => setMenuPlan(plan)}
 							/>
 						)}

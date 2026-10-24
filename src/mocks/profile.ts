@@ -8,14 +8,19 @@
 import type { LessonPlan } from "@/api/lesson-plans";
 import { compareInstants } from "@/lib/dates";
 
-import { mockedFilterLessonPlans } from "./lesson-plans";
-
 // Tipo de cada item do Histórico. Hoje todo item é um plano de aula; o tipo virá do endpoint.
 export const MOCKED_HISTORY_ITEM_TYPE = "Plano de aula";
 
 export const UNAVAILABLE_FEATURE_TITLE = "Em breve";
 export const UNAVAILABLE_FEATURE_MESSAGE =
 	"Esta função ainda não está disponível.";
+
+const COMBINING_MARKS = /[\u0300-\u036f]/g;
+
+// Sem acento e sem diferença de caixa: "historia" encontra "História".
+function searchable(text: string): string {
+	return text.normalize("NFD").replace(COMBINING_MARKS, "").toLowerCase();
+}
 
 /**
  * Itens do Histórico, do criado mais recentemente para o mais antigo, com a busca por título.
@@ -27,7 +32,10 @@ export function mockedProfileHistory(
 	plans: readonly LessonPlan[],
 	searchText: string,
 ): LessonPlan[] {
-	return mockedFilterLessonPlans(plans, { subject: null, searchText }).sort(
-		(plan, otherPlan) => compareInstants(otherPlan.created_at, plan.created_at),
-	);
+	const searchedTitle = searchable(searchText.trim());
+	return plans
+		.filter((plan) => searchable(plan.title).includes(searchedTitle))
+		.sort((plan, otherPlan) =>
+			compareInstants(otherPlan.created_at, plan.created_at),
+		);
 }

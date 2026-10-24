@@ -1,9 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 
+import { useLessonPlan, useRetryLessonPlan } from "@/api/lesson-plans";
 import { CurvedHeader } from "@/components/curved-header";
+import { LessonPlanContent } from "@/components/lesson-plan-content";
 import { LessonPlanGenerationStatus } from "@/components/lesson-plan-generation-status";
-import { MarkdownText } from "@/components/markdown-text";
 import { PlanStatusBadge } from "@/components/plan-status-badge";
 import { QueryStateView } from "@/components/query-state-view";
 import { Screen } from "@/components/screen";
@@ -13,19 +14,12 @@ import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { apiErrorMessage } from "@/lib/api-error-message";
-import {
-	mockedLessonPlanContent,
-	mockedProgressPercent,
-	useLessonPlan,
-	useRetryLessonPlan,
-} from "@/mocks/lesson-plans";
+import { lessonPlanProgressPercent } from "@/lib/lesson-plan-progress";
 
 const SCREEN_TITLE = "Planos de Aula";
-const SAMPLE_CONTENT_NOTICE =
-	"Conteúdo de exemplo: a geração pela IARA ainda não está integrada ao aplicativo.";
 
-// TODO: tela não desenhada (`TODO.md` 2.6) e geração mockada (`TODO.md` 5.14). O layout é
-// provisório, e o texto do plano é o conteúdo de exemplo do mock, igual para todo plano.
+// TODO: tela não desenhada (`TODO.md` 2.6). O cabeçalho e o bloco de situação da geração são
+// provisórios; as quatro seções do conteúdo são decisão da usuária.
 export default function LessonPlanScreen() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const goBack = useGoBack("/lesson-plans");
@@ -65,18 +59,17 @@ export default function LessonPlanScreen() {
 							</View>
 							<PlanStatusBadge
 								status={plan.status}
-								progressPercent={mockedProgressPercent(plan.status)}
+								progressPercent={lessonPlanProgressPercent(plan.status)}
 							/>
 							{retryPlan.isError ? (
 								<FormAlert message={apiErrorMessage(retryPlan.error)} />
 							) : null}
 							{plan.status === "COMPLETED" ? (
-								<>
-									<Text className="font-sans text-caption text-text-muted">
-										{SAMPLE_CONTENT_NOTICE}
-									</Text>
-									<MarkdownText source={mockedLessonPlanContent(plan)} />
-								</>
+								// `content` só chega preenchido em `COMPLETED`; o `null` aqui seria resposta fora
+								// do contrato, e a tela fica só com o cabeçalho.
+								plan.content ? (
+									<LessonPlanContent content={plan.content} />
+								) : null
 							) : (
 								<LessonPlanGenerationStatus
 									status={plan.status}

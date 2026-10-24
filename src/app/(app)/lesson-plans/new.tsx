@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { z } from "zod";
 
 import { useCurrentUser } from "@/api/auth";
+import { useCreateLessonPlan } from "@/api/lesson-plans";
 import { AnswerCard } from "@/components/answer-card";
 import { ChatBubble } from "@/components/chat-bubble";
 import { CurvedHeader } from "@/components/curved-header";
@@ -18,7 +19,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { formApiErrors } from "@/lib/form-api-errors";
-import { mockedClassOptions, useCreateLessonPlan } from "@/mocks/lesson-plans";
+import { mockedClassOptions } from "@/mocks/lesson-plans";
 
 // O `zod` só confere o preenchimento, para dar retorno rápido: a regra é do backend.
 const answersSchema = z.object({
@@ -84,8 +85,6 @@ export default function NewLessonPlanScreen() {
 
 	const sendAnswers = handleSubmit((answers) => {
 		setFormError(null);
-		// TODO: envio simulado (`TODO.md` 5.14). `duration_minutes` e `notes`, obrigatórios no
-		// `POST /lesson-plans/`, não são perguntados pelo design e não saem daqui (`TODO.md` 1.3).
 		createPlan.mutate(answers, {
 			onSuccess: (plan) => setCreatedPlanId(plan.id),
 			onError: showFailure,

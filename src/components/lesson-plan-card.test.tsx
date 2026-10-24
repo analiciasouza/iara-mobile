@@ -15,7 +15,6 @@ function renderCard(props: CardProps = {}) {
 			grade="Ensino Médio"
 			status="COMPLETED"
 			progressPercent={100}
-			fileCount={3}
 			onMenuPress={jest.fn()}
 			{...props}
 		/>,
@@ -42,16 +41,10 @@ describe("LessonPlanCard", () => {
 		expect(screen.getByText("Erro ao Processar")).toBeOnTheScreen();
 	});
 
-	it("shows the number of files", async () => {
-		await renderCard({ fileCount: 3 });
+	it("does not show a number of files, left out of the MVP", async () => {
+		await renderCard();
 
-		expect(screen.getByText("3 Arquivos")).toBeOnTheScreen();
-	});
-
-	it("uses the singular for a single file", async () => {
-		await renderCard({ fileCount: 1 });
-
-		expect(screen.getByText("1 Arquivo")).toBeOnTheScreen();
+		expect(screen.queryByText(/arquivo/i)).toBeNull();
 	});
 
 	it("names the menu button after the plan and gives it a 44pt touch area", async () => {
