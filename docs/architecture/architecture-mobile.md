@@ -124,6 +124,7 @@ iara-mobile/
 │   │   ├── types.gen.ts              # GERADO do OpenAPI — não editar
 │   │   ├── query-keys.ts
 │   │   ├── pagination.ts             # busca todas as páginas de uma listagem
+│   │   ├── cached-item.ts            # item mais novo entre as listas em cache (aulas, atividades, bem-estar)
 │   │   ├── auth.ts                   # login, refresh, usuário atual e logout
 │   │   ├── lesson-plans.ts
 │   │   ├── schedule.ts
@@ -150,6 +151,7 @@ iara-mobile/
 │   │   ├── use-lesson-plan-polling.ts # polling do status do plano (§7.1)
 │   │   ├── use-can-write.ts          # se as ações de escrita ficam habilitadas (§8)
 │   │   ├── use-lesson-plan-deletion.ts # exclusão de plano a partir de uma lista
+│   │   ├── use-video-duration.ts     # duração lida do arquivo por um player sem tela
 │   │   └── use-debounced-value.ts    # valor só depois de uma pausa (busca digitada)
 │   ├── constants/
 │   │   └── theme.ts
@@ -158,13 +160,14 @@ iara-mobile/
 │   │   ├── query-client.ts
 │   │   ├── wellbeing-media.ts        # capa e mídias de um módulo
 │   │   ├── markdown.ts               # leitor de markdown básico do `body`
+│   │   ├── file-size.ts              # tamanho de arquivo em pt-BR, base 1000 ("2,4 MB")
+│   │   ├── video-duration.ts         # duração utilizável e texto ("5 min", "45 s")
 │   │   ├── app-version.ts            # versão do app, da configuração do Expo
 │   │   ├── person-name.ts            # primeiro nome e iniciais
 │   │   ├── lesson-plan-progress.ts   # percentual do chip de status, fixo por status
 │   │   ├── lessons.ts                # turma e sala, tema do card e total de aulas programadas
 │   │   └── settings-notice.ts        # aviso de sucesso de Configurações (parâmetro `notice`)
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
-│   │   ├── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
 │   │   ├── lesson-plans.ts           # turmas da conversa e chips de disciplina com contagem
 │   │   ├── profile.ts                # Histórico: ordem, busca e tipo dos planos
 │   │   └── about.ts                  # nomes de "Sobre o Aplicativo"
@@ -539,8 +542,10 @@ Chave inline duplicada é cache que não invalida — e isso aparece como "criei
 > | `lessonPlansAll` | `["lesson-plans", "all"]` | Todos os planos, para o vínculo da aula e o título do plano vinculado |
 > | `lessonPlan(id)` | `["lesson-plans", id]` | Detalhe do plano |
 > | `wellbeingCategories` | `["wellbeing", "categories"]` | Categorias de bem-estar |
-> | `wellbeingModules` | `["wellbeing", "modules"]` | Módulos de bem-estar |
-> | `wellbeingModule(id)` | `["wellbeing", "modules", id]` | Detalhe do módulo |
+> | `wellbeingModules` | `["wellbeing", "modules"]` | Prefixo de toda chave de módulo de bem-estar (listas e detalhe) |
+> | `wellbeingModuleLists` | `["wellbeing", "modules", "list"]` | Prefixo das listas de módulos; é por ele que o detalhe procura o módulo já carregado em qualquer categoria (`newestCachedItem`, em `src/api/cached-item.ts`, que fica com a lista buscada por último). Desde 24 de outubro de 2026 (commit `dcf943e`) |
+> | `wellbeingModulesList(categoryId)` | `["wellbeing", "modules", "list", categoryId]` | Módulos de uma categoria, de todas as páginas, com `?category=`; `null` é "Todos", sem o parâmetro. A lista anterior fica na tela até a nova chegar (`keepPreviousData`). Desde 24 de outubro de 2026 (commit `dcf943e`), no lugar de `wellbeingModules` como chave da lista inteira (`TODO.md` 1.6 e 5.53) |
+> | `wellbeingModule(id)` | `["wellbeing", "modules", "detail", id]` | Detalhe do módulo; o segmento `"detail"` o separa das listas. Era `["wellbeing", "modules", id]` até 24 de outubro de 2026 (commit `dcf943e`) |
 > | `dailySummaries` | `["reports", "daily-summary"]` | Prefixo dos resumos de "Atividade do dia". É invalidado, sem segurar a mutação, por `useCreateLessonPlan` e `useDeleteLessonPlan` (`src/api/lesson-plans.ts`; "Tentar novamente" não) e por `useCreateLesson`, `useUpdateLesson`, `useCreateActivity`, `useUpdateActivity` e `useDeleteActivity` (`src/api/schedule.ts`). Desde 24 de outubro de 2026 (commit `5988fca`) |
 > | `dailySummary(window)` | `["reports", "daily-summary", startsAfter, startsBefore]` | Resumo de uma janela (`useDailySummary`, `GET /reports/daily-summary/`); o Início pede a de hoje |
 > | `notifications` | `["notifications"]` | Lista do sino (`useNotifications`, `useInfiniteQuery` de `GET /notifications/`), uma busca só que acumula as páginas pedidas; buscada só com o sino aberto |

@@ -214,9 +214,9 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 **Lista** (`wellbeing/index.tsx`) — "Categorias" em chips, com "Todos" na frente; "Cuidar de você também é parte do ensino."; conteúdo em destaque (`FeaturedWellbeingCard`); "Tópicos de saúde mental" com `WellbeingCard`; puxar para atualizar.
 
 - `GET /wellbeing/categories/` (chips) e `GET /wellbeing/modules/` (`title`, `summary`, `category`, `media`). As duas listagens são buscadas em todas as páginas.
-- Só categoria com `is_active: true` aparece.
-- Filtro por categoria: feito no app, sobre a lista inteira, porque a listagem não aceita o filtro (`TODO.md` 1.6).
-- Destaque: o primeiro módulo que a API devolve; ele não se repete nos cards. A duração e o botão de play só aparecem quando o módulo tem vídeo.
+- Só categoria com `is_active: true` aparece: o backend já filtra, e o app mantém o filtro como defesa (`TODO.md` 1.6).
+- Filtro por categoria: feito pela API, com `GET /wellbeing/modules/?category=<id>`; "Todos" não envia o parâmetro. Cada chip tem o próprio cache, e a lista do chip anterior fica na tela até a nova chegar. Sem rede, um chip nunca carregado mostra o estado de erro com os chips acima, para a pessoa voltar a outra categoria. Puxar para atualizar busca de novo as categorias, "Todos" e o chip selecionado (`TODO.md` 1.6, Fase 11).
+- Destaque: o primeiro módulo de "Todos", na ordem da API, qualquer que seja o chip; por isso a tela mantém a busca de "Todos" junto da do chip. Ele só aparece no chip que o traz e não se repete nos cards. A duração é lida do arquivo do vídeo (`useVideoDuration`) e só aparece depois de conhecida; sem ela, o card fica sem a linha da duração. Não há rótulo de tipo depois da duração: a categoria fica só no chip, por decisão da usuária em 24 de outubro de 2026. O botão de play só aparece quando o módulo tem vídeo (`TODO.md` 1.6 e 5.53).
 - Capa: a primeira mídia `IMAGE`, pela ordem de `position`; sem imagem, espaço reservado (`WellbeingCover`).
 - Vazio: "Nenhum conteúdo de bem-estar disponível no momento." e, com filtro, "Nenhum conteúdo nesta categoria." (textos do app).
 
@@ -224,21 +224,21 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 - `GET /wellbeing/modules/{id}/` (`body`, `media[]` com `kind`, `file`, `caption`, `position`). A URL de `file` vem pronta: o app nunca monta caminho de arquivo. O módulo que já está na lista em cache abre sem nova requisição enquanto o dado estiver no prazo.
 - `body` é markdown: o app desenha o básico com `MarkdownText` (parágrafos, títulos, negrito, itálico e listas), sem biblioteca. O que fica de fora sai como texto (`TODO.md` 5.27).
-- Bloco de mídias: uma linha "Vídeo – 5 min" por vídeo e "Material de apoio – PDF" por PDF, que abrem as telas abaixo; as imagens além da capa aparecem no próprio bloco, com a legenda.
+- Bloco de mídias: uma linha por vídeo e "Material de apoio – PDF" por PDF, que abrem as telas abaixo; as imagens além da capa aparecem no próprio bloco, com a legenda. A linha do vídeo é "Vídeo – 5 min" depois que a duração é lida do arquivo (`useVideoDuration`, um player sem tela, mudo e parado por vídeo); até lá, ou se a leitura falhar ou não houver rede, fica só "Vídeo", sem nova tentativa até a tela ser reaberta. Duração em minutos inteiros arredondados ("5 min", e "75 min" acima de uma hora) e, abaixo de um minuto, em segundos ("45 s") (`TODO.md` 1.6 e 5.53).
 
-**Vídeo** (`wellbeing/[id]/video/[mediaId].tsx`) — player dentro do app (`VideoPlayer`, sobre `expo-video`), título do módulo e o `caption` da mídia como instrução.
+**Vídeo** (`wellbeing/[id]/video/[mediaId].tsx`) — player dentro do app (`VideoPlayer`, sobre `expo-video`), título do módulo, o `summary` do módulo como subtítulo em negrito e o `caption` da mídia como instrução. Subtítulo e instrução somem quando estão vazios (decisão da usuária em 21 de outubro de 2026, `TODO.md` 1.6).
 
 - Sem rede, o aviso "O vídeo precisa de conexão com a internet. Conecte-se para assistir." ocupa o lugar do player. Mídia que não existe no módulo: "Não encontramos este vídeo. Ele pode ter sido removido."
-- ⚠️ O design tem um subtítulo em negrito que a API não entrega (`TODO.md` 1.6).
 
 **PDF** (`wellbeing/[id]/pdf/[mediaId].tsx`) — `PdfPreviewCard` (nome, "PDF – 8 páginas • 2,4 MB" e miniatura ilustrativa com "1/8") e o botão "Abrir PDF".
 
-- "Abrir PDF" abre a URL de `file` com `openBrowserAsync` do `expo-web-browser`. O app não lê o arquivo: não há biblioteca de PDF.
+- Páginas e tamanho vêm de `page_count` e `size_bytes` da mídia. Cada parte nula some: "PDF – 8 páginas", "PDF – 2,4 MB" ou só "PDF"; sem `page_count`, o "1/N" da miniatura também some. O tamanho usa base 1000, uma casa decimal com vírgula e sem ",0" final (`fileSizeLabel`, `TODO.md` 1.6 e 5.53).
+- "Abrir PDF" abre a URL de `file` com `openBrowserAsync` do `expo-web-browser`. O app não lê o arquivo: não há biblioteca de PDF, e a miniatura é um ícone.
 - O nome é o `caption` da mídia ou, sem ele, o título do módulo. Mídia que não existe no módulo: "Não encontramos este material. Ele pode ter sido removido."
 
-**Mockado** (`src/mocks/wellbeing-media.ts`, `TODO.md` 5.26): duração do vídeo ("5 min"), número de páginas (8), tamanho ("2,4 MB") e página da miniatura do PDF, iguais para toda mídia (campos inexistentes na API). A miniatura é um ícone.
+**Mockado:** nada. Desde a Fase 11, em 24 de outubro de 2026, a duração do vídeo é lida do arquivo e páginas e tamanho do PDF vêm da API; `src/mocks/wellbeing-media.ts` foi removido (`TODO.md` 5.26).
 
-⚠️ A confirmar: o tipo do conteúdo em destaque ("– meditação"), que a API não tem, e os pontos de design de `TODO.md` 2.23.
+⚠️ A confirmar: as decisões da Fase 11 (`TODO.md` 5.53) e os pontos de design de `TODO.md` 2.23.
 
 ## 8. Perfil (p. 11)
 
