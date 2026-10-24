@@ -2,6 +2,7 @@ import { refreshTokenPair } from "@/api/auth";
 import { ApiError, bindApiAuth } from "@/api/client";
 import { clearPersistedCache } from "@/lib/query-client";
 
+import { clearPushDeviceId } from "./push-device-storage";
 import { clearTokenPair, readTokenPair, saveTokenPair } from "./token-storage";
 
 // A renovação em andamento. Enquanto ela existe, todo 401 novo espera por ela em vez de pedir
@@ -9,9 +10,13 @@ import { clearTokenPair, readTokenPair, saveTokenPair } from "./token-storage";
 // derrubaria a sessão sem motivo.
 let refreshInFlight: Promise<boolean> | null = null;
 
-/** Apaga do aparelho tudo o que é da sessão: os tokens e o cache de queries do usuário. */
+/**
+ * Apaga do aparelho tudo o que é da sessão: os tokens, o id do registro de push e o cache de
+ * queries do usuário.
+ */
 export async function discardLocalSession(): Promise<void> {
 	await clearTokenPair();
+	await clearPushDeviceId();
 	await clearPersistedCache();
 }
 

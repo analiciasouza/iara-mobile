@@ -1,4 +1,4 @@
-import { Tabs, useNavigation } from "expo-router";
+import { Stack, Tabs, useNavigation } from "expo-router";
 import type { ParamListBase } from "expo-router/react-navigation";
 import type { BottomTabNavigationProp } from "expo-router/tabs";
 import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
@@ -34,6 +34,11 @@ function TabsLayout() {
 	);
 }
 
+// O Início é uma pilha no grupo `(home)`, como no app: a aba se chama `(home)`, e não `index`.
+function HomeStackLayout() {
+	return <Stack screenOptions={{ headerShown: false }} />;
+}
+
 function screenNamed(name: string) {
 	return function NamedScreen() {
 		return <Text>{`Tela ${name}`}</Text>;
@@ -53,9 +58,22 @@ function screenListeningToTabPress(name: string, onTabPress: TabPressListener) {
 	};
 }
 
+// A pilha do Início ouve o toque na própria aba, como a pilha nativa faz para voltar à primeira tela.
+function homeStackListeningToTabPress(onTabPress: TabPressListener) {
+	return function ListeningHomeStack() {
+		const navigation = useNavigation<BottomTabNavigationProp<ParamListBase>>();
+		useEffect(
+			() => navigation.addListener("tabPress", onTabPress),
+			[navigation],
+		);
+		return <HomeStackLayout />;
+	};
+}
+
 const FIVE_TAB_ROUTES = {
 	_layout: TabsLayout,
-	index: screenNamed("Início"),
+	"(home)/_layout": HomeStackLayout,
+	"(home)/index": screenNamed("Início"),
 	"lesson-plans": screenNamed("Planos de Aula"),
 	schedule: screenNamed("Agenda"),
 	wellbeing: screenNamed("Bem-Estar"),
@@ -86,7 +104,8 @@ describe("TabBar", () => {
 			wellbeing: screenNamed("Bem-Estar"),
 			schedule: screenNamed("Agenda"),
 			"lesson-plans": screenNamed("Planos de Aula"),
-			index: screenNamed("Início"),
+			"(home)/_layout": HomeStackLayout,
+			"(home)/index": screenNamed("Início"),
 		});
 
 		expect(tabLabels()).toEqual(TAB_LABELS);
@@ -113,7 +132,8 @@ describe("TabBar", () => {
 		const onTabPress = jest.fn();
 		const router = renderRouter({
 			...FIVE_TAB_ROUTES,
-			index: screenListeningToTabPress("Início", onTabPress),
+			"(home)/_layout": homeStackListeningToTabPress(onTabPress),
+			"(home)/index": screenNamed("Início"),
 		});
 		await router;
 
@@ -155,7 +175,8 @@ describe("TabBar", () => {
 	it("shows only the tabs whose route exists", async () => {
 		await renderRouter({
 			_layout: TabsLayout,
-			index: screenNamed("Início"),
+			"(home)/_layout": HomeStackLayout,
+			"(home)/index": screenNamed("Início"),
 			schedule: screenNamed("Agenda"),
 		});
 

@@ -18,7 +18,7 @@ const TABS = [
 		label: "Início",
 		header: HOME_GREETING,
 		pathname: "/",
-		segments: ["(app)"],
+		segments: ["(app)", "(home)"],
 	},
 	{
 		label: "Planos de Aula",
@@ -84,7 +84,7 @@ describe("app navigation", () => {
 		expect(
 			screen.getByRole("header", { name: HOME_GREETING }),
 		).toBeOnTheScreen();
-		expect(route).toEqual({ pathname: "/", segments: ["(app)"] });
+		expect(route).toEqual({ pathname: "/", segments: ["(app)", "(home)"] });
 	});
 
 	it("opens the login screen of the (auth) group at /login without a session", async () => {

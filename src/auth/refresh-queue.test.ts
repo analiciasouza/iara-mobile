@@ -18,6 +18,7 @@ import {
 	type FakeApiResponse,
 	installFakeApi,
 } from "@/test-support/fake-api";
+import { readPushDeviceId, savePushDeviceId } from "./push-device-storage";
 import { bindSessionToApi, discardLocalSession } from "./refresh-queue";
 import { clearTokenPair, readTokenPair, saveTokenPair } from "./token-storage";
 
@@ -328,6 +329,14 @@ describe("refresh queue", () => {
 
 			await expect(readTokenPair()).resolves.toBeNull();
 			expect(queryClient.getQueryData(queryKeys.lessonPlans)).toBeUndefined();
+		});
+
+		it("forgets the id of the push registration, which belongs to the session", async () => {
+			await savePushDeviceId("7d2b8f0e-1c4a-4f7e-9a3b-5e6d7c8b9a01");
+
+			await discardLocalSession();
+
+			await expect(readPushDeviceId()).resolves.toBeNull();
 		});
 	});
 });

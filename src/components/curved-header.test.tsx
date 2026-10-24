@@ -82,6 +82,13 @@ describe("CurvedHeader", () => {
 		expect(onBackPress).toHaveBeenCalledTimes(1);
 	});
 
+	it("announces no empty header when there is a back action but no title", async () => {
+		await renderOnDevice(<CurvedHeader onBackPress={jest.fn()} />);
+
+		expect(screen.queryByRole("header")).not.toBeOnTheScreen();
+		expect(screen.getByRole("button", { name: "Voltar" })).toBeOnTheScreen();
+	});
+
 	it("keeps the title and the extra content below the top safe area, inside the colored area", async () => {
 		await renderOnDevice(
 			<CurvedHeader title="Meu Perfil">

@@ -86,6 +86,7 @@ describe("TextLink", () => {
 	it.each([
 		{ tone: "link", labelClass: "text-link" },
 		{ tone: "error", labelClass: "text-error" },
+		{ tone: "neutral", labelClass: "text-neutral" },
 	] as const)("uses the $tone color", async ({ tone, labelClass }) => {
 		await render(<TextLink label={LABEL} tone={tone} onPress={jest.fn()} />);
 
@@ -132,6 +133,15 @@ describe("TextLink", () => {
 			width: TextStyles.label.lineHeight,
 			height: TextStyles.label.lineHeight,
 		});
+	});
+
+	it("draws the icon in the neutral color with the neutral tone", async () => {
+		await render(
+			<TextLink label={LABEL} tone="neutral" icon={Info} onPress={jest.fn()} />,
+		);
+
+		const [icon] = childrenOf(screen.getByRole("link"));
+		expect(icon).toHaveProp("stroke", Colors.neutral);
 	});
 
 	it("draws the icon in the link color by default", async () => {

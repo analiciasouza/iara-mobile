@@ -1,6 +1,7 @@
+import type { LucideIcon } from "lucide-react-native";
 import { ActivityIndicator, Pressable, Text } from "react-native";
 
-import { Colors, type ColorToken } from "@/constants/theme";
+import { Colors, type ColorToken, TextStyles } from "@/constants/theme";
 
 export type ButtonVariant =
 	| "primary"
@@ -19,14 +20,20 @@ type ButtonProps = {
 	disabled?: boolean;
 	// Troca o rótulo pelo indicador de progresso e deixa de aceitar toque.
 	loading?: boolean;
+	// Ícone decorativo antes do rótulo, como o sino de "Permitir Notificações": o nome do botão
+	// continua sendo só o rótulo.
+	icon?: LucideIcon;
 };
+
+// O ícone acompanha a altura de linha do rótulo, para não aumentar a altura do botão.
+const ICON_SIZE = TextStyles.button.lineHeight;
 
 // A altura é mínima, e não fixa, para o rótulo não ser cortado com a fonte ampliada do sistema.
 // TODO: o design não define o visual de pressionado nem o de desabilitado (não há token de
 // opacidade ou de cor para eles); por enquanto esses estados só mudam o comportamento e o
 // estado de acessibilidade.
 const CONTAINER_CLASS =
-	"min-h-button flex-row items-center justify-center self-stretch rounded-full px-four";
+	"min-h-button flex-row items-center justify-center gap-one self-stretch rounded-full px-four";
 
 const VARIANT_CONTAINER_CLASS: Record<ButtonVariant, string> = {
 	primary: "bg-primary",
@@ -65,8 +72,10 @@ export function Button({
 	variant = "primary",
 	disabled = false,
 	loading = false,
+	icon: Icon,
 }: ButtonProps) {
 	const isInactive = disabled || loading;
+	const contentColor = Colors[VARIANT_CONTENT_COLOR[variant]];
 
 	return (
 		<Pressable
@@ -79,13 +88,16 @@ export function Button({
 			className={`${CONTAINER_CLASS} ${VARIANT_CONTAINER_CLASS[variant]}`}
 		>
 			{loading ? (
-				<ActivityIndicator color={Colors[VARIANT_CONTENT_COLOR[variant]]} />
+				<ActivityIndicator color={contentColor} />
 			) : (
-				<Text
-					className={`text-center font-sans-semibold text-button ${VARIANT_LABEL_CLASS[variant]}`}
-				>
-					{label}
-				</Text>
+				<>
+					{Icon ? <Icon size={ICON_SIZE} color={contentColor} /> : null}
+					<Text
+						className={`text-center font-sans-semibold text-button ${VARIANT_LABEL_CLASS[variant]}`}
+					>
+						{label}
+					</Text>
+				</>
 			)}
 		</Pressable>
 	);

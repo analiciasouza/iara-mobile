@@ -21,7 +21,7 @@ type TabDefinition = {
 // A ordem desta lista é a ordem das abas na tela, independentemente da ordem em que o
 // Expo Router descobre os arquivos de rota.
 const TABS: readonly TabDefinition[] = [
-	{ routeName: "index", label: "Início", Icon: House },
+	{ routeName: "(home)", label: "Início", Icon: House },
 	{ routeName: "lesson-plans", label: "Planos de Aula", Icon: NotebookText },
 	{ routeName: "schedule", label: "Agenda", Icon: CalendarDays },
 	{ routeName: "wellbeing", label: "Bem-Estar", Icon: Sprout },

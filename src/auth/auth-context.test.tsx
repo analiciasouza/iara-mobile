@@ -11,6 +11,11 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 import { AuthProvider, type SignInOutcome, useAuth } from "./auth-context";
+import {
+	clearPushDeviceId,
+	readPushDeviceId,
+	savePushDeviceId,
+} from "./push-device-storage";
 import { clearTokenPair, readTokenPair, saveTokenPair } from "./token-storage";
 
 const CREDENTIALS = { email: "ana@escola.br", password: "Senha@123" };
@@ -25,6 +30,8 @@ const TEACHER = {
 };
 const ADMIN = { ...TEACHER, role: "ADMIN" };
 const LESSON_PLANS = { count: 0, next: null, previous: null, results: [] };
+const PUSH_DEVICE_ID = "7d2b8f0e-1c4a-4f7e-9a3b-5e6d7c8b9a01";
+const PUSH_DEVICE_PATH = `/notifications/devices/${PUSH_DEVICE_ID}/`;
 
 function renderAuth() {
 	return renderHook(() => useAuth(), { wrapper: AuthProvider });
@@ -58,6 +65,7 @@ describe("auth context", () => {
 	afterEach(async () => {
 		await clearPersistedCache();
 		await clearTokenPair();
+		await clearPushDeviceId();
 	});
 
 	it("refuses to be used outside the provider", async () => {
@@ -278,6 +286,94 @@ describe("auth context", () => {
 
 			expect(logoutRequests()).toHaveLength(0);
 			expect(result.current.status).toBe("signed-out");
+		});
+
+		describe("push registration", () => {
+			function unregisterRequests() {
+				return api.requestsTo("DELETE", PUSH_DEVICE_PATH);
+			}
+
+			beforeEach(async () => {
+				await savePushDeviceId(PUSH_DEVICE_ID);
+				api.on("DELETE", PUSH_DEVICE_PATH, () => ({ status: 204 }));
+			});
+
+			it("removes the device from the push registrations with the session, before invalidating the refresh", async () => {
+				await signOutOfStoredSession();
+
+				const [unregister] = unregisterRequests();
+				expect(unregister.authorization).toBe(`Bearer ${TOKEN_PAIR.access}`);
+				const requestOrder = jest
+					.mocked(globalThis.fetch)
+					.mock.calls.map(([url, init]) => `${init?.method} ${String(url)}`);
+				expect(
+					requestOrder.findIndex((request) =>
+						request.includes(PUSH_DEVICE_PATH),
+					),
+				).toBeLessThan(
+					requestOrder.findIndex((request) =>
+						request.includes("/auth/logout/"),
+					),
+				);
+			});
+
+			it("forgets the id of the push registration", async () => {
+				await signOutOfStoredSession();
+
+				await expect(readPushDeviceId()).resolves.toBeNull();
+			});
+
+			it("signs out without removing anything when the device has no push registration id", async () => {
+				await clearPushDeviceId();
+
+				const { result } = await signOutOfStoredSession();
+
+				expect(unregisterRequests()).toHaveLength(0);
+				expect(logoutRequests()).toHaveLength(1);
+				expect(result.current.status).toBe("signed-out");
+			});
+
+			it.each([
+				{
+					situation: "there is no network",
+					prepare: () => api.failNetwork("DELETE", PUSH_DEVICE_PATH),
+				},
+				{
+					situation: "the backend answers with an error",
+					prepare: () =>
+						api.on("DELETE", PUSH_DEVICE_PATH, () =>
+							errorResponse(404, "NOT_FOUND", "Aparelho não encontrado."),
+						),
+				},
+			])(
+				"signs out all the same when removing the device fails because $situation",
+				async ({ prepare }) => {
+					prepare();
+
+					const { result } = await signOutOfStoredSession();
+
+					expect(unregisterRequests()).toHaveLength(1);
+					expect(logoutRequests()).toHaveLength(1);
+					expect(result.current.status).toBe("signed-out");
+					await expect(readTokenPair()).resolves.toBeNull();
+					await expect(readPushDeviceId()).resolves.toBeNull();
+				},
+			);
+
+			it("signs out all the same when the id cannot be read from the device", async () => {
+				await saveTokenPair(TOKEN_PAIR);
+				const { result } = await renderAuthOnceRestored();
+				// A primeira leitura do logout é a do id do registro de push.
+				jest
+					.mocked(SecureStore.getItemAsync)
+					.mockRejectedValueOnce(new Error("keystore unavailable"));
+
+				await act(() => result.current.signOut());
+
+				expect(unregisterRequests()).toHaveLength(0);
+				expect(logoutRequests()).toHaveLength(1);
+				expect(result.current.status).toBe("signed-out");
+			});
 		});
 
 		it("stays signed in when the tokens cannot be removed from the device", async () => {

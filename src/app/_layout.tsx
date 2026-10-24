@@ -7,12 +7,19 @@ import { useEffect } from "react";
 import { AuthProvider, useAuth } from "@/auth/auth-context";
 import { AppFonts } from "@/constants/fonts";
 import { queryClient, queryPersistOptions } from "@/lib/query-client";
+import {
+	showNotificationsWhileAppIsOpen,
+	usePushNotifications,
+} from "@/push/notification-handlers";
 
 import "../global.css";
 
 // A splash fica visível até as fontes carregarem e a sessão ser lida do aparelho: o texto não
 // aparece na fonte do sistema para trocar depois, e a tela de login não pisca para quem já entrou.
 SplashScreen.preventAutoHideAsync();
+
+// Vale para o app inteiro, desde a abertura: o push que chega com o app na frente também aparece.
+showNotificationsWhileAppIsOpen();
 
 // Único auth gate do app: nenhuma tela decide sozinha se está protegida. Sem sessão só existe o
 // grupo `(auth)`; com sessão, só o `(app)`. Quando a sessão muda, o roteador troca de grupo.
@@ -23,6 +30,9 @@ function AuthGate() {
 	const fontsSettled = fontsLoaded || fontError !== null;
 	const isReady = fontsSettled && status !== "restoring";
 	const isSignedIn = status === "signed-in";
+
+	// O push depende da mesma decisão do gate: só com sessão e com as telas do `(app)` montadas.
+	usePushNotifications(isReady && isSignedIn);
 
 	useEffect(() => {
 		if (isReady) {

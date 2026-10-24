@@ -190,7 +190,7 @@ describe("login screen", () => {
 			expect(
 				await screen.findByRole("header", { name: HOME_GREETING }),
 			).toBeOnTheScreen();
-			expect(router.getSegments()).toEqual(["(app)"]);
+			expect(router.getSegments()).toEqual(["(app)", "(home)"]);
 			expect(tokenRequests()[0].body).toEqual({
 				email: EMAIL,
 				password: PASSWORD,

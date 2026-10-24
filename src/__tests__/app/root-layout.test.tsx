@@ -160,7 +160,7 @@ describe("root layout", () => {
 			expect(
 				screen.getByRole("header", { name: HOME_GREETING }),
 			).toBeOnTheScreen();
-			expect(router.getSegments()).toEqual(["(app)"]);
+			expect(router.getSegments()).toEqual(["(app)", "(home)"]);
 		});
 
 		it("opens the login when the device has no session", async () => {
@@ -192,7 +192,7 @@ describe("root layout", () => {
 			expect(
 				screen.getByRole("header", { name: HOME_GREETING }),
 			).toBeOnTheScreen();
-			expect(router.getSegments()).toEqual(["(app)"]);
+			expect(router.getSegments()).toEqual(["(app)", "(home)"]);
 		});
 
 		it("keeps the splash screen and shows neither the login nor the app while the session is being read", async () => {

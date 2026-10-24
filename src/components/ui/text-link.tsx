@@ -3,7 +3,8 @@ import { Pressable, Text } from "react-native";
 
 import { Colors, type ColorToken, TextStyles } from "@/constants/theme";
 
-export type TextLinkTone = "link" | "error";
+// `neutral` é a ação secundária em cinza, como "Agora Não (Lembrar mais tarde)".
+export type TextLinkTone = "link" | "error" | "neutral";
 
 type TextLinkProps = {
 	label: string;
@@ -24,11 +25,13 @@ type TextLinkProps = {
 const TONE_COLOR: Record<TextLinkTone, ColorToken> = {
 	link: "link",
 	error: "error",
+	neutral: "neutral",
 };
 
 const TONE_LABEL_CLASS: Record<TextLinkTone, string> = {
 	link: "text-link",
 	error: "text-error",
+	neutral: "text-neutral",
 };
 
 // O ícone acompanha a altura de linha do texto, e não o tamanho padrão de ícone, que ficaria

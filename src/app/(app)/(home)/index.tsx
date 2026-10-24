@@ -22,6 +22,7 @@ import {
 	type QueryScreenState,
 	useQueryScreenState,
 } from "@/hooks/use-query-screen-state";
+import { useRemindersPrompt } from "@/hooks/use-reminders-prompt";
 import { localToday, toUtcWindow } from "@/lib/dates";
 import { firstName, nameInitials } from "@/lib/person-name";
 import { coverImageOf } from "@/lib/wellbeing-media";
@@ -53,6 +54,7 @@ export default function HomeScreen() {
 	const { width: windowWidth } = useWindowDimensions();
 	const today = localToday();
 	const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+	useRemindersPrompt();
 
 	const userQuery = useCurrentUser();
 	const notifications = useNotifications().data;
