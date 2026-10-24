@@ -610,7 +610,7 @@ describe("home screen", () => {
 				DEFAULT_SUMMARY,
 			);
 			queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
-			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
+			queryClient.setQueryData(queryKeys.wellbeingModulesList(null), [BREATHE]);
 		}
 
 		it("shows what is in the cache, with a single warning above every block", async () => {

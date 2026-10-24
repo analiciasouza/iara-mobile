@@ -92,6 +92,21 @@ describe("wellbeing video screen", () => {
 		expect(await screen.findByRole("button", { name: PLAY })).toBeOnTheScreen();
 	});
 
+	it("shows the summary of the module as the subtitle, besides the instruction", async () => {
+		await openLoadedVideo();
+
+		expect(screen.getByText(BREATHE.summary)).toBeOnTheScreen();
+		expect(screen.getByText(VIDEO.caption)).toBeOnTheScreen();
+	});
+
+	it("draws no subtitle when the module has no summary", async () => {
+		serveWellbeing(api, { modules: [{ ...BREATHE, summary: "" }] });
+		await openLoadedVideo();
+
+		expect(screen.queryByText(BREATHE.summary)).toBeNull();
+		expect(screen.getByText(VIDEO.caption)).toBeOnTheScreen();
+	});
+
 	it("shows the player with the video of the API, then the title and the instruction", async () => {
 		await openLoadedVideo();
 

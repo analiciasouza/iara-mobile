@@ -73,7 +73,7 @@ describe("home screen opened from the persisted cache", () => {
 			activities: 2,
 		});
 		queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
-		queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
+		queryClient.setQueryData(queryKeys.wellbeingModulesList(null), [BREATHE]);
 		await persistQueryClientSave({ queryClient, ...queryPersistOptions });
 		// O app foi fechado: nada sobra na memória, só no aparelho.
 		queryClient.clear();

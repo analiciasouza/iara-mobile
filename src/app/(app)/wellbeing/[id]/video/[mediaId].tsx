@@ -62,8 +62,13 @@ export default function WellbeingVideoScreen() {
 							>
 								{module.title}
 							</Text>
-							{/* TODO: no design há um subtítulo em negrito e uma instrução. A API só tem a
-							    legenda (`caption`) da mídia, que entra aqui como a instrução. A confirmar. */}
+							{/* Subtítulo em negrito e instrução do design: o resumo do módulo e a legenda da
+							    mídia, por decisão da usuária em 21 de outubro de 2026. Os dois são opcionais. */}
+							{module.summary ? (
+								<Text className="font-sans-semibold text-body text-text">
+									{module.summary}
+								</Text>
+							) : null}
 							{video.caption ? (
 								<Text className="font-sans text-body text-text">
 									{video.caption}

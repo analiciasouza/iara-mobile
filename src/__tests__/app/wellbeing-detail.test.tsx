@@ -248,7 +248,7 @@ describe("wellbeing detail screen", () => {
 		});
 
 		it("opens a module seen only in the list, from the cache, with the outdated notice", async () => {
-			queryClient.setQueryData(queryKeys.wellbeingModules, [
+			queryClient.setQueryData(queryKeys.wellbeingModulesList(null), [
 				BREATHE,
 				BODY_AND_MIND,
 			]);

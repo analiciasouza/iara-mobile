@@ -42,8 +42,17 @@ export const queryKeys = {
 	lessonPlansAll: ["lesson-plans", "all"] as const,
 	lessonPlan: (id: string) => ["lesson-plans", id] as const,
 	wellbeingCategories: ["wellbeing", "categories"] as const,
+	// Prefixo de toda chave de módulo de bem-estar (listas e detalhe).
 	wellbeingModules: ["wellbeing", "modules"] as const,
-	wellbeingModule: (id: string) => ["wellbeing", "modules", id] as const,
+	// Prefixo das listas de módulos: é por ele que o detalhe procura o módulo já carregado em
+	// qualquer categoria.
+	wellbeingModuleLists: ["wellbeing", "modules", "list"] as const,
+	// A categoria vai na chave: cada chip é uma busca própria à API. `null` é "Todos", sem filtro.
+	wellbeingModulesList: (categoryId: string | null) =>
+		["wellbeing", "modules", "list", categoryId] as const,
+	// O segmento fixo separa o detalhe das listas, que também têm um texto no fim da chave.
+	wellbeingModule: (id: string) =>
+		["wellbeing", "modules", "detail", id] as const,
 	// Prefixo dos resumos de "Atividade do dia": é o que as mutações de plano, aula e atividade
 	// invalidam, porque mudam os números.
 	dailySummaries: ["reports", "daily-summary"] as const,

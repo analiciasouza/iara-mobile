@@ -25,6 +25,7 @@ import {
 	BALANCE,
 	BODY_AND_MIND,
 	BREATHE,
+	categoryPagePath,
 	INACTIVE_CATEGORY,
 	MENTAL_HEALTH,
 	pagePath,
@@ -229,32 +230,99 @@ describe("wellbeing list screen", () => {
 	});
 
 	describe("category filter", () => {
-		it("filters the cards and the featured block by the pressed chip, without a new request", async () => {
+		it("asks the API for the modules of the pressed chip", async () => {
 			await openLoadedWellbeing();
 
 			await fireEvent.press(filterChip("Equilíbrio"));
 
 			expect(filterChip("Equilíbrio")).toBeSelected();
 			expect(filterChip("Todos")).not.toBeSelected();
+			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
 			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
-			expect(readMoreLink("Durma bem")).toBeNull();
 			expect(featuredLink()).toBeNull();
+			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
+				1,
+			);
 			expect(moduleListRequests()).toHaveLength(1);
 		});
 
-		it("keeps the featured block when it belongs to the selected category", async () => {
+		it("shows what the API returns for the category, without filtering it again", async () => {
+			await openLoadedWellbeing();
+			// O backend é quem decide o que é da categoria: o app mostra a resposta como veio.
+			api.on("GET", categoryPagePath(BALANCE.id), () => ({
+				status: 200,
+				body: { count: 1, next: null, results: [SLEEP_WELL] },
+			}));
+
+			await fireEvent.press(filterChip("Equilíbrio"));
+
+			await waitFor(() => expect(readMoreLink("Corpo e mente")).toBeNull());
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+		});
+
+		it("loads every page of the category", async () => {
+			await openLoadedWellbeing();
+			api.on("GET", categoryPagePath(MENTAL_HEALTH.id, 1), () => ({
+				status: 200,
+				body: {
+					count: 2,
+					next: `http://192.168.0.10:8000/api/v1${categoryPagePath(MENTAL_HEALTH.id, 2)}`,
+					results: [BREATHE],
+				},
+			}));
+			api.on("GET", categoryPagePath(MENTAL_HEALTH.id, 2), () => ({
+				status: 200,
+				body: { count: 2, next: null, results: [SLEEP_WELL] },
+			}));
+
+			await fireEvent.press(filterChip("Saúde mental"));
+
+			await waitFor(() =>
+				expect(
+					api.requestsTo("GET", categoryPagePath(MENTAL_HEALTH.id, 2)),
+				).toHaveLength(1),
+			);
+			await waitFor(() => expect(readMoreLink("Corpo e mente")).toBeNull());
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+		});
+
+		it("keeps the previous list on the screen while the category loads", async () => {
+			await openLoadedWellbeing();
+			const categoryGate = deferred<FakeApiResponse>();
+			api.on("GET", categoryPagePath(BALANCE.id), () => categoryGate.promise);
+
+			await fireEvent.press(filterChip("Equilíbrio"));
+
+			expect(filterChip("Equilíbrio")).toBeSelected();
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(featuredLink()).toBeOnTheScreen();
+			expect(screen.queryByRole("progressbar")).toBeNull();
+
+			await act(async () =>
+				categoryGate.resolve({
+					status: 200,
+					body: { count: 1, next: null, results: [BODY_AND_MIND] },
+				}),
+			);
+
+			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
+			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+		});
+
+		it("keeps the featured block when the API returns it for the category", async () => {
 			await openLoadedWellbeing();
 
 			await fireEvent.press(filterChip("Saúde mental"));
 
+			await waitFor(() => expect(readMoreLink("Corpo e mente")).toBeNull());
 			expect(featuredLink()).toBeOnTheScreen();
 			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
-			expect(readMoreLink("Corpo e mente")).toBeNull();
 		});
 
-		it("shows everything again when Todos is pressed", async () => {
+		it("shows everything again when Todos is pressed, from the cache", async () => {
 			await openLoadedWellbeing();
 			await fireEvent.press(filterChip("Equilíbrio"));
+			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
 
 			await fireEvent.press(filterChip("Todos"));
 
@@ -262,6 +330,7 @@ describe("wellbeing list screen", () => {
 			expect(featuredLink()).toBeOnTheScreen();
 			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
 			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(moduleListRequests()).toHaveLength(1);
 		});
 
 		it("says that the category has no content when nothing matches", async () => {
@@ -271,15 +340,71 @@ describe("wellbeing list screen", () => {
 			await fireEvent.press(filterChip(EMPTY_CATEGORY.name));
 
 			expect(
-				screen.getByText(NO_MODULES_IN_CATEGORY_MESSAGE),
+				await screen.findByText(NO_MODULES_IN_CATEGORY_MESSAGE),
 			).toBeOnTheScreen();
 			expect(screen.queryByRole("header", { name: TOPICS_TITLE })).toBeNull();
+			expect(featuredLink()).toBeNull();
 			expect(filterChip("Todos")).toBeOnTheScreen();
+		});
+
+		it("shows the error of the category with retry, keeping the chips to go back", async () => {
+			await openLoadedWellbeing();
+			api.on("GET", categoryPagePath(BALANCE.id), () =>
+				errorResponse(403, "FORBIDDEN", FORBIDDEN_MESSAGE),
+			);
+
+			await fireEvent.press(filterChip("Equilíbrio"));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				FORBIDDEN_MESSAGE,
+			);
+			expect(filterChip("Equilíbrio")).toBeSelected();
+			serveWellbeing(api);
+
+			await fireEvent.press(
+				screen.getByRole("button", { name: "Tentar novamente" }),
+			);
+
+			await waitFor(() =>
+				expect(readMoreLink("Corpo e mente")).toBeOnTheScreen(),
+			);
+			expect(screen.queryByText(FORBIDDEN_MESSAGE)).toBeNull();
+		});
+
+		it("refreshes the selected category when pulled", async () => {
+			await openLoadedWellbeing();
+			await fireEvent.press(filterChip("Equilíbrio"));
+			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
+			api.on("GET", categoryPagePath(BALANCE.id), () => ({
+				status: 200,
+				body: {
+					count: 1,
+					next: null,
+					results: [{ ...BODY_AND_MIND, title: "Corpo em equilíbrio" }],
+				},
+			}));
+
+			await fireEvent(screen.getByTestId(LIST_TEST_ID), "refresh");
+
+			await waitFor(() =>
+				expect(readMoreLink("Corpo em equilíbrio")).toBeOnTheScreen(),
+			);
+			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
+				2,
+			);
+			expect(moduleListRequests()).toHaveLength(2);
+			await waitFor(() =>
+				expect(screen.getByTestId(LIST_TEST_ID)).toHaveProp(
+					"refreshing",
+					false,
+				),
+			);
 		});
 
 		it("falls back to Todos when the selected category is deactivated", async () => {
 			await openLoadedWellbeing();
 			await fireEvent.press(filterChip("Equilíbrio"));
+			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
 			serveWellbeing(api, {
 				categories: [MENTAL_HEALTH, { ...BALANCE, is_active: false }],
 			});
@@ -290,7 +415,7 @@ describe("wellbeing list screen", () => {
 				expect(screen.queryByRole("button", { name: "Equilíbrio" })).toBeNull(),
 			);
 			expect(filterChip("Todos")).toBeSelected();
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			await waitFor(() => expect(readMoreLink("Durma bem")).toBeOnTheScreen());
 		});
 	});
 
@@ -379,7 +504,7 @@ describe("wellbeing list screen", () => {
 
 		it("opens the cached list with the notice that it may be outdated", async () => {
 			queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
-			queryClient.setQueryData(queryKeys.wellbeingModules, [
+			queryClient.setQueryData(queryKeys.wellbeingModulesList(null), [
 				BREATHE,
 				SLEEP_WELL,
 			]);
@@ -392,9 +517,46 @@ describe("wellbeing list screen", () => {
 			expect(moduleListRequests()).toHaveLength(0);
 		});
 
+		it("says there is no connection for a category never loaded, keeping the chips to go back", async () => {
+			await openLoadedWellbeing();
+			await act(async () => onlineManager.setOnline(false));
+
+			await fireEvent.press(filterChip("Equilíbrio"));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				OFFLINE_MESSAGE,
+			);
+			expect(readMoreLink("Durma bem")).toBeNull();
+			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
+				0,
+			);
+
+			await fireEvent.press(filterChip("Todos"));
+
+			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(screen.queryByText(OFFLINE_MESSAGE)).toBeNull();
+		});
+
+		it("opens a category already loaded from the cache, with the notice", async () => {
+			await openLoadedWellbeing();
+			await fireEvent.press(filterChip("Equilíbrio"));
+			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
+			await fireEvent.press(filterChip("Todos"));
+			await act(async () => onlineManager.setOnline(false));
+
+			await fireEvent.press(filterChip("Equilíbrio"));
+
+			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			expect(readMoreLink("Durma bem")).toBeNull();
+			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
+				1,
+			);
+		});
+
 		it("does not start a refresh that could never finish", async () => {
 			queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
-			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
+			queryClient.setQueryData(queryKeys.wellbeingModulesList(null), [BREATHE]);
 			onlineManager.setOnline(false);
 			await openLoadedWellbeing();
 

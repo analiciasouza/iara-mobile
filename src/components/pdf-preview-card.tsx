@@ -3,20 +3,38 @@ import FileText from "lucide-react-native/icons/file-text";
 import { Text, View } from "react-native";
 
 import { Colors, Sizes } from "@/constants/theme";
+import { fileSizeLabel } from "@/lib/file-size";
 
 type PdfPreviewCardProps = {
 	name: string;
-	pageCount: number;
-	sizeLabel: string;
-	// Página que a miniatura diz mostrar, como em "1/8".
-	previewPage: number;
+	// `null` quando o backend não sabe: mídia enviada antes do campo existir, ou PDF ilegível.
+	pageCount: number | null;
+	// `null` na mídia enviada antes do campo existir.
+	sizeBytes: number | null;
 };
 
 const PAGE_WORD = { one: "página", many: "páginas" };
+const FILE_KIND_LABEL = "PDF";
+// A miniatura é ilustrativa e diz mostrar sempre a primeira página.
+const PREVIEW_PAGE = 1;
 
-export function pdfSummaryLabel(pageCount: number, sizeLabel: string): string {
+function pageCountLabel(pageCount: number): string {
 	const pageWord = pageCount === 1 ? PAGE_WORD.one : PAGE_WORD.many;
-	return `PDF – ${pageCount} ${pageWord} • ${sizeLabel}`;
+	return `${pageCount} ${pageWord}`;
+}
+
+/** "PDF – 8 páginas • 2,4 MB"; cada parte desconhecida sai sozinha, e sem as duas fica "PDF". */
+export function pdfSummaryLabel(
+	pageCount: number | null,
+	sizeBytes: number | null,
+): string {
+	const details = [
+		pageCount === null ? null : pageCountLabel(pageCount),
+		sizeBytes === null ? null : fileSizeLabel(sizeBytes),
+	].filter((detail) => detail !== null);
+	return details.length > 0
+		? `${FILE_KIND_LABEL} – ${details.join(" • ")}`
+		: FILE_KIND_LABEL;
 }
 
 // TODO: a miniatura é ilustrativa: o app não lê o arquivo (decisão da usuária em 10 de outubro
@@ -26,8 +44,7 @@ export function pdfSummaryLabel(pageCount: number, sizeLabel: string): string {
 export function PdfPreviewCard({
 	name,
 	pageCount,
-	sizeLabel,
-	previewPage,
+	sizeBytes,
 }: PdfPreviewCardProps) {
 	return (
 		<View className="gap-three rounded-card bg-surface-teal p-three">
@@ -36,7 +53,7 @@ export function PdfPreviewCard({
 				<View className="flex-1">
 					<Text className="font-sans-medium text-label text-text">{name}</Text>
 					<Text className="font-sans text-caption text-text">
-						{pdfSummaryLabel(pageCount, sizeLabel)}
+						{pdfSummaryLabel(pageCount, sizeBytes)}
 					</Text>
 				</View>
 			</View>
@@ -48,12 +65,15 @@ export function PdfPreviewCard({
 				>
 					<FileText size={Sizes.icon} color={Colors["text-muted"]} />
 				</View>
-				<Text
-					accessibilityLabel={`Página ${previewPage} de ${pageCount}`}
-					className="text-center font-sans text-caption text-text"
-				>
-					{`${previewPage}/${pageCount}`}
-				</Text>
+				{/* Sem o número de páginas, a paginação da miniatura não tem o que dizer. */}
+				{pageCount === null ? null : (
+					<Text
+						accessibilityLabel={`Página ${PREVIEW_PAGE} de ${pageCount}`}
+						className="text-center font-sans text-caption text-text"
+					>
+						{`${PREVIEW_PAGE}/${pageCount}`}
+					</Text>
+				)}
 			</View>
 		</View>
 	);

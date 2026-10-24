@@ -82,7 +82,7 @@ export default function HomeScreen() {
 			0,
 			RECENT_LESSON_PLANS_LIMIT,
 		) ?? [];
-	// O backend devolve também as categorias desativadas; o app só mostra as ativas.
+	// O backend só devolve à professora as categorias ativas; o filtro fica como defesa.
 	const categoryNameById = new Map(
 		(categoriesQuery.data ?? [])
 			.filter(({ is_active }) => is_active)

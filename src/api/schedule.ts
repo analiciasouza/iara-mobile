@@ -11,6 +11,7 @@ import {
 
 import type { UtcWindow } from "@/lib/dates";
 
+import { newestCachedItem } from "./cached-item";
 import { apiRequest } from "./client";
 import { fetchAllPages } from "./pagination";
 import { queryKeys } from "./query-keys";
@@ -87,32 +88,6 @@ export function useLessonsInWindow(
 		placeholderData: keepPreviousWindow ? keepPreviousData : undefined,
 		enabled,
 	});
-}
-
-type CachedItem<Item> = {
-	item: Item;
-	updatedAt: number;
-};
-
-// As listas devolvem o item inteiro (mesmo tipo do detalhe). Se ele está em mais de uma lista sob
-// o prefixo, vale a buscada por último, que traz a versão mais nova.
-function newestCachedItem<Item extends { id: string }>(
-	queryClient: QueryClient,
-	listsPrefix: readonly unknown[],
-	id: string,
-): CachedItem<Item> | undefined {
-	let newest: CachedItem<Item> | undefined;
-	const lists = queryClient.getQueryCache().findAll({ queryKey: listsPrefix });
-	for (const { queryKey, state } of lists) {
-		const item = queryClient
-			.getQueryData<Item[]>(queryKey)
-			?.find((cachedItem) => cachedItem.id === id);
-		const updatedAt = state.dataUpdatedAt;
-		if (item && (!newest || updatedAt > newest.updatedAt)) {
-			newest = { item, updatedAt };
-		}
-	}
-	return newest;
 }
 
 function lessonQueryOptions(queryClient: QueryClient, id: string) {

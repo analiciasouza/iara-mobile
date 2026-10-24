@@ -17,6 +17,7 @@ const OTHER_LESSON_ID = "ee000000-0000-4000-8000-000000000002";
 const ACTIVITY_ID = "aa000000-0000-4000-8000-000000000001";
 const OTHER_ACTIVITY_ID = "aa000000-0000-4000-8000-000000000002";
 const WELLBEING_MODULE_ID = "3f1d6f0e-2f62-4f0b-9a0e-5f1f4f0c9b21";
+const WELLBEING_CATEGORY_ID = "c1a1f6de-0000-4000-8000-000000000002";
 
 function isInvalidated(queryClient: QueryClient, queryKey: readonly unknown[]) {
 	return queryClient.getQueryState(queryKey)?.isInvalidated;
@@ -122,10 +123,26 @@ describe("queryKeys", () => {
 		).toBe(3);
 	});
 
-	it("includes the id in the wellbeing module key, under the list key", () => {
+	it("includes the id in the wellbeing module key, under the modules prefix", () => {
 		expect(queryKeys.wellbeingModule(WELLBEING_MODULE_ID)).toEqual([
 			...queryKeys.wellbeingModules,
+			"detail",
 			WELLBEING_MODULE_ID,
+		]);
+	});
+
+	it("includes the category in the wellbeing modules list key, under the lists prefix", () => {
+		expect(queryKeys.wellbeingModuleLists).toEqual([
+			...queryKeys.wellbeingModules,
+			"list",
+		]);
+		expect(queryKeys.wellbeingModulesList(null)).toEqual([
+			...queryKeys.wellbeingModuleLists,
+			null,
+		]);
+		expect(queryKeys.wellbeingModulesList(WELLBEING_CATEGORY_ID)).toEqual([
+			...queryKeys.wellbeingModuleLists,
+			WELLBEING_CATEGORY_ID,
 		]);
 	});
 
@@ -166,6 +183,9 @@ describe("queryKeys", () => {
 			queryKeys.lessonPlansAll,
 			queryKeys.lessonPlan(LESSON_PLAN_ID),
 			queryKeys.wellbeingModules,
+			queryKeys.wellbeingModuleLists,
+			queryKeys.wellbeingModulesList(null),
+			queryKeys.wellbeingModulesList(WELLBEING_CATEGORY_ID),
 			queryKeys.wellbeingModule(WELLBEING_MODULE_ID),
 			queryKeys.wellbeingCategories,
 			queryKeys.dailySummaries,
