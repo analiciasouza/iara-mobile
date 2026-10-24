@@ -153,12 +153,11 @@ iara-mobile/
 │   │   ├── markdown.ts               # leitor de markdown básico do `body`
 │   │   ├── app-version.ts            # versão do app, da configuração do Expo
 │   │   ├── person-name.ts            # primeiro nome e iniciais
-│   │   └── lesson-plan-progress.ts   # percentual do chip de status, fixo por status
+│   │   ├── lesson-plan-progress.ts   # percentual do chip de status, fixo por status
+│   │   └── lessons.ts                # turma e sala, tema do card e total de aulas programadas
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
 │   │   ├── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
 │   │   ├── lesson-plans.ts           # turmas da conversa e chips de disciplina com contagem
-│   │   ├── lessons.ts                # recorte por janela, tema do card, `title` da aula e total da semana
-│   │   ├── activities.ts             # filtro por tipo e lembrete
 │   │   ├── home.ts                   # contadores de "Atividade do dia"
 │   │   ├── notifications.ts          # notificações do sino
 │   │   ├── profile.ts                # Histórico, "Alterar Senha" e "Alterar Meus Dados"
@@ -518,12 +517,13 @@ Chave inline duplicada é cache que não invalida — e isso aparece como "criei
 > | Chave | Valor | Uso |
 > |---|---|---|
 > | `me` | `["me"]` | Usuário logado (`GET /auth/me/`) |
-> | `lessonsAll` | `["lessons"]` | Prefixo de toda chave de aula; é o que as mutações de aula invalidam |
+> | `lessonsAll` | `["lessons"]` | Prefixo de toda chave de aula. Desde o commit `f32e726`, criar e editar aula não invalidam mais por ele: a resposta vira o detalhe em cache, e só `lessonWindows` é invalidado |
 > | `lessonWindows` | `["lessons", "window"]` | Prefixo das listas de aulas por janela; é por ele que o detalhe procura a aula já carregada em qualquer janela |
 > | `lessonsInWindow(window)` | `["lessons", "window", startsAfter, startsBefore]` | Aulas de uma janela (`useLessonsInWindow`, §7.2): o dia de Minhas Aulas, a semana da Agenda, o dia do Início e as opções de "Vincular a uma aula". Desde 24 de outubro de 2026 (commit `86b3dde`), no lugar de `lessons(...)` e `lessonsList`, que saíram |
 > | `lesson(id)` | `["lessons", "detail", id]` | Detalhe da aula; o segmento `"detail"` o separa das janelas |
-> | `activitiesAll` | `["activities"]` | Prefixo de toda chave de atividade; é o que as mutações de atividade invalidam |
-> | `activitiesList` | `["activities", "list"]` | Todas as atividades, de todas as páginas; o filtro "Com aula" / "Avulsas" é feito no app (`TODO.md` 1.5) |
+> | `activitiesAll` | `["activities"]` | Prefixo de toda chave de atividade; é o que a exclusão invalida, menos o detalhe da atividade excluída |
+> | `activityLists` | `["activities", "list"]` | Prefixo das listas de atividades; é por ele que o detalhe procura a atividade já carregada em qualquer filtro, e o que criar e editar invalidam (a resposta vira o detalhe em cache). Desde 24 de outubro de 2026 (commit `f32e726`) |
+> | `activitiesList(filter)` | `["activities", "list", filter]` | Atividades de um filtro, de todas as páginas: `"all"`, `"with-lesson"` ou `"standalone"`, enviado à API como `?has_lesson=` (ausente, `true` ou `false`). Desde 24 de outubro de 2026 (commit `f32e726`), no lugar de `activitiesList` sem filtro, que era `["activities", "list"]`; a lista não lê mais essa entrada do cache persistido (`TODO.md` 1.5 e 5.51) |
 > | `activity(id)` | `["activities", "detail", id]` | Detalhe da atividade |
 > | `lessonPlans` | `["lesson-plans"]` | Prefixo das chaves de plano |
 > | `lessonPlansList` | `["lesson-plans", "list"]` | Lista paginada de "Meus Planos de Aula", uma busca só que acumula as páginas pedidas; é também o prefixo das listas filtradas, e criar e tentar de novo invalidam por ele as duas |

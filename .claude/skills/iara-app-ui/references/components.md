@@ -138,11 +138,11 @@ Nenhum busca dado: a tela passa tudo por props. O percentual do chip vem de `les
 
 ## Domínio (`src/components/`) — Aulas, existem
 
-Nenhum busca dado: a tela passa tudo por props. O tema do card vem de `src/mocks/lessons.ts` (`TODO.md` 5.33). As diferenças em relação ao PDF estão em `TODO.md` 2.26.
+Nenhum busca dado: a tela passa tudo por props. A turma e a sala do card vêm de `classGroupAndRoom` e o tema, de `lessonTopic`, os dois em `src/lib/lessons.ts` (Fase 11, commit `f32e726`, `TODO.md` 5.33). As diferenças em relação ao PDF estão em `TODO.md` 2.26.
 
 | Componente | Arquivo | Props | O que faz |
 |---|---|---|---|
-| `LessonCard` | `lesson-card.tsx` | `subject`, `location`, `topic` (ou `null`), `startsAt`, `endsAt`, `isCanceled`, `onPress` | Card `surface-mint` de "Minhas Aulas": disciplina, turma (`location`; vazio não é desenhado), `Chip` `tag` do tema, `Chip` de status `error` "Cancelada", dia (`relativeDayLabel`) e horário (`shortTimeRange`). O card inteiro é um controle só, com papel de link e nome que reúne tudo o que ele mostra. Sem sombra; chip de tema e marca "Cancelada" provisórios ⚠️ |
+| `LessonCard` | `lesson-card.tsx` | `subject`, `classGroupAndRoom`, `topic` (ou `null`), `startsAt`, `endsAt`, `isCanceled`, `onPress` | Card `surface-mint` de "Minhas Aulas": disciplina, turma e sala (`classGroupAndRoom`, como "3º Médio B • Sala 14": as partes não vazias de `class_group` e `location`, unidas por " • ", sem prefixo "Sala" posto pelo app; vazio não é desenhado), `Chip` `tag` do tema, `Chip` de status `error` "Cancelada", dia (`relativeDayLabel`) e horário (`shortTimeRange`). O card inteiro é um controle só, com papel de link e nome que reúne tudo o que ele mostra. Sem sombra; chip de tema e marca "Cancelada" provisórios ⚠️ |
 | `LessonForm` | `lesson-form.tsx` | `initialLesson`, `planOptions`, `submitLabel`, `onSubmit` | Formulário de "Nova aula" e "Editar Aula", com `react-hook-form` e `zod`: blocos "Informações Básicas" (`TextField`, `DateField`, `TimeField`) e "Vincular Plano de aula" (`SelectField`). Entrega a `onSubmit` os horários já em UTC ISO 8601; se `onSubmit` rejeitar com erro da API, marca os campos pelo `error.details` e mostra o `FormAlert`, sem limpar o formulário. Sem conexão (`useCanWrite`), o botão fica desabilitado e os campos, editáveis |
 | `DateSelector` | `date-selector.tsx` | `value` (`Date`), `onChange` | Pílula `primary` do cabeçalho de "Minhas Aulas": mostra o dia por extenso (`localLongDate`) e abre o seletor nativo de data (`useNativeDateTimePicker`). Rótulo acessível "Data das aulas" |
 
