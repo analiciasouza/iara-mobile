@@ -142,7 +142,8 @@ iara-mobile/
 │   │   ├── use-go-back.ts            # seta de voltar, com destino quando não há tela anterior
 │   │   ├── use-lesson-plan-polling.ts # polling do status do plano (§7.1)
 │   │   ├── use-can-write.ts          # se as ações de escrita ficam habilitadas (§8)
-│   │   └── use-lesson-plan-deletion.ts # exclusão de plano a partir de uma lista
+│   │   ├── use-lesson-plan-deletion.ts # exclusão de plano a partir de uma lista
+│   │   └── use-debounced-value.ts    # valor só depois de uma pausa (busca digitada)
 │   ├── constants/
 │   │   └── theme.ts
 │   ├── lib/
@@ -151,10 +152,11 @@ iara-mobile/
 │   │   ├── wellbeing-media.ts        # capa e mídias de um módulo
 │   │   ├── markdown.ts               # leitor de markdown básico do `body`
 │   │   ├── app-version.ts            # versão do app, da configuração do Expo
-│   │   └── person-name.ts            # primeiro nome e iniciais
+│   │   ├── person-name.ts            # primeiro nome e iniciais
+│   │   └── lesson-plan-progress.ts   # percentual do chip de status, fixo por status
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
 │   │   ├── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
-│   │   ├── lesson-plans.ts           # geração do plano e dados da lista sem campo na API
+│   │   ├── lesson-plans.ts           # turmas da conversa e chips de disciplina com contagem
 │   │   ├── lessons.ts                # recorte por janela, tema do card, `title` da aula e total da semana
 │   │   ├── activities.ts             # filtro por tipo e lembrete
 │   │   ├── home.ts                   # contadores de "Atividade do dia"
@@ -347,7 +349,7 @@ sequenceDiagram
 
 ### 7.1 Geração de plano de aula
 
-A geração é assíncrona no backend: o `POST` devolve `202` imediatamente e o app acompanha o status por polling.
+A geração é assíncrona no backend: o `POST` devolve `202` imediatamente, com o `LessonPlan` inteiro em `PENDING` (e `content` nulo), e o app acompanha o status por polling. O app envia só `title`, `subject`, `grade` e `topic` e grava o plano devolvido no cache do detalhe (`queryKeys.lessonPlan(id)`), para a tela abrir sem estado de carregando (`useCreateLessonPlan` em `src/api/lesson-plans.ts`, desde 24 de outubro de 2026, commit `0fbffcf`).
 
 ```mermaid
 sequenceDiagram
@@ -356,9 +358,9 @@ sequenceDiagram
     participant A as App
     participant API as Backend
 
-    U->>A: fills subject, grade, topic
+    U->>A: fills title, subject, grade, topic
     A->>API: POST /lesson-plans/
-    API-->>A: 202 { id, status: PENDING }
+    API-->>A: 202 LessonPlan (status PENDING, content null)
     A->>U: navigate to lesson-plans/[id]
 
     loop every 3s while PENDING or PROCESSING
@@ -405,8 +407,8 @@ export function useLessonPlan(id: string) {
 
 ```ts
 useQuery({
-	queryKey: queryKeys.lessons(startsAfter, startsBefore),
-	queryFn: () => api.schedule.lessons({ startsAfter, startsBefore }),
+	queryKey: queryKeys.lessonsInWindow(window),
+	queryFn: () => fetchLessons(window),
 })
 ```
 
@@ -415,6 +417,8 @@ useQuery({
 - **É a tela que precisa funcionar offline.** É o uso diário, e rede de escola é irregular.
 
 > **Estado em 13 de outubro de 2026.** O schema de `GET /schedule/lessons/` ainda não tem `starts_after` e `starts_before`. Até ter, o app busca todas as páginas de aulas (`fetchLessons` em `src/api/schedule.ts`, chave `lessonsList`) e recorta o dia no app (`src/mocks/lessons.ts`). A regra da janela continua valendo e volta a ser aplicada quando o schema trouxer os parâmetros (`TODO.md` 1.4 e 5.33).
+>
+> **Estado em 24 de outubro de 2026 (commit `86b3dde`).** A janela é enviada à API: `useLessonsInWindow(window)` em `src/api/schedule.ts` busca todas as páginas de `GET /schedule/lessons/?starts_after=&starts_before=` (`fetchLessons(window)`), com a chave `lessonsInWindow(window)`, e confia na ordem de início do backend. Minhas Aulas pede o dia selecionado, a Agenda a semana exibida, o Início o dia de hoje, e "Vincular a uma aula" de 30 dias antes a 60 dias depois da data da atividade. `fetchLessons` sem janela, a chave `lessonsList` e o recorte em `src/mocks/lessons.ts` saíram (`TODO.md` 1.4 e 5.49).
 
 **Toda data que chega é UTC.** A conversão para o fuso local acontece **em `src/lib/dates.ts`, e só ali**:
 
@@ -509,20 +513,21 @@ export const queryKeys = {
 
 Chave inline duplicada é cache que não invalida — e isso aparece como "criei a aula e ela não apareceu na lista".
 
-> O bloco acima é a proposta inicial. As chaves atuais estão em `src/api/query-keys.ts`, que é a referência. Estado em 16 de outubro de 2026:
+> O bloco acima é a proposta inicial. As chaves atuais estão em `src/api/query-keys.ts`, que é a referência. Estado em 24 de outubro de 2026:
 >
 > | Chave | Valor | Uso |
 > |---|---|---|
 > | `me` | `["me"]` | Usuário logado (`GET /auth/me/`) |
 > | `lessonsAll` | `["lessons"]` | Prefixo de toda chave de aula; é o que as mutações de aula invalidam |
-> | `lessons(startsAfter, startsBefore)` | `["lessons", startsAfter, startsBefore]` | Aulas de uma janela. Declarada, mas sem uso enquanto a listagem não aceita a janela (`TODO.md` 1.4) |
-> | `lessonsList` | `["lessons", "list"]` | Todas as aulas, sem janela; usada por Minhas Aulas, Atividades e Agenda |
-> | `lesson(id)` | `["lessons", "detail", id]` | Detalhe da aula |
+> | `lessonWindows` | `["lessons", "window"]` | Prefixo das listas de aulas por janela; é por ele que o detalhe procura a aula já carregada em qualquer janela |
+> | `lessonsInWindow(window)` | `["lessons", "window", startsAfter, startsBefore]` | Aulas de uma janela (`useLessonsInWindow`, §7.2): o dia de Minhas Aulas, a semana da Agenda, o dia do Início e as opções de "Vincular a uma aula". Desde 24 de outubro de 2026 (commit `86b3dde`), no lugar de `lessons(...)` e `lessonsList`, que saíram |
+> | `lesson(id)` | `["lessons", "detail", id]` | Detalhe da aula; o segmento `"detail"` o separa das janelas |
 > | `activitiesAll` | `["activities"]` | Prefixo de toda chave de atividade; é o que as mutações de atividade invalidam |
 > | `activitiesList` | `["activities", "list"]` | Todas as atividades, de todas as páginas; o filtro "Com aula" / "Avulsas" é feito no app (`TODO.md` 1.5) |
 > | `activity(id)` | `["activities", "detail", id]` | Detalhe da atividade |
 > | `lessonPlans` | `["lesson-plans"]` | Prefixo das chaves de plano |
-> | `lessonPlansList` | `["lesson-plans", "list"]` | Lista paginada de "Meus Planos de Aula", uma busca só que acumula as páginas pedidas |
+> | `lessonPlansList` | `["lesson-plans", "list"]` | Lista paginada de "Meus Planos de Aula", uma busca só que acumula as páginas pedidas; é também o prefixo das listas filtradas, e criar e tentar de novo invalidam por ele as duas |
+> | `lessonPlansListWith({ search, subject })` | `["lesson-plans", "list", search ?? null, subject ?? null]`; sem filtro, `["lesson-plans", "list"]` | Lista de "Meus Planos de Aula" com busca por título e filtro por disciplina feitos pela API (`?search=` e `?subject=`), uma chave por combinação. Desde 24 de outubro de 2026 (commit `0fbffcf`) |
 > | `lessonPlansAll` | `["lesson-plans", "all"]` | Todos os planos, para o vínculo da aula e o título do plano vinculado |
 > | `lessonPlan(id)` | `["lesson-plans", id]` | Detalhe do plano |
 > | `wellbeingCategories` | `["wellbeing", "categories"]` | Categorias de bem-estar |

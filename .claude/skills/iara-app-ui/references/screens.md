@@ -73,17 +73,19 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 3. Planos de Aula (p. 6)
 
-**Implementado** na Fase 5, em 11 de outubro de 2026, com as decisões da usuária dessa data (`TODO.md` 2.7 e 2.8): a lista e a exclusão usam a API real (`GET /lesson-plans/` e `DELETE /lesson-plans/{id}/`, em `src/api/lesson-plans.ts`, chave `lessonPlansList`); criar, acompanhar, tentar de novo e detalhar são mock (`src/mocks/lesson-plans.ts`, `TODO.md` 5.14 e 5.30). Só rodou no Jest (`TODO.md` 5.32). As diferenças em relação ao PDF estão em `TODO.md` 2.24. Componentes em `components.md` (Planos de Aula e `ActionMenu`).
+**Implementado** na Fase 5, em 11 de outubro de 2026, com as decisões da usuária dessa data (`TODO.md` 2.7 e 2.8): a lista e a exclusão usam a API real (`GET /lesson-plans/` e `DELETE /lesson-plans/{id}/`, em `src/api/lesson-plans.ts`, chave `lessonPlansList`). Desde a Fase 11, em 24 de outubro de 2026 (commit `0fbffcf`), criar, acompanhar, tentar de novo e detalhar também usam a API real (`POST /lesson-plans/`, `GET /lesson-plans/{id}/` e `POST /lesson-plans/{id}/retry/`, `TODO.md` 5.14), e a busca e o filtro por disciplina vão à API (chave `lessonPlansListWith`). Só rodou no Jest: nada foi conferido contra o backend real nem em aparelho (`TODO.md` 5.32 e 5.50). As diferenças em relação ao PDF estão em `TODO.md` 2.24. Componentes em `components.md` (Planos de Aula e `ActionMenu`).
 
 **Sem conexão** (Fase 8, `useCanWrite`): a lista e o detalhe mostram o `OfflineNotice` pelo `QueryStateView`, e a conversa, no topo; ficam desabilitados "Gerar Plano de Aula" (respostas editáveis), "Excluir" no menu (⋮) e na confirmação e "Tentar novamente" do plano com falha. "Atualizar" e "Carregar mais planos" só leem e não são bloqueados.
 
 **Lista** — "Pronto para criar seu plano de aula?"; botão "Criar Plano com IARA"; atalhos "Minhas aulas" e "Minhas atividades"; "Meus Planos de Aula" com cards.
 
 - `GET /lesson-plans/` (paginada). Card: `title`, `subject`, `grade`, `status`.
-- Chip de status: `COMPLETED` → "Concluído"; `PENDING`/`PROCESSING` → "Em Andamento"; `FAILED` → "Erro ao Processar".
+- Chip de status: `COMPLETED` → "Concluído"; `PENDING`/`PROCESSING` → "Em Andamento"; `FAILED` → "Erro ao Processar". O percentual ("100%", "40%") não existe na API: é regra do app, fixa por status (100 em `COMPLETED`, 40 em `PENDING` e `PROCESSING`, nenhum em `FAILED`), em `lessonPlanProgressPercent` de `src/lib/lesson-plan-progress.ts`, por decisão da usuária em 21 de outubro de 2026 (`TODO.md` 1.3).
+- Card sem "N Arquivos": plano de aula não tem arquivos, fora do MVP por decisão da usuária em 21 de outubro de 2026 (`TODO.md` 1.3). O rodapé do card tem só o chip de status, à direita.
+- Busca (lupa) e chips de disciplina: `?search=` (parte do título, sem espaços nas pontas, enviada 400 ms depois da última letra, `SEARCH_DEBOUNCE_MS`) e `?subject=` (disciplina inteira), feitos pelo backend sem diferenciar maiúsculas. O backend não ignora acentos (`TODO.md` 1.3).
 - Menu (⋮) do card (`ActionMenu`): "Ver plano" e "Excluir", este com confirmação, por decisão da usuária em 11 de outubro de 2026 (`TODO.md` 2.8); sem "Tentar novamente" no menu. O menu aberto não foi desenhado ⚠️.
 
-**Mockado:** busca (lupa), chips de filtro por disciplina (a listagem só aceita `page` e `page_size`), "N Arquivos" (campo inexistente) e o **percentual** do chip ("100%", "40%") (campo inexistente).
+**Mockado** (`src/mocks/lesson-plans.ts`, `TODO.md` 1.3 e 5.30): quais disciplinas aparecem nos chips e a contagem de cada uma, tiradas dos planos já carregados da lista sem filtro (`mockedSubjectFilters`); com filtro, a tela faz duas buscas, a filtrada e a sem filtro. O "Todos (N)" é o `count` da lista sem filtro. A API não tem lista de disciplinas.
 
 **Criar Plano com IARA** — conversa: balões da IARA e cartões de resposta com lápis; botão "Gerar Plano de Aula".
 
@@ -95,10 +97,15 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 | Conceito / objeto de conhecimento | `topic` ⚠️ |
 
 - `POST /lesson-plans/` → `202`. Seguir a skill `lesson-plan-polling`.
-- ⚠️ **`duration_minutes` e `notes` são obrigatórios na API e o design não os pergunta** (`TODO.md` 1.3). A conversa não pergunta nenhum dos dois; o `POST` não é chamado, porque a criação é simulada (`TODO.md` 5.14), e o plano criado pelo mock recebe `duration_minutes: 50` e `notes: ""`, os padrões que o schema declara em `LessonPlanCreate` (`src/mocks/lesson-plans.ts`, `TODO.md` 5.30). A saída depende da resposta do backend em 1.3.
+- `duration_minutes` e `notes` são opcionais no `POST` (`LessonPlanCreate` só exige `title`, `subject`, `grade` e `topic`), e o design não os pergunta. O app envia só os quatro campos da conversa, e o backend aplica o padrão (50 e `""`) (`TODO.md` 1.3). A resposta `202` traz o `LessonPlan` inteiro, gravado no cache do detalhe.
+- Opções de "Selecione a turma": mock, três turmas fixas (`mockedClassOptions`, `TODO.md` 1.3 e 5.30).
 - Modal "Seu plano de aula está sendo criado nesse momento!" / "Ok, Entendi.": o botão abre o detalhe do plano (`lesson-plans/[id]`), que ocupa o lugar da conversa na pilha, por decisão da usuária em 11 de outubro de 2026 (`TODO.md` 2.7).
 
-**Detalhe do plano** ⚠️ — tela **não desenhada**. A API devolve `content` sem formato documentado. Não inventar o layout: perguntar antes de implementar.
+**Detalhe do plano** ⚠️ — tela **não desenhada** (`TODO.md` 2.6). Cabeçalho "Planos de Aula", título do plano, "disciplina • turma" e chip de status; fora de `COMPLETED`, o bloco de situação da geração (`LessonPlanGenerationStatus`), provisório.
+
+- `GET /lesson-plans/{id}/` com o polling da skill `lesson-plan-polling`; "Tentar novamente" → `POST /lesson-plans/{id}/retry/`.
+- `content` (`PlanContent`, `null` até `COMPLETED`) em quatro seções, por decisão da usuária em 24 de outubro de 2026 (`LessonPlanContent`): "Objetivos" (lista de `objectives`), "Desenvolvimento" (`steps` numeradas, com o título em negrito, "N min" em texto pequeno cinza e a descrição), "Recursos" (lista de `resources`) e "Avaliação" (`assessment`). Seção vazia não aparece. Plano concluído com `content` nulo mostra só o cabeçalho e o chip, sem mensagem. Sem aviso de conteúdo de exemplo.
+- O formato das etapas e o plano sem conteúdo são escolhas a confirmar (`TODO.md` 5.50).
 
 ## 4. Minhas Aulas (p. 7)
 
