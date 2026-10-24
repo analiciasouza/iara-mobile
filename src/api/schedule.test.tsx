@@ -78,6 +78,7 @@ const TOMORROW = dayWindow(1);
 const THIS_WEEK = toUtcWindow(localDay(-1), localDay(5));
 const ONE_MINUTE_MS = 60 * 1000;
 const UNKNOWN_ID = "ee000000-0000-4000-8000-00000000ffff";
+const TODAY_SUMMARY = { lesson_plans: 0, lessons: 1, activities: 1 };
 const NEW_LESSON = {
 	lesson_plan_id: COLD_WAR.id,
 	subject: "Geografia",
@@ -600,6 +601,24 @@ describe("schedule api", () => {
 			);
 			return rendered;
 		}
+
+		it("marks the daily summary as outdated after creating a lesson", async () => {
+			serveLessons(api, [PHILOSOPHY]);
+			api.on("POST", LESSONS_PATH, () => ({
+				status: 201,
+				body: CREATED_LESSON,
+			}));
+			queryClient.setQueryData(queryKeys.dailySummary(TODAY), TODAY_SUMMARY);
+			const { result } = await renderListAndCreation();
+
+			await act(async () => {
+				await result.current.creation.mutateAsync(NEW_LESSON);
+			});
+
+			expect(
+				queryClient.getQueryState(queryKeys.dailySummary(TODAY))?.isInvalidated,
+			).toBe(true);
+		});
 
 		it("creates the lesson and only finishes with the list fetched again", async () => {
 			serveLessons(api, [PHILOSOPHY]);
@@ -1176,6 +1195,24 @@ describe("schedule api: activities", () => {
 			return rendered;
 		}
 
+		it("marks the daily summary as outdated after creating an activity", async () => {
+			serveActivities(api, [READING]);
+			api.on("POST", ACTIVITIES_PATH, () => ({
+				status: 201,
+				body: CREATED_ACTIVITY,
+			}));
+			queryClient.setQueryData(queryKeys.dailySummary(TODAY), TODAY_SUMMARY);
+			const { result } = await renderListAndCreation();
+
+			await act(async () => {
+				await result.current.creation.mutateAsync(NEW_ACTIVITY);
+			});
+
+			expect(
+				queryClient.getQueryState(queryKeys.dailySummary(TODAY))?.isInvalidated,
+			).toBe(true);
+		});
+
 		it("creates the activity and only finishes with the list fetched again", async () => {
 			serveActivities(api, [READING]);
 			api.on("POST", ACTIVITIES_PATH, () => {
@@ -1311,6 +1348,21 @@ describe("schedule api: activities", () => {
 			);
 			return rendered;
 		}
+
+		it("marks the daily summary as outdated after deleting an activity", async () => {
+			serveActivities(api, [READING, PARENTS_MEETING]);
+			api.on("DELETE", activityPath(READING.id), () => ({ status: 204 }));
+			queryClient.setQueryData(queryKeys.dailySummary(TODAY), TODAY_SUMMARY);
+			const { result } = await renderActivityAndDeletion();
+
+			await act(async () => {
+				await result.current.deletion.mutateAsync(READING.id);
+			});
+
+			expect(
+				queryClient.getQueryState(queryKeys.dailySummary(TODAY))?.isInvalidated,
+			).toBe(true);
+		});
 
 		it("deletes the activity and only finishes with the list fetched again", async () => {
 			serveActivities(api, [READING, PARENTS_MEETING]);

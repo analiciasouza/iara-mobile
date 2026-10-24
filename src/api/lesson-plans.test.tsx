@@ -52,6 +52,11 @@ import { queryKeys } from "./query-keys";
 
 const ACCESS_TOKEN = "access-token";
 const LESSON_PLANS_PATH = "/lesson-plans/";
+const TODAY_WINDOW = {
+	startsAfter: "2026-10-24T03:00:00.000Z",
+	startsBefore: "2026-10-25T02:59:59.999Z",
+};
+const TODAY_SUMMARY = { lesson_plans: 1, lessons: 0, activities: 0 };
 const ANSWERS: LessonPlanAnswers = {
 	title: "A Célula Viva e suas Organelas",
 	subject: "Biologia",
@@ -536,6 +541,28 @@ describe("lesson plans api", () => {
 			return rendered;
 		}
 
+		it("marks the daily summary as outdated after creating a plan", async () => {
+			serveLessonPlans(api, [COLD_WAR]);
+			api.on("POST", LESSON_PLANS_PATH, () => ({
+				status: 202,
+				body: CREATED_PLAN,
+			}));
+			queryClient.setQueryData(
+				queryKeys.dailySummary(TODAY_WINDOW),
+				TODAY_SUMMARY,
+			);
+			const { result } = await renderListAndCreation();
+
+			await act(async () => {
+				await result.current.creation.mutateAsync(ANSWERS);
+			});
+
+			expect(
+				queryClient.getQueryState(queryKeys.dailySummary(TODAY_WINDOW))
+					?.isInvalidated,
+			).toBe(true);
+		});
+
 		it("caches the created plan for its detail and shows it in the lists", async () => {
 			serveLessonPlans(api, [COLD_WAR]);
 			api.on("POST", LESSON_PLANS_PATH, () => {
@@ -670,6 +697,25 @@ describe("lesson plans api", () => {
 			);
 			return rendered;
 		}
+
+		it("marks the daily summary as outdated after deleting a plan", async () => {
+			serveLessonPlans(api, [COLD_WAR]);
+			api.on("DELETE", lessonPlanPath(COLD_WAR.id), () => ({ status: 204 }));
+			queryClient.setQueryData(
+				queryKeys.dailySummary(TODAY_WINDOW),
+				TODAY_SUMMARY,
+			);
+			const { result } = await renderListAndDelete();
+
+			await act(async () => {
+				await result.current.deletion.mutateAsync(COLD_WAR.id);
+			});
+
+			expect(
+				queryClient.getQueryState(queryKeys.dailySummary(TODAY_WINDOW))
+					?.isInvalidated,
+			).toBe(true);
+		});
 
 		it("deletes the plan and fetches the list again, without it", async () => {
 			serveLessonPlans(api, [COLD_WAR, ETHICS]);

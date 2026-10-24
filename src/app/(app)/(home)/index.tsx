@@ -3,8 +3,9 @@ import { useState } from "react";
 import { FlatList, useWindowDimensions, View } from "react-native";
 
 import { useCurrentUser } from "@/api/auth";
-import { useAllLessonPlans, useLessonPlans } from "@/api/lesson-plans";
-import { useActivities, useLessonsInWindow } from "@/api/schedule";
+import { useLessonPlans } from "@/api/lesson-plans";
+import { useNotifications } from "@/api/notifications";
+import { useDailySummary } from "@/api/reports";
 import { useWellbeingCategories, useWellbeingModules } from "@/api/wellbeing";
 import { CounterTile } from "@/components/counter-tile";
 import { HomeHeader } from "@/components/home-header";
@@ -18,16 +19,16 @@ import { OfflineNotice } from "@/components/ui/offline-notice";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WellbeingCard } from "@/components/wellbeing-card";
+import { useIsOnline } from "@/hooks/use-is-online";
 import {
 	type QueryScreenState,
 	useQueryScreenState,
 } from "@/hooks/use-query-screen-state";
 import { useRemindersPrompt } from "@/hooks/use-reminders-prompt";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import { localToday, toUtcWindow } from "@/lib/dates";
 import { firstName, nameInitials } from "@/lib/person-name";
 import { coverImageOf } from "@/lib/wellbeing-media";
-import { mockedDailyActivityCounts } from "@/mocks/home";
-import { useNotifications } from "@/mocks/notifications";
 
 const WELLBEING_CAROUSEL_TEST_ID = "home-wellbeing-carousel";
 
@@ -55,19 +56,15 @@ export default function HomeScreen() {
 	const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 	useRemindersPrompt();
 
+	const isOnline = useIsOnline();
 	const userQuery = useCurrentUser();
-	const notifications = useNotifications().data;
+	const notificationsQuery = useNotifications({ enabled: isNotificationsOpen });
+	const notificationsState = useQueryScreenState([notificationsQuery]);
 
-	// TODO: os contadores são contados no app sobre as listas que já são buscadas (`TODO.md` 1.2 e
-	// 2.1); o ideal é um endpoint de resumo do dia.
-	const allPlansQuery = useAllLessonPlans();
-	const todayLessonsQuery = useLessonsInWindow(toUtcWindow(today, today));
-	const activitiesQuery = useActivities();
-	const countersState = useQueryScreenState([
-		allPlansQuery,
-		todayLessonsQuery,
-		activitiesQuery,
-	]);
+	// Planos criados hoje, aulas de hoje sem as canceladas e atividades de hoje: quem conta é o
+	// backend, na janela do dia local.
+	const summaryQuery = useDailySummary(toUtcWindow(today, today));
+	const countersState = useQueryScreenState([summaryQuery]);
 
 	const plansPageQuery = useLessonPlans();
 	const recentPlansState = useQueryScreenState([plansPageQuery]);
@@ -77,14 +74,9 @@ export default function HomeScreen() {
 	const wellbeingState = useQueryScreenState([categoriesQuery, modulesQuery]);
 
 	const userName = userQuery.data?.name ?? "";
-	const counts = mockedDailyActivityCounts(
-		{
-			plans: allPlansQuery.data ?? [],
-			todayLessons: todayLessonsQuery.data ?? [],
-			activities: activitiesQuery.data ?? [],
-		},
-		today,
-	);
+	const summary = summaryQuery.data;
+	const notifications =
+		notificationsQuery.data?.pages.flatMap((page) => page.results) ?? [];
 	const recentPlans =
 		plansPageQuery.data?.pages[0]?.results.slice(
 			0,
@@ -104,12 +96,25 @@ export default function HomeScreen() {
 		wellbeingState,
 	].some(isCachedWhileOffline);
 
+	const loadMoreNotifications = () => {
+		// Depois de uma falha a lista não insiste sozinha: quem pede de novo é o botão do rodapé.
+		const canLoad =
+			isOnline &&
+			notificationsQuery.hasNextPage &&
+			!notificationsQuery.isFetching &&
+			!notificationsQuery.isFetchNextPageError;
+		if (canLoad) {
+			void notificationsQuery.fetchNextPage();
+		}
+	};
+
 	return (
 		<Screen
 			header={
 				<HomeHeader
 					firstName={firstName(userName)}
 					initials={nameInitials(userName)}
+					photoUrl={userQuery.data?.photo ?? null}
 					onNotificationsPress={() => setIsNotificationsOpen(true)}
 				>
 					{/* Erro e carregando ganham fundo claro: o texto escuro deles some sobre o verde. */}
@@ -126,23 +131,25 @@ export default function HomeScreen() {
 							showOfflineNotice={false}
 							skeleton={<Skeleton shape="line" />}
 						>
-							<View className="flex-row gap-two">
-								<CounterTile
-									value={counts.plans}
-									label="Planos"
-									tone="counter-1"
-								/>
-								<CounterTile
-									value={counts.lessons}
-									label="Aulas"
-									tone="counter-2"
-								/>
-								<CounterTile
-									value={counts.activities}
-									label="Atividades"
-									tone="counter-3"
-								/>
-							</View>
+							{summary ? (
+								<View className="flex-row gap-two">
+									<CounterTile
+										value={summary.lesson_plans}
+										label="Planos"
+										tone="counter-1"
+									/>
+									<CounterTile
+										value={summary.lessons}
+										label="Aulas"
+										tone="counter-2"
+									/>
+									<CounterTile
+										value={summary.activities}
+										label="Atividades"
+										tone="counter-3"
+									/>
+								</View>
+							) : null}
 						</QueryStateView>
 					</View>
 				</HomeHeader>
@@ -240,7 +247,16 @@ export default function HomeScreen() {
 			</View>
 			<NotificationsModal
 				visible={isNotificationsOpen}
+				state={notificationsState}
 				notifications={notifications}
+				isLoadingMore={notificationsQuery.isFetchingNextPage}
+				loadMoreError={
+					notificationsQuery.isFetchNextPageError
+						? apiErrorMessage(notificationsQuery.error)
+						: null
+				}
+				onEndReached={loadMoreNotifications}
+				onLoadMorePress={() => void notificationsQuery.fetchNextPage()}
 				onRequestClose={() => setIsNotificationsOpen(false)}
 			/>
 		</Screen>

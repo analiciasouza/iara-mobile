@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiRequest } from "./client";
 import { queryKeys } from "./query-keys";
@@ -15,6 +15,12 @@ export type TokenPair = Pick<
 >;
 
 export type CurrentUser = components["schemas"]["Me"];
+
+// Só o nome: a troca da foto ficou para depois, e o `photo` do schema é arquivo (`multipart`).
+export type CurrentUserChanges = Pick<
+	components["schemas"]["PatchedMeUpdate"],
+	"name"
+>;
 
 /** Login. É anônima: aqui o 401 significa credencial inválida e não pode acionar a renovação. */
 export async function requestTokenPair(
@@ -46,6 +52,23 @@ export function fetchCurrentUser(): Promise<CurrentUser> {
 /** Usuário da sessão. O login já deixa o dado em cache, na mesma chave. */
 export function useCurrentUser() {
 	return useQuery({ queryKey: queryKeys.me, queryFn: fetchCurrentUser });
+}
+
+/** Altera os dados do usuário logado e devolve o perfil inteiro, já atualizado. */
+export function updateCurrentUser({
+	name,
+}: CurrentUserChanges): Promise<CurrentUser> {
+	return apiRequest("patch", "/auth/me/", { body: { name } });
+}
+
+/** Configurações → "Alterar Meus Dados". A resposta vira o usuário em cache, sem nova busca. */
+export function useUpdateCurrentUser() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: updateCurrentUser,
+		onSuccess: (user) => queryClient.setQueryData(queryKeys.me, user),
+	});
 }
 
 /** Invalida o refresh no backend, para ele não valer depois que o aparelho o descartar. */

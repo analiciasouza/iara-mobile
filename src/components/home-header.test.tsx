@@ -25,6 +25,7 @@ function renderHeader(props: Partial<Parameters<typeof HomeHeader>[0]> = {}) {
 		<HomeHeader
 			firstName="Alessandra"
 			initials="AB"
+			photoUrl={null}
 			onNotificationsPress={jest.fn()}
 			{...props}
 		>
@@ -80,5 +81,14 @@ describe("HomeHeader", () => {
 
 		expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
 		expect(screen.getAllByRole("header")).toHaveLength(2);
+	});
+
+	it("shows the photo of the user in the avatar when there is one", async () => {
+		const photoUrl = "http://192.168.0.10:8000/media/users/ana.jpg";
+		await renderHeader({ photoUrl });
+
+		expect(
+			screen.getByTestId("expo-image", { includeHiddenElements: true }),
+		).toHaveProp("source", photoUrl);
 	});
 });

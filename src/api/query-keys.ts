@@ -7,7 +7,8 @@ import type { ActivityFilter } from "./schedule";
 // As chaves de detalhe começam pela chave da lista para a invalidação da lista alcançar os dois.
 export const queryKeys = {
 	me: ["me"] as const,
-	// Prefixo de toda chave de aula: é o que as mutações de aula invalidam.
+	// Prefixo de toda chave de aula (janelas e detalhe). Nenhuma mutação o invalida: criar e editar
+	// gravam o detalhe e invalidam só `lessonWindows`, e não há exclusão de aula (`TODO.md` 2.9).
 	lessonsAll: ["lessons"] as const,
 	// Prefixo das listas de aulas por janela de datas: é por ele que o detalhe procura a aula já
 	// carregada em qualquer janela.
@@ -43,4 +44,12 @@ export const queryKeys = {
 	wellbeingCategories: ["wellbeing", "categories"] as const,
 	wellbeingModules: ["wellbeing", "modules"] as const,
 	wellbeingModule: (id: string) => ["wellbeing", "modules", id] as const,
+	// Prefixo dos resumos de "Atividade do dia": é o que as mutações de plano, aula e atividade
+	// invalidam, porque mudam os números.
+	dailySummaries: ["reports", "daily-summary"] as const,
+	// A janela vai na chave: cada dia tem o próprio resumo.
+	dailySummary: ({ startsAfter, startsBefore }: UtcWindow) =>
+		["reports", "daily-summary", startsAfter, startsBefore] as const,
+	// A lista é uma busca só, que acumula as páginas já pedidas: por isso a página não entra na chave.
+	notifications: ["notifications"] as const,
 };

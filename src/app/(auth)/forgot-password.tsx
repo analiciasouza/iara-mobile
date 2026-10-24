@@ -1,13 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "expo-router";
+import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { Text, View } from "react-native";
 import { z } from "zod";
 
+import { useRequestPasswordReset } from "@/api/password";
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/ui/button";
+import { FormAlert } from "@/components/ui/form-alert";
 import { TextField } from "@/components/ui/text-field";
-import { useRequestPasswordResetLink } from "@/mocks/password-recovery";
+import { formApiErrors } from "@/lib/form-api-errors";
 
 const forgotPasswordSchema = z.object({
 	email: z
@@ -19,20 +22,38 @@ const forgotPasswordSchema = z.object({
 
 type ForgotPasswordForm = z.infer<typeof forgotPasswordSchema>;
 
+const FORGOT_PASSWORD_FIELDS = ["email"] as const;
+
 export default function ForgotPasswordScreen() {
 	const router = useRouter();
-	const requestLink = useRequestPasswordResetLink();
-	const { control, handleSubmit } = useForm<ForgotPasswordForm>({
+	const requestLink = useRequestPasswordReset();
+	const [formError, setFormError] = useState<string | null>(null);
+	const { control, handleSubmit, setError } = useForm<ForgotPasswordForm>({
 		resolver: zodResolver(forgotPasswordSchema),
 		defaultValues: { email: "" },
 	});
 
+	const showFailure = (error: unknown) => {
+		const { fieldErrors, formMessage } = formApiErrors(
+			error,
+			FORGOT_PASSWORD_FIELDS,
+		);
+		if (fieldErrors.email) {
+			setError("email", { message: fieldErrors.email });
+		}
+		setFormError(formMessage);
+	};
+
+	// O backend responde `204` mesmo para e-mail sem cadastro: o erro aqui é de formato, de limite
+	// de pedidos ou de rede, e o e-mail digitado continua no campo.
 	const submit = handleSubmit(({ email }) => {
+		setFormError(null);
 		requestLink.mutate(
 			{ email },
 			{
 				onSuccess: () =>
 					router.push({ pathname: "/email-sent", params: { email } }),
+				onError: showFailure,
 			},
 		);
 	});
@@ -72,6 +93,7 @@ export default function ForgotPasswordScreen() {
 					/>
 				)}
 			/>
+			{formError ? <FormAlert message={formError} /> : null}
 			<Button label="Enviar" loading={requestLink.isPending} onPress={submit} />
 		</AuthScreen>
 	);

@@ -1,19 +1,12 @@
-// TODO: mock. Este módulo reúne o que o design de Meu Perfil e Configurações mostra e a API ainda
-// não atende (`TODO.md` 1.1). Nada aqui chama a rede.
-//
-// 1. Histórico: não há endpoint de histórico, nem busca nele. Enquanto isso, a lista é a dos
-//    planos de aula (`GET /lesson-plans/`), ordenada e filtrada aqui.
-// 2. "Alterar Senha" e "Alterar Meus Dados": não há endpoint para trocar a senha nem os dados do
-//    usuário logado. As duas ações só avisam que a função ainda não está disponível.
+// Histórico de Meu Perfil (`TODO.md` 1.1, "Histórico do perfil"). Não há endpoint de histórico:
+// por decisão da usuária em 16 de outubro de 2026, a lista é a dos planos de aula
+// (`GET /lesson-plans/`), ordenada e filtrada aqui, e todo item é do tipo "Plano de aula". Nada
+// aqui chama a rede.
 import type { LessonPlan } from "@/api/lesson-plans";
 import { compareInstants } from "@/lib/dates";
 
 // Tipo de cada item do Histórico. Hoje todo item é um plano de aula; o tipo virá do endpoint.
 export const MOCKED_HISTORY_ITEM_TYPE = "Plano de aula";
-
-export const UNAVAILABLE_FEATURE_TITLE = "Em breve";
-export const UNAVAILABLE_FEATURE_MESSAGE =
-	"Esta função ainda não está disponível.";
 
 const COMBINING_MARKS = /[\u0300-\u036f]/g;
 

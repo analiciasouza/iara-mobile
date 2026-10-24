@@ -133,6 +133,11 @@ function invalidateLessonPlanLists(queryClient: QueryClient): void {
 	void queryClient.invalidateQueries({ queryKey: queryKeys.lessonPlansAll });
 }
 
+// O contador "Planos" de "Atividade do dia" conta os planos criados hoje: criar e excluir o mudam.
+function invalidateDailySummaries(queryClient: QueryClient): void {
+	void queryClient.invalidateQueries({ queryKey: queryKeys.dailySummaries });
+}
+
 /** Envio de "Gerar Plano de Aula". O `POST` nunca é repetido sozinho (limite diário). */
 export function useCreateLessonPlan() {
 	const queryClient = useQueryClient();
@@ -145,6 +150,7 @@ export function useCreateLessonPlan() {
 		onSuccess: (plan) => {
 			queryClient.setQueryData(queryKeys.lessonPlan(plan.id), plan);
 			invalidateLessonPlanLists(queryClient);
+			invalidateDailySummaries(queryClient);
 		},
 	});
 }
@@ -174,7 +180,9 @@ export function useDeleteLessonPlan() {
 		mutationFn: deleteLessonPlan,
 		// A chave da lista é prefixo das páginas e dos detalhes: tudo o que mostra o plano
 		// excluído é buscado de novo.
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: queryKeys.lessonPlans }),
+		onSuccess: () => {
+			invalidateDailySummaries(queryClient);
+			return queryClient.invalidateQueries({ queryKey: queryKeys.lessonPlans });
+		},
 	});
 }

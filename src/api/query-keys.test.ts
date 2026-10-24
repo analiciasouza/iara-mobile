@@ -129,7 +129,20 @@ describe("queryKeys", () => {
 		]);
 	});
 
+	it("includes the date window in the daily summary key, under the summaries prefix", () => {
+		expect(queryKeys.dailySummaries).toEqual(["reports", "daily-summary"]);
+		expect(queryKeys.dailySummary(WEEK)).toEqual([
+			...queryKeys.dailySummaries,
+			WEEK.startsAfter,
+			WEEK.startsBefore,
+		]);
+		expect(queryKeys.dailySummary(WEEK)).not.toEqual(
+			queryKeys.dailySummary(NEXT_WEEK),
+		);
+	});
+
 	it("keeps the list keys stable", () => {
+		expect(queryKeys.notifications).toEqual(["notifications"]);
 		expect(queryKeys.me).toEqual(["me"]);
 		expect(queryKeys.lessonPlans).toEqual(["lesson-plans"]);
 		expect(queryKeys.wellbeingModules).toEqual(["wellbeing", "modules"]);
@@ -155,6 +168,9 @@ describe("queryKeys", () => {
 			queryKeys.wellbeingModules,
 			queryKeys.wellbeingModule(WELLBEING_MODULE_ID),
 			queryKeys.wellbeingCategories,
+			queryKeys.dailySummaries,
+			queryKeys.dailySummary(WEEK),
+			queryKeys.notifications,
 		].map((key) => JSON.stringify(key));
 
 		expect(new Set(keys).size).toBe(keys.length);

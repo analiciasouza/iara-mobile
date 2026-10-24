@@ -3,20 +3,34 @@ import type { ComponentProps } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { MODAL_CARD_BACKDROP_TEST_ID } from "@/components/ui/modal-card";
+import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
+import { freezeDateAt, instantAt } from "@/test-support/lesson-fixtures";
 
 import {
+	LOAD_MORE_NOTIFICATIONS_LABEL,
+	LOADING_MORE_NOTIFICATIONS_LABEL,
+	LOADING_NOTIFICATIONS_LABEL,
 	NO_NOTIFICATIONS_MESSAGE,
+	NOTIFICATIONS_LIST_TEST_ID,
 	NotificationsModal,
 } from "./notifications-modal";
 
 const NOTIFICATIONS = [
 	{
 		id: "1",
-		title: "Aula em breve",
-		message: "Sua aula começa em 30 minutos.",
+		title: "Plano de aula pronto",
+		message: "O plano Revolução Industrial está pronto.",
+		created_at: instantAt(0, 10, 30),
 	},
-	{ id: "2", title: "Plano pronto", message: "Seu plano de aula foi gerado." },
+	{
+		id: "2",
+		title: "Lembrete de atividade",
+		message: "Leitura do capítulo 3 começa em breve.",
+		created_at: instantAt(-4, 8, 5),
+	},
 ];
+
+const READY = { kind: "ready", isOffline: false } as const;
 
 const DEVICE_METRICS = {
 	frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -24,13 +38,18 @@ const DEVICE_METRICS = {
 };
 
 function renderModal(
-	props: Partial<ComponentProps<typeof NotificationsModal>>,
+	props: Partial<ComponentProps<typeof NotificationsModal>> = {},
 ) {
 	return render(
 		<SafeAreaProvider initialMetrics={DEVICE_METRICS}>
 			<NotificationsModal
 				visible
+				state={READY}
 				notifications={NOTIFICATIONS}
+				isLoadingMore={false}
+				loadMoreError={null}
+				onEndReached={jest.fn()}
+				onLoadMorePress={jest.fn()}
 				onRequestClose={jest.fn()}
 				{...props}
 			/>
@@ -39,8 +58,16 @@ function renderModal(
 }
 
 describe("NotificationsModal", () => {
-	it("lists each notification with its title and message", async () => {
-		await renderModal({});
+	beforeEach(() => {
+		freezeDateAt();
+	});
+
+	afterEach(() => {
+		jest.useRealTimers();
+	});
+
+	it("lists each notification with its title, message and local time", async () => {
+		await renderModal();
 
 		expect(
 			screen.getByRole("header", { name: "Notificações" }),
@@ -49,6 +76,8 @@ describe("NotificationsModal", () => {
 			expect(screen.getByText(title)).toBeOnTheScreen();
 			expect(screen.getByText(message)).toBeOnTheScreen();
 		}
+		expect(screen.getByText("Hoje, 10:30")).toBeOnTheScreen();
+		expect(screen.getByText("10/09/2026, 08:05")).toBeOnTheScreen();
 		expect(screen.queryByText(NO_NOTIFICATIONS_MESSAGE)).toBeNull();
 	});
 
@@ -56,7 +85,84 @@ describe("NotificationsModal", () => {
 		await renderModal({ notifications: [] });
 
 		expect(screen.getByText(NO_NOTIFICATIONS_MESSAGE)).toBeOnTheScreen();
-		expect(screen.queryByText("Aula em breve")).toBeNull();
+		expect(screen.queryByText("Plano de aula pronto")).toBeNull();
+	});
+
+	it("announces the loading of the first page", async () => {
+		await renderModal({ state: { kind: "loading" }, notifications: [] });
+
+		expect(
+			screen.getByRole("progressbar", { name: LOADING_NOTIFICATIONS_LABEL }),
+		).toBeOnTheScreen();
+		expect(screen.queryByText(NO_NOTIFICATIONS_MESSAGE)).toBeNull();
+	});
+
+	it("shows the error with a way to try again", async () => {
+		const retry = jest.fn();
+		await renderModal({
+			state: {
+				kind: "error",
+				message: "Não foi possível carregar.",
+				retry,
+				isRetrying: false,
+			},
+			notifications: [],
+		});
+
+		expect(screen.getByText("Não foi possível carregar.")).toBeOnTheScreen();
+
+		await fireEvent.press(
+			screen.getByRole("button", { name: "Tentar novamente" }),
+		);
+
+		expect(retry).toHaveBeenCalledTimes(1);
+	});
+
+	it("warns that the cached notifications may be outdated without connection", async () => {
+		await renderModal({ state: { kind: "ready", isOffline: true } });
+
+		expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+		expect(screen.getByText("Plano de aula pronto")).toBeOnTheScreen();
+	});
+
+	it("asks for the next page near the end of the list", async () => {
+		const onEndReached = jest.fn();
+		await renderModal({ onEndReached });
+
+		await fireEvent(
+			screen.getByTestId(NOTIFICATIONS_LIST_TEST_ID),
+			"endReached",
+		);
+
+		expect(onEndReached).toHaveBeenCalled();
+	});
+
+	it("shows the progress of the next page", async () => {
+		await renderModal({ isLoadingMore: true });
+
+		expect(
+			screen.getByRole("progressbar", {
+				name: LOADING_MORE_NOTIFICATIONS_LABEL,
+			}),
+		).toBeOnTheScreen();
+	});
+
+	it("shows the failure of the next page with a way to ask for it again", async () => {
+		const onLoadMorePress = jest.fn();
+		await renderModal({
+			loadMoreError: "Sem conexão com a internet.",
+			onLoadMorePress,
+		});
+
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Sem conexão com a internet.",
+		);
+
+		await fireEvent.press(
+			screen.getByRole("button", { name: LOAD_MORE_NOTIFICATIONS_LABEL }),
+		);
+
+		expect(onLoadMorePress).toHaveBeenCalledTimes(1);
 	});
 
 	it("closes from the Fechar button", async () => {

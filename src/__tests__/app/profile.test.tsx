@@ -46,6 +46,7 @@ const TEACHER = {
 	role: "TEACHER",
 	is_active: true,
 	memberships: [],
+	photo: null,
 };
 const SCREEN_TITLE = "Meu Perfil";
 const LIST_TEST_ID = "profile-history";
@@ -130,6 +131,20 @@ describe("profile screen", () => {
 			expect(
 				screen.getByTestId(AVATAR_TEST_ID, { includeHiddenElements: true }),
 			).toHaveTextContent("AS");
+		});
+
+		it("shows the photo of the user in the avatar", async () => {
+			const photoUrl = "http://192.168.0.10:8000/media/users/ana.jpg";
+			api.on("GET", "/auth/me/", () => ({
+				status: 200,
+				body: { ...TEACHER, photo: photoUrl },
+			}));
+			await openProfile();
+			await screen.findByText(TEACHER.name);
+
+			expect(
+				screen.getByTestId("expo-image", { includeHiddenElements: true }),
+			).toHaveProp("source", photoUrl);
 		});
 
 		it("shows only the avatar while the user cannot be loaded", async () => {

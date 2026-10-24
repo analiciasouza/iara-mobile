@@ -77,7 +77,10 @@ export default function ProfileScreen() {
 				<CurvedHeader title={SCREEN_TITLE} onBackPress={goBack}>
 					<View className="gap-three pb-two">
 						<View className="flex-row items-center gap-three">
-							<Avatar initials={nameInitials(user?.name ?? "")} />
+							<Avatar
+								initials={nameInitials(user?.name ?? "")}
+								photoUrl={user?.photo ?? null}
+							/>
 							{/* Sem o usuário em cache, a linha fica só com o avatar até ele chegar. */}
 							{user ? (
 								<View className="flex-1 gap-half">

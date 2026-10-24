@@ -148,11 +148,18 @@ export function useLessonsById(ids: readonly string[]) {
 	});
 }
 
+// Os números de "Atividade do dia" mudam com aula e atividade criadas, alteradas ou excluídas.
+// A busca não segura a mutação: o Início só precisa estar certo quando a pessoa voltar a ele.
+function invalidateDailySummaries(queryClient: QueryClient): void {
+	void queryClient.invalidateQueries({ queryKey: queryKeys.dailySummaries });
+}
+
 // A resposta é a aula inteira: ela vira o detalhe em cache, sem nova busca, e as janelas, que
 // podem ganhar ou perder a aula, são buscadas de novo. A mutação só termina depois dessa busca:
 // quem volta para uma lista já a vê atualizada.
 function storeSavedLesson(queryClient: QueryClient, lesson: Lesson) {
 	queryClient.setQueryData(queryKeys.lesson(lesson.id), lesson);
+	invalidateDailySummaries(queryClient);
 	return queryClient.invalidateQueries({ queryKey: queryKeys.lessonWindows });
 }
 
@@ -257,6 +264,7 @@ export function useActivity(id: string) {
 // dessa busca: quem volta para a lista já a vê atualizada.
 function storeSavedActivity(queryClient: QueryClient, activity: Activity) {
 	queryClient.setQueryData(queryKeys.activity(activity.id), activity);
+	invalidateDailySummaries(queryClient);
 	return queryClient.invalidateQueries({ queryKey: queryKeys.activityLists });
 }
 
@@ -290,6 +298,7 @@ export function useDeleteActivity() {
 		// Tudo o que mostra atividades é buscado de novo, menos o detalhe da excluída: a tela dele
 		// está saindo, e a busca só traria um "não encontrado" para ela.
 		onSuccess: (_response, id) => {
+			invalidateDailySummaries(queryClient);
 			const deletedHash = hashKey(queryKeys.activity(id));
 			return queryClient.invalidateQueries({
 				queryKey: queryKeys.activitiesAll,

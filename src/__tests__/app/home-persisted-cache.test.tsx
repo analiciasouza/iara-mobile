@@ -12,19 +12,11 @@ import { queryKeys } from "@/api/query-keys";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
 import { queryClient, queryPersistOptions } from "@/lib/query-client";
-import {
-	EXERCISES,
-	PARENTS_MEETING,
-	READING,
-} from "@/test-support/activity-fixtures";
 import { installFakeApi } from "@/test-support/fake-api";
 import {
-	CANCELED_BIOLOGY,
 	dayWindow,
 	freezeDateAt,
-	HISTORY,
 	instantAt,
-	PHILOSOPHY,
 } from "@/test-support/lesson-fixtures";
 import {
 	BRAZIL_EMPIRE,
@@ -46,6 +38,7 @@ const TEACHER = {
 	role: "TEACHER",
 	is_active: true,
 	memberships: [],
+	photo: null,
 };
 const PLANS = [
 	{ ...BRAZIL_EMPIRE, created_at: instantAt(0, 8) },
@@ -70,21 +63,15 @@ describe("home screen opened from the persisted cache", () => {
 		await saveTokenPair(TOKEN_PAIR);
 		// O que uma visita anterior, com rede, deixou gravado no aparelho.
 		queryClient.setQueryData(queryKeys.me, TEACHER);
-		queryClient.setQueryData(queryKeys.lessonPlansAll, PLANS);
 		queryClient.setQueryData(queryKeys.lessonPlansList, {
 			pages: [lessonPlansPage(PLANS)],
 			pageParams: [1],
 		});
-		queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
-			PHILOSOPHY,
-			HISTORY,
-			CANCELED_BIOLOGY,
-		]);
-		queryClient.setQueryData(queryKeys.activitiesList("all"), [
-			READING,
-			EXERCISES,
-			PARENTS_MEETING,
-		]);
+		queryClient.setQueryData(queryKeys.dailySummary(dayWindow()), {
+			lesson_plans: 1,
+			lessons: 2,
+			activities: 2,
+		});
 		queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
 		queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
 		await persistQueryClientSave({ queryClient, ...queryPersistOptions });
