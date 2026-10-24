@@ -16,7 +16,7 @@ export type DailyActivityCounts = {
 
 type DailyActivitySources = {
 	plans: readonly Pick<LessonPlan, "created_at">[];
-	// Aulas que já são as de hoje: o recorte do dia é de `useLessonsInWindow`.
+	// Aulas que já são as de hoje: a janela do dia vai para a API em `useLessonsInWindow`.
 	todayLessons: readonly Pick<Lesson, "is_canceled">[];
 	activities: readonly Pick<Activity, "starts_at">[];
 };

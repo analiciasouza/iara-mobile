@@ -12,7 +12,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import {
 	useActivity,
 	useDeleteActivity,
-	useLessons,
+	useLessonsById,
 	useUpdateActivity,
 } from "@/api/schedule";
 import { CurvedHeader } from "@/components/curved-header";
@@ -27,7 +27,11 @@ import { Colors, Sizes, TextStyles } from "@/constants/theme";
 import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
-import { activityLessonText, activityTypeLabel } from "@/lib/activity-lesson";
+import {
+	activityLessonText,
+	activityTypeLabel,
+	linkedLessonIds,
+} from "@/lib/activity-lesson";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { relativeShortDateTime } from "@/lib/dates";
 import { useEnableActivityReminder } from "@/mocks/activities";
@@ -58,13 +62,16 @@ export default function ActivityScreen() {
 	const router = useRouter();
 	const goBack = useGoBack(ACTIVITIES_ROUTE);
 	const activityQuery = useActivity(id);
-	// As aulas dão a disciplina e a turma da aula vinculada.
-	const lessonsQuery = useLessons();
+	const activity = activityQuery.data;
+	// A aula vinculada, buscada pelo id, dá a disciplina e a turma.
+	const lessonQueries = useLessonsById(
+		linkedLessonIds(activity ? [activity] : []),
+	);
 	const updateActivity = useUpdateActivity();
 	const deleteActivity = useDeleteActivity();
 	// TODO: o lembrete é mock (`TODO.md` 1.5): só abre o aviso, sem chamar a API.
 	const enableReminder = useEnableActivityReminder();
-	const state = useQueryScreenState([activityQuery, lessonsQuery]);
+	const state = useQueryScreenState([activityQuery, ...lessonQueries]);
 	const [feedback, setFeedback] = useState<ActionFeedback | null>(null);
 	const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] =
 		useState(false);
@@ -72,8 +79,7 @@ export default function ActivityScreen() {
 	// O estado que está sendo enviado: só a opção dele mostra o progresso.
 	const [sendingDone, setSendingDone] = useState<boolean | null>(null);
 
-	const activity = activityQuery.data;
-	const lessons = lessonsQuery.data ?? [];
+	const lessons = lessonQueries.flatMap(({ data }) => (data ? [data] : []));
 	const isBusy = updateActivity.isPending || deleteActivity.isPending;
 	// Concluir, desfazer, excluir e ativar o lembrete gravam (o lembrete, quando sair do mock):
 	// sem rede, ficam desabilitados. Editar só abre outra tela, e continua liberado.

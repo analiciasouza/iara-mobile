@@ -16,7 +16,18 @@ export const COLD_WAR: LessonPlan = {
 	duration_minutes: 50,
 	notes: "",
 	status: "COMPLETED",
-	content: { sections: [] },
+	content: {
+		objectives: ["Compreender a bipolaridade do pós-guerra"],
+		steps: [
+			{
+				title: "Abertura",
+				duration_minutes: 10,
+				description: "Pergunta disparadora sobre o mundo dividido.",
+			},
+		],
+		resources: ["Mapa-múndi de 1960"],
+		assessment: "Debate em grupos sobre a corrida armamentista.",
+	},
 	error_message: "",
 	model_used: "example-model",
 	prompt_version: "v1",

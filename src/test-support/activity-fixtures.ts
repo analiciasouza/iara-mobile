@@ -17,6 +17,7 @@ export const READING: Activity = {
 		"Ler o capítulo 4 do livro e responder às questões da página 45.",
 	starts_at: instantAt(0, 10, 0),
 	is_done: false,
+	reminder_enabled: true,
 	created_at: TIMESTAMP,
 	updated_at: TIMESTAMP,
 };

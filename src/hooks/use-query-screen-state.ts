@@ -9,6 +9,9 @@ type ScreenQuery = Pick<
 	"data" | "isError" | "error" | "isFetching" | "refetch"
 >;
 
+type WindowScreenQuery = ScreenQuery &
+	Pick<UseQueryResult<unknown>, "isPlaceholderData">;
+
 export type QueryScreenState =
 	// Buscando pela primeira vez, sem nada em cache para mostrar.
 	| { kind: "loading" }
@@ -47,4 +50,25 @@ export function useQueryScreenState(
 	}
 
 	return { kind: "loading" };
+}
+
+/**
+ * A busca que mostra a janela anterior enquanto a nova chega (a semana da Agenda, o dia de Minhas
+ * Aulas) só conta como dado enquanto a nova está a caminho. Sem rede, ela nem sai: a tela
+ * mostraria outra janela como se fosse a pedida, e por isso vale como sem dado.
+ */
+export function withoutOfflinePlaceholder(
+	query: WindowScreenQuery,
+	isOnline: boolean,
+): ScreenQuery {
+	if (!query.isPlaceholderData || isOnline) {
+		return query;
+	}
+	return {
+		data: undefined,
+		isError: query.isError,
+		error: query.error,
+		isFetching: query.isFetching,
+		refetch: query.refetch,
+	};
 }

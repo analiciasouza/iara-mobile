@@ -28,12 +28,15 @@ import {
 	HISTORY,
 	instantAt,
 	LESSONS_PATH,
+	lessonListRequests,
 	lessonPath,
 	lessonsPage,
 	lessonsPagePath,
 	PHILOSOPHY,
+	requestedLessonWindows,
 	SOCIOLOGY,
 	serveLessons,
+	weekWindow,
 } from "@/test-support/lesson-fixtures";
 import {
 	COLD_WAR,
@@ -170,6 +173,8 @@ function fetchedUrls() {
 async function goToNextWeek(times = 1) {
 	for (let step = 0; step < times; step += 1) {
 		await fireEvent.press(button(NEXT_WEEK_LABEL));
+		// A semana nova chega da API: a seguinte só é pedida depois que ela termina.
+		await waitFor(() => expect(queryClient.isFetching()).toBe(0));
 	}
 }
 
@@ -177,11 +182,21 @@ describe("schedule screen", () => {
 	let api: FakeApi;
 
 	function lessonRequests() {
-		return api.requestsTo("GET", lessonsPagePath());
+		return lessonListRequests(api);
 	}
 
-	function cacheLessonsAndPlans(lessons: Lesson[] = DEFAULT_LESSONS) {
-		queryClient.setQueryData(queryKeys.lessonsList, lessons);
+	// O que uma visita anterior, com rede, deixou em cache: a semana de hoje, e as outras dadas.
+	function cacheLessonsAndPlans(otherWeeks: Map<number, Lesson[]> = new Map()) {
+		queryClient.setQueryData(
+			queryKeys.lessonsInWindow(weekWindow()),
+			DEFAULT_LESSONS,
+		);
+		for (const [weeksFromThis, lessons] of otherWeeks) {
+			queryClient.setQueryData(
+				queryKeys.lessonsInWindow(weekWindow(weeksFromThis)),
+				lessons,
+			);
+		}
 		queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
 	}
 
@@ -209,7 +224,7 @@ describe("schedule screen", () => {
 	describe("loading", () => {
 		it("announces the loading until the lessons arrive", async () => {
 			const listGate = deferred<FakeApiResponse>();
-			api.on("GET", lessonsPagePath(), () => listGate.promise);
+			api.on("GET", lessonsPagePath(weekWindow()), () => listGate.promise);
 			await openSchedule();
 
 			expect(
@@ -294,15 +309,13 @@ describe("schedule screen", () => {
 			expect(screen.getByText(summary(4))).toBeOnTheScreen();
 		});
 
-		it("asks for every page of lessons once, without a date window and without activities", async () => {
+		it("asks the API once for the lessons of the week, from Monday to Sunday, and not for activities", async () => {
 			await openLoadedSchedule();
 
-			expect(lessonRequests()).toHaveLength(1);
+			expect(requestedLessonWindows(api)).toEqual([weekWindow()]);
 			expect(
-				fetchedUrls()
-					.filter((url) => url.includes(LESSONS_PATH))
-					.every((url) => !url.includes("starts_")),
-			).toBe(true);
+				fetchedUrls().filter((url) => url.includes(LESSONS_PATH)),
+			).toHaveLength(1);
 			expect(
 				fetchedUrls().some((url) => url.includes("/schedule/activities/")),
 			).toBe(false);
@@ -318,7 +331,7 @@ describe("schedule screen", () => {
 	});
 
 	describe("week navigation", () => {
-		it("moves one week ahead, keeping today's lessons and without a new request", async () => {
+		it("moves one week ahead, asking the API for it and keeping today's lessons", async () => {
 			serveLessons(api, [
 				...DEFAULT_LESSONS,
 				NEXT_MONDAY_CHEMISTRY,
@@ -331,7 +344,7 @@ describe("schedule screen", () => {
 
 			expect(screen.getByLabelText(NEXT_WEEK)).toBeOnTheScreen();
 			expect(screen.queryByLabelText(/^Hoje, /)).toBeNull();
-			expect(screen.getByText(summary(2))).toBeOnTheScreen();
+			expect(await screen.findByText(summary(2))).toBeOnTheScreen();
 			expect(screen.getByText("14 de setembro de 2026")).toBeOnTheScreen();
 			expect(cardLabels()).toEqual([
 				`Filosofia, 3º Médio B • Sala 14, ${ETHICS.title}, Hoje, 14 de setembro, 07:30 - 09:10`,
@@ -341,7 +354,30 @@ describe("schedule screen", () => {
 				"Artes, 2º Médio A • Sala 3, Cancelada, Terça-feira, 22 de setembro, 14:00 - 14:50",
 				`Geografia, 2º Médio A • Sala 3, ${VARGAS_ERA.title}, Quarta-feira, 23 de setembro, 08:00 - 08:50`,
 			]);
-			expect(lessonRequests()).toHaveLength(1);
+			expect(requestedLessonWindows(api)).toEqual([
+				weekWindow(),
+				weekWindow(1),
+			]);
+		});
+
+		it("keeps the week shown until the new one arrives", async () => {
+			const nextWeekGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonsPagePath(weekWindow(1)), () => nextWeekGate.promise);
+			await openLoadedSchedule();
+
+			await fireEvent.press(button(NEXT_WEEK_LABEL));
+
+			expect(screen.getByLabelText(NEXT_WEEK)).toBeOnTheScreen();
+			expect(screen.queryByRole("progressbar")).toBeNull();
+			expect(screen.getByText(summary(3))).toBeOnTheScreen();
+			await act(async () =>
+				nextWeekGate.resolve({
+					status: 200,
+					body: lessonsPage([NEXT_WEEK_GEOGRAPHY]),
+				}),
+			);
+			expect(await screen.findByText(summary(1))).toBeOnTheScreen();
+			expect(cardOf(NEXT_WEEK_GEOGRAPHY)).toBeOnTheScreen();
 		});
 
 		it("moves one week back and lists the whole week under Próximas aulas", async () => {
@@ -351,7 +387,7 @@ describe("schedule screen", () => {
 			await fireEvent.press(button(PREVIOUS_WEEK_LABEL));
 
 			expect(screen.getByLabelText(PREVIOUS_WEEK)).toBeOnTheScreen();
-			expect(screen.getByText(summary(1))).toBeOnTheScreen();
+			expect(await screen.findByText(summary(1))).toBeOnTheScreen();
 			expect(cardLabels().slice(-1)).toEqual([
 				"Física, 2º Médio A • Sala 3, Sexta-feira, 11 de setembro, 09:00 - 09:50",
 			]);
@@ -368,6 +404,8 @@ describe("schedule screen", () => {
 				screen.getByLabelText("Hoje, Segunda-feira, 14 de setembro"),
 			).toBeSelected();
 			expect(screen.getByText(summary(3))).toBeOnTheScreen();
+			// A semana de hoje já estava em cache: só a seguinte foi pedida.
+			expect(lessonRequests()).toHaveLength(2);
 		});
 
 		it("names the month of the first day of the week shown", async () => {
@@ -425,9 +463,9 @@ describe("schedule screen", () => {
 
 			await goToNextWeek();
 
+			expect(await screen.findByText(summary(0))).toBeOnTheScreen();
 			expect(screen.getByText(NO_LESSONS_THIS_WEEK)).toBeOnTheScreen();
 			expect(screen.queryByText(NO_LESSONS_TODAY)).toBeNull();
-			expect(screen.getByText(summary(0))).toBeOnTheScreen();
 		});
 
 		it("has nothing ahead on a Sunday, even with lessons earlier in the week", async () => {
@@ -446,7 +484,7 @@ describe("schedule screen", () => {
 
 	describe("error", () => {
 		it("shows the backend message and loads the schedule when the retry works", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+			api.onAnyQuery("GET", LESSONS_PATH, () =>
 				errorResponse(403, "FORBIDDEN", FORBIDDEN_MESSAGE),
 			);
 			await openSchedule();
@@ -474,7 +512,10 @@ describe("schedule screen", () => {
 		});
 
 		it("never shows the error code or the status", async () => {
-			api.on("GET", lessonsPagePath(), () => ({ status: 403, body: "nope" }));
+			api.onAnyQuery("GET", LESSONS_PATH, () => ({
+				status: 403,
+				body: "nope",
+			}));
 			await openSchedule();
 
 			const alert = await screen.findByRole("alert");
@@ -507,8 +548,8 @@ describe("schedule screen", () => {
 			expect(api.requestsTo("GET", lessonPlansPagePath())).toHaveLength(0);
 		});
 
-		it("still moves between weeks of the cached lessons", async () => {
-			cacheLessonsAndPlans([...DEFAULT_LESSONS, NEXT_WEEK_GEOGRAPHY]);
+		it("moves to a week already in cache", async () => {
+			cacheLessonsAndPlans(new Map([[1, [NEXT_WEEK_GEOGRAPHY]]]));
 			onlineManager.setOnline(false);
 			await openLoadedSchedule();
 
@@ -516,6 +557,21 @@ describe("schedule screen", () => {
 
 			expect(screen.getByLabelText(NEXT_WEEK)).toBeOnTheScreen();
 			expect(cardOf(NEXT_WEEK_GEOGRAPHY)).toBeOnTheScreen();
+			expect(cardOf(PHILOSOPHY)).toBeOnTheScreen();
+			expect(lessonRequests()).toHaveLength(0);
+		});
+
+		it("says there is no connection for a week that is not in cache, instead of showing the previous one", async () => {
+			cacheLessonsAndPlans();
+			onlineManager.setOnline(false);
+			await openLoadedSchedule();
+
+			await fireEvent.press(button(NEXT_WEEK_LABEL));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				OFFLINE_MESSAGE,
+			);
+			expect(screen.queryByTestId(LIST_TEST_ID)).toBeNull();
 			expect(lessonRequests()).toHaveLength(0);
 		});
 
@@ -542,6 +598,27 @@ describe("schedule screen", () => {
 			expect(cardLabels()).toHaveLength(1);
 			expect(lessonRequests()).toHaveLength(2);
 			expect(api.requestsTo("GET", lessonPlansPagePath())).toHaveLength(2);
+			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
+		});
+
+		it("asks again for the week shown and for the week of today when another week is shown", async () => {
+			serveLessons(api, [...DEFAULT_LESSONS, NEXT_WEEK_GEOGRAPHY]);
+			await openLoadedSchedule();
+			await goToNextWeek();
+			expect(await screen.findByText(summary(1))).toBeOnTheScreen();
+			serveLessons(api, [HISTORY, NEXT_WEEK_GEOGRAPHY]);
+
+			await fireEvent(list(), "refresh");
+
+			await waitFor(() => expect(cardLabels()).toHaveLength(2));
+			expect(cardOf(HISTORY)).toBeOnTheScreen();
+			expect(cardOf(NEXT_WEEK_GEOGRAPHY)).toBeOnTheScreen();
+			expect(requestedLessonWindows(api)).toEqual([
+				weekWindow(),
+				weekWindow(1),
+				weekWindow(1),
+				weekWindow(),
+			]);
 			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
 		});
 	});

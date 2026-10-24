@@ -33,7 +33,8 @@ import {
 import {
 	freezeDateAt,
 	HISTORY,
-	lessonsPagePath,
+	lessonListRequests,
+	lessonPath,
 	PHILOSOPHY,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
@@ -254,12 +255,21 @@ describe("activity detail screen", () => {
 			expect(screen.getByText("Amanhã, 16:00")).toBeOnTheScreen();
 		});
 
-		it("says the lesson is unavailable when it is not among the loaded lessons", async () => {
-			serveLessons(api, [PHILOSOPHY]);
+		it("asks the API for the linked lesson by id, and never for a list of lessons", async () => {
 			await openLoadedActivity(READING);
 
-			expect(screen.getByText("Aula indisponível")).toBeOnTheScreen();
-			expect(screen.getByText("Com aula")).toBeOnTheScreen();
+			expect(
+				screen.getByText("História – 2º Médio A • Sala 3"),
+			).toBeOnTheScreen();
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(1);
+			expect(lessonListRequests(api)).toHaveLength(0);
+		});
+
+		it("asks for no lesson for an activity without lesson", async () => {
+			await openLoadedActivity(PARENTS_MEETING);
+
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(0);
+			expect(api.requestsTo("GET", lessonPath(PHILOSOPHY.id))).toHaveLength(0);
 		});
 
 		it("opens straight from the list, without asking the API for the activity", async () => {
@@ -551,8 +561,8 @@ describe("activity detail screen", () => {
 			expect(api.requestsTo("GET", activityPath(READING.id))).toHaveLength(1);
 		});
 
-		it("shows the error when the lessons cannot be loaded", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+		it("shows the error when the linked lesson cannot be loaded", async () => {
+			api.on("GET", lessonPath(HISTORY.id), () =>
 				errorResponse(403, "FORBIDDEN", "Você não tem acesso às aulas."),
 			);
 			await openActivity(READING);
@@ -577,7 +587,7 @@ describe("activity detail screen", () => {
 
 		it("opens the activity from the cached list with the notice that it may be outdated", async () => {
 			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lesson(HISTORY.id), HISTORY);
 			onlineManager.setOnline(false);
 			await openLoadedActivity(READING);
 
@@ -589,7 +599,7 @@ describe("activity detail screen", () => {
 	describe("actions without connection", () => {
 		function cacheActivityAndLessons() {
 			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lesson(HISTORY.id), HISTORY);
 		}
 
 		it("disables the status, Excluir and Lembrete, without sending anything", async () => {

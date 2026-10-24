@@ -164,7 +164,12 @@ describe("lesson plans (mock)", () => {
 
 			expect(processing).toMatchObject({ status: "PROCESSING", content: null });
 			expect(completed.status).toBe("COMPLETED");
-			expect(completed.content).toBe(mockedLessonPlanContent(completed));
+			expect(completed.content).toEqual({
+				objectives: [],
+				steps: [],
+				resources: [],
+				assessment: "",
+			});
 			expect(completed.generated_at).toBe(completed.updated_at);
 			expect(completed).toMatchObject(ANSWERS);
 		});

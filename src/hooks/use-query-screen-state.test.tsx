@@ -4,7 +4,10 @@ import { act, renderHook } from "@testing-library/react-native";
 import { ApiError } from "@/api/client";
 import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
 
-import { useQueryScreenState } from "./use-query-screen-state";
+import {
+	useQueryScreenState,
+	withoutOfflinePlaceholder,
+} from "./use-query-screen-state";
 
 type ScreenQuery = Parameters<typeof useQueryScreenState>[0][number];
 
@@ -150,5 +153,33 @@ describe("useQueryScreenState", () => {
 		await act(async () => onlineManager.setOnline(true));
 
 		expect(result.current).toEqual({ kind: "loading" });
+	});
+});
+
+describe("withoutOfflinePlaceholder", () => {
+	const previousWindow = { ...loaded(), isPlaceholderData: true };
+
+	it("keeps the previous window while online, as the new one is on its way", () => {
+		expect(withoutOfflinePlaceholder(previousWindow, true)).toBe(
+			previousWindow,
+		);
+	});
+
+	it("keeps the data of the window itself, online or not", () => {
+		const ownWindow = { ...loaded(), isPlaceholderData: false };
+
+		expect(withoutOfflinePlaceholder(ownWindow, false)).toBe(ownWindow);
+	});
+
+	it("drops the previous window without connection, keeping how to retry", () => {
+		const query = withoutOfflinePlaceholder(previousWindow, false);
+
+		expect(query).toEqual({
+			data: undefined,
+			isError: false,
+			error: null,
+			isFetching: false,
+			refetch: previousWindow.refetch,
+		});
 	});
 });

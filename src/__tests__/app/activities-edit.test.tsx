@@ -14,6 +14,7 @@ import type { Activity } from "@/api/schedule";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
 import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
+import { lessonOptionsWindow } from "@/lib/lesson-options";
 import { queryClient } from "@/lib/query-client";
 import {
 	activityPath,
@@ -32,8 +33,12 @@ import {
 import {
 	freezeDateAt,
 	HISTORY,
-	lessonsPagePath,
+	instantAt,
+	LESSONS_PATH,
+	lessonPath,
+	localDay,
 	PHILOSOPHY,
+	requestedLessonWindows,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
 import { pickInNativePicker } from "@/test-support/native-picker";
@@ -61,6 +66,15 @@ const NOT_FOUND_MESSAGE = "Atividade não encontrada.";
 const UNKNOWN_ID = "aa000000-0000-4000-8000-00000000ffff";
 const HISTORY_OPTION = "História – 2º Médio A • Sala 3, 14/09/2026, 10:00";
 const PHILOSOPHY_OPTION = "Filosofia – 3º Médio B • Sala 14, 14/09/2026, 07:30";
+// As atividades dos testes são de hoje: as opções de aula ficam em torno de hoje.
+const AROUND_TODAY = lessonOptionsWindow(localDay());
+// Leitura marcada para longe de hoje, ainda vinculada à aula de História de hoje.
+const FAR_DAY = 100;
+const FAR_READING: Activity = {
+	...READING,
+	id: "aa000000-0000-4000-8000-0000000000c1",
+	starts_at: instantAt(FAR_DAY, 10, 0),
+};
 
 function activityUrl(activity: Pick<Activity, "id">) {
 	return `/lesson-plans/activities/${activity.id}`;
@@ -148,6 +162,68 @@ describe("edit activity screen", () => {
 			});
 			expect(screen.getByLabelText(DESCRIPTION_LABEL)).toHaveDisplayValue(
 				READING.description,
+			);
+		});
+
+		it("offers the lessons from 30 days before to 60 days after the day of the activity", async () => {
+			serveActivities(api, [FAR_READING]);
+			serveLessons(api, [PHILOSOPHY, HISTORY]);
+			await openLoadedEdit(FAR_READING);
+
+			expect(requestedLessonWindows(api)).toEqual([
+				lessonOptionsWindow(localDay(FAR_DAY)),
+			]);
+		});
+
+		it("keeps the linked lesson marked when it is out of the window, fetching it by id", async () => {
+			serveActivities(api, [FAR_READING]);
+			await openLoadedEdit(FAR_READING);
+
+			expect(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			).toHaveAccessibilityValue({ text: HISTORY_OPTION });
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(1);
+		});
+
+		it("does not fetch the linked lesson by id when the window already has it", async () => {
+			await openLoadedEdit(READING);
+
+			expect(requestedLessonWindows(api)).toEqual([AROUND_TODAY]);
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(0);
+		});
+
+		it("asks for no lesson before the activity arrives", async () => {
+			const activityGate = deferred<FakeApiResponse>();
+			api.on("GET", activityPath(READING.id), () => activityGate.promise);
+			await openEdit(READING);
+			await screen.findByRole("progressbar", { name: "Carregando atividade" });
+
+			expect(requestedLessonWindows(api)).toEqual([]);
+
+			await act(async () =>
+				activityGate.resolve({ status: 200, body: READING }),
+			);
+			await screen.findByRole("button", { name: SUBMIT_LABEL });
+			expect(requestedLessonWindows(api)).toEqual([AROUND_TODAY]);
+		});
+
+		it("follows a new date with the lessons around it", async () => {
+			await openLoadedEdit(READING);
+
+			await fireEvent.press(hiddenButton(DATE_LABEL));
+			await pickInNativePicker(localDay(FAR_DAY));
+
+			await waitFor(() =>
+				expect(requestedLessonWindows(api)).toEqual([
+					AROUND_TODAY,
+					lessonOptionsWindow(localDay(FAR_DAY)),
+				]),
+			);
+			// A aula vinculada saiu da janela e continua marcada.
+			await waitFor(() =>
+				expect(
+					screen.getByRole("combobox", { name: LESSON_LABEL }),
+				).toHaveAccessibilityValue({ text: HISTORY_OPTION }),
 			);
 		});
 
@@ -332,7 +408,7 @@ describe("edit activity screen", () => {
 		});
 
 		it("shows the error when the lessons cannot be loaded", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+			api.onAnyQuery("GET", LESSONS_PATH, () =>
 				errorResponse(403, "FORBIDDEN", "Você não tem acesso às aulas."),
 			);
 			await openEdit(READING);
@@ -355,7 +431,9 @@ describe("edit activity screen", () => {
 
 		it("opens the form from the cached list with the notice that it may be outdated", async () => {
 			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
+				HISTORY,
+			]);
 			onlineManager.setOnline(false);
 			await openLoadedEdit(READING);
 
@@ -367,7 +445,9 @@ describe("edit activity screen", () => {
 	describe("offline submit", () => {
 		function cacheActivityAndLessons() {
 			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
+				HISTORY,
+			]);
 		}
 
 		it("disables Salvar without connection, keeping the fields editable and what was typed", async () => {

@@ -7,8 +7,9 @@ const FIRST_PAGE = 1;
 
 /**
  * Busca uma listagem paginada da API inteira, página por página, e devolve os itens na ordem em
- * que chegaram. Só para a listagem que a tela precisa ver completa porque o backend ainda não
- * aceita o filtro que ela usa; as demais pedem uma página por vez.
+ * que chegaram. Só para a listagem que a tela precisa ver completa: as aulas de uma janela de
+ * datas, ou a que o backend ainda não filtra como a tela precisa. As demais pedem uma página
+ * por vez.
  */
 export async function fetchAllPages<Item>(
 	fetchPage: (page: number) => Promise<Page<Item>>,

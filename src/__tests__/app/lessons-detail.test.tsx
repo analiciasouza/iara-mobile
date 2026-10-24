@@ -25,6 +25,7 @@ import {
 } from "@/test-support/fake-api";
 import {
 	CANCELED_BIOLOGY,
+	dayWindow,
 	freezeDateAt,
 	HISTORY,
 	lessonPath,
@@ -692,7 +693,9 @@ describe("lesson data screen", () => {
 		});
 
 		it("opens the lesson from the cached list with the notice that it may be outdated", async () => {
-			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
+				PHILOSOPHY,
+			]);
 			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
 			onlineManager.setOnline(false);
 			await openLoadedLesson(PHILOSOPHY);
@@ -706,7 +709,10 @@ describe("lesson data screen", () => {
 
 	describe("actions without connection", () => {
 		function cacheLessonsAndPlans() {
-			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY, HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
+				PHILOSOPHY,
+				HISTORY,
+			]);
 			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
 		}
 

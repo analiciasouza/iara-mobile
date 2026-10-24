@@ -24,15 +24,18 @@ import {
 } from "@/test-support/fake-api";
 import {
 	CANCELED_BIOLOGY,
+	dayWindow,
 	freezeDateAt,
 	HISTORY,
 	instantAt,
 	LESSONS_PATH,
+	lessonListRequests,
 	lessonPath,
 	lessonsPage,
 	lessonsPagePath,
 	localDay,
 	PHILOSOPHY,
+	requestedLessonWindows,
 	SOCIOLOGY,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
@@ -122,8 +125,8 @@ async function selectDay(daysFromToday: number) {
 describe("lessons list screen", () => {
 	let api: FakeApi;
 
-	function lessonRequests(page = 1) {
-		return api.requestsTo("GET", lessonsPagePath(page));
+	function lessonRequests() {
+		return lessonListRequests(api);
 	}
 
 	beforeEach(async () => {
@@ -150,7 +153,7 @@ describe("lessons list screen", () => {
 	describe("loading", () => {
 		it("announces the loading under the title and the + button until the lessons arrive", async () => {
 			const listGate = deferred<FakeApiResponse>();
-			api.on("GET", lessonsPagePath(), () => listGate.promise);
+			api.on("GET", lessonsPagePath(dayWindow()), () => listGate.promise);
 			await openLessons();
 
 			expect(
@@ -213,12 +216,12 @@ describe("lessons list screen", () => {
 			expect(screen.getAllByText("Cancelada")).toHaveLength(1);
 		});
 
-		it("asks for every page of lessons and of plans, without a date window", async () => {
-			api.on("GET", lessonsPagePath(1), () => ({
+		it("asks for every page of the lessons of today and of the plans", async () => {
+			api.on("GET", lessonsPagePath(dayWindow(), 1), () => ({
 				status: 200,
 				body: lessonsPage([PHILOSOPHY], { nextPage: 2 }),
 			}));
-			api.on("GET", lessonsPagePath(2), () => ({
+			api.on("GET", lessonsPagePath(dayWindow(), 2), () => ({
 				status: 200,
 				body: lessonsPage([HISTORY]),
 			}));
@@ -234,19 +237,16 @@ describe("lessons list screen", () => {
 
 			expect(await screen.findByText("História")).toBeOnTheScreen();
 			expect(screen.getByText(ETHICS.title)).toBeOnTheScreen();
-			expect(lessonRequests(1)).toHaveLength(1);
-			expect(lessonRequests(2)).toHaveLength(1);
-			expect(
-				(globalThis.fetch as jest.Mock).mock.calls
-					.map(([url]) => String(url))
-					.filter((url) => url.includes(LESSONS_PATH))
-					.every((url) => !url.includes("starts_")),
-			).toBe(true);
+			expect(lessonRequests().map(({ path }) => path.split("&")[0])).toEqual([
+				`${LESSONS_PATH}?page=1`,
+				`${LESSONS_PATH}?page=2`,
+			]);
+			expect(requestedLessonWindows(api)).toEqual([dayWindow(), dayWindow()]);
 		});
 	});
 
-	describe("date selector (day filter mocked)", () => {
-		it("shows the lessons of the picked day, with the day in the title, without a new request", async () => {
+	describe("date selector", () => {
+		it("asks the API for the picked day and shows its lessons, with the day in the title", async () => {
 			await openLoadedLessons();
 
 			await selectDay(1);
@@ -257,10 +257,31 @@ describe("lessons list screen", () => {
 			expect(
 				screen.getByRole("header", { name: "Minhas aulas em 15 de setembro" }),
 			).toBeOnTheScreen();
-			expect(cardLabels()).toEqual([
-				`Sociologia, 3º Médio B • Sala 14, ${COLD_WAR.title}, Amanhã, 15 de setembro, 07:30 - 09:10`,
-			]);
-			expect(lessonRequests()).toHaveLength(1);
+			await waitFor(() =>
+				expect(cardLabels()).toEqual([
+					`Sociologia, 3º Médio B • Sala 14, ${COLD_WAR.title}, Amanhã, 15 de setembro, 07:30 - 09:10`,
+				]),
+			);
+			expect(requestedLessonWindows(api)).toEqual([dayWindow(), dayWindow(1)]);
+		});
+
+		it("keeps the lessons of the previous day on screen while the picked day is on the way", async () => {
+			const tomorrowGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonsPagePath(dayWindow(1)), () => tomorrowGate.promise);
+			await openLoadedLessons();
+
+			await selectDay(1);
+
+			expect(selector()).toHaveAccessibilityValue({
+				text: "15 de setembro de 2026",
+			});
+			expect(screen.queryByRole("progressbar")).toBeNull();
+			expect(cardOf(PHILOSOPHY)).toBeOnTheScreen();
+			await act(async () =>
+				tomorrowGate.resolve({ status: 200, body: lessonsPage([SOCIOLOGY]) }),
+			);
+			expect(await screen.findByText("Sociologia")).toBeOnTheScreen();
+			expect(screen.queryByText("Filosofia")).toBeNull();
 		});
 
 		it("names the weekday on the cards of the other days", async () => {
@@ -278,14 +299,17 @@ describe("lessons list screen", () => {
 			expect(
 				screen.getByRole("header", { name: "Minhas aulas em 21 de setembro" }),
 			).toBeOnTheScreen();
-			expect(cardLabels()).toEqual([
-				"História, 2º Médio A • Sala 3, Segunda-feira, 21 de setembro, 10:00 - 10:50",
-			]);
+			await waitFor(() =>
+				expect(cardLabels()).toEqual([
+					"História, 2º Médio A • Sala 3, Segunda-feira, 21 de setembro, 10:00 - 10:50",
+				]),
+			);
 		});
 
-		it("says hoje again when today is picked back", async () => {
+		it("says hoje again when today is picked back, from the cache of today", async () => {
 			await openLoadedLessons();
 			await selectDay(1);
+			expect(await screen.findByText("Sociologia")).toBeOnTheScreen();
 
 			await selectDay(0);
 
@@ -293,6 +317,7 @@ describe("lessons list screen", () => {
 				screen.getByRole("header", { name: TODAY_TITLE }),
 			).toBeOnTheScreen();
 			expect(cardLabels()).toHaveLength(3);
+			expect(lessonRequests()).toHaveLength(2);
 		});
 
 		it("keeps the day when the picker is cancelled", async () => {
@@ -330,9 +355,11 @@ describe("lessons list screen", () => {
 
 			await selectDay(1);
 
-			expect(cardLabels()).toEqual([
-				"Geografia, 2º Médio A • Sala 3, Amanhã, 15 de setembro, 00:00 - 00:50",
-			]);
+			await waitFor(() =>
+				expect(cardLabels()).toEqual([
+					"Geografia, 2º Médio A • Sala 3, Amanhã, 15 de setembro, 00:00 - 00:50",
+				]),
+			);
 		});
 	});
 
@@ -352,7 +379,7 @@ describe("lessons list screen", () => {
 			await selectDay(-1);
 
 			expect(
-				screen.getByText(
+				await screen.findByText(
 					"Você não tem aulas em 13 de setembro. Toque em “+” para criar uma aula.",
 				),
 			).toBeOnTheScreen();
@@ -361,7 +388,7 @@ describe("lessons list screen", () => {
 
 	describe("error", () => {
 		it("shows the backend message under the title and loads the list when the retry works", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+			api.onAnyQuery("GET", LESSONS_PATH, () =>
 				errorResponse(403, "FORBIDDEN", FORBIDDEN_MESSAGE),
 			);
 			await openLessons();
@@ -390,7 +417,10 @@ describe("lessons list screen", () => {
 		});
 
 		it("never shows the error code or the status", async () => {
-			api.on("GET", lessonsPagePath(), () => ({ status: 403, body: "nope" }));
+			api.onAnyQuery("GET", LESSONS_PATH, () => ({
+				status: 403,
+				body: "nope",
+			}));
 			await openLessons();
 
 			const alert = await screen.findByRole("alert");
@@ -400,8 +430,14 @@ describe("lessons list screen", () => {
 	});
 
 	describe("offline", () => {
+		// O que uma visita anterior, com rede, deixou em cache: hoje e amanhã.
 		function cacheLessonsAndPlans() {
-			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY, SOCIOLOGY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
+				PHILOSOPHY,
+			]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow(1)), [
+				SOCIOLOGY,
+			]);
 			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
 		}
 
@@ -425,7 +461,7 @@ describe("lessons list screen", () => {
 			expect(lessonRequests()).toHaveLength(0);
 		});
 
-		it("still filters the cached lessons by the picked day", async () => {
+		it("opens another day already in cache", async () => {
 			cacheLessonsAndPlans();
 			onlineManager.setOnline(false);
 			await openLoadedLessons();
@@ -433,6 +469,20 @@ describe("lessons list screen", () => {
 			await selectDay(1);
 
 			expect(cardOf(SOCIOLOGY)).toBeOnTheScreen();
+			expect(screen.queryByText("Filosofia")).toBeNull();
+			expect(lessonRequests()).toHaveLength(0);
+		});
+
+		it("says there is no connection for a day that is not in cache", async () => {
+			cacheLessonsAndPlans();
+			onlineManager.setOnline(false);
+			await openLoadedLessons();
+
+			await selectDay(2);
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				OFFLINE_MESSAGE,
+			);
 			expect(lessonRequests()).toHaveLength(0);
 		});
 

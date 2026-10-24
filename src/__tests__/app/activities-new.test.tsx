@@ -13,6 +13,7 @@ import { queryKeys } from "@/api/query-keys";
 import type { Activity } from "@/api/schedule";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
+import { lessonOptionsWindow } from "@/lib/lesson-options";
 import { queryClient } from "@/lib/query-client";
 import {
 	ACTIVITIES_PATH,
@@ -32,10 +33,13 @@ import {
 	freezeDateAt,
 	HISTORY,
 	instantAt,
+	LESSONS_PATH,
+	lessonPath,
 	lessonsPage,
 	lessonsPagePath,
 	localDay,
 	PHILOSOPHY,
+	requestedLessonWindows,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
 import { pickInNativePicker } from "@/test-support/native-picker";
@@ -64,6 +68,18 @@ const NETWORK_MESSAGE =
 const HISTORY_OPTION = "História – 2º Médio A • Sala 3, 14/09/2026, 10:00";
 
 const TOMORROW = 1;
+// O formulário abre sem data: as opções de aula ficam em torno de hoje.
+const AROUND_TODAY = lessonOptionsWindow(localDay());
+// Dia longe de hoje, com uma janela que não alcança as aulas de hoje.
+const FAR_DAY = 200;
+const FAR_LESSON = {
+	...PHILOSOPHY,
+	id: "ee000000-0000-4000-8000-0000000000c1",
+	subject: "Geografia",
+	starts_at: instantAt(FAR_DAY, 8, 0),
+	ends_at: instantAt(FAR_DAY, 8, 50),
+};
+const FAR_LESSON_OPTION = "Geografia – 3º Médio B • Sala 14, 02/04/2027, 08:00";
 const CREATED_ACTIVITY: Activity = {
 	...PARENTS_MEETING,
 	id: "aa000000-0000-4000-8000-000000000009",
@@ -86,6 +102,12 @@ async function openLoadedForm() {
 	const opened = await openNewActivity();
 	await screen.findByRole("button", { name: SUBMIT_LABEL });
 	return opened;
+}
+
+function lessonOptionLabels() {
+	return screen
+		.queryAllByRole("radio", { name: /Médio/ })
+		.map((lesson) => String(lesson.props.accessibilityLabel));
 }
 
 function button(name: string) {
@@ -170,7 +192,8 @@ describe("new activity screen", () => {
 			expect(screen.getByLabelText(DESCRIPTION_LABEL)).toHaveDisplayValue("");
 		});
 
-		it("offers every lesson of the list, without a date window", async () => {
+		it("offers the lessons from 30 days before to 60 days after today while no date is chosen", async () => {
+			serveLessons(api, [PHILOSOPHY, HISTORY, FAR_LESSON]);
 			await openLoadedForm();
 
 			await fireEvent.press(
@@ -185,7 +208,63 @@ describe("new activity screen", () => {
 				"Filosofia – 3º Médio B • Sala 14, 14/09/2026, 07:30",
 				HISTORY_OPTION,
 			]);
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(1);
+			expect(requestedLessonWindows(api)).toEqual([AROUND_TODAY]);
+		});
+
+		it("follows the chosen date with the lessons around it, keeping what was typed", async () => {
+			serveLessons(api, [PHILOSOPHY, HISTORY, FAR_LESSON]);
+			await openLoadedForm();
+			await fireEvent.changeText(
+				screen.getByLabelText(TITLE_LABEL),
+				CREATED_ACTIVITY.title,
+			);
+
+			await pick(DATE_LABEL, localDay(FAR_DAY));
+			await waitFor(() =>
+				expect(requestedLessonWindows(api)).toEqual([
+					AROUND_TODAY,
+					lessonOptionsWindow(localDay(FAR_DAY)),
+				]),
+			);
+			await fireEvent.press(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			);
+
+			await waitFor(() =>
+				expect(lessonOptionLabels()).toEqual([FAR_LESSON_OPTION]),
+			);
+			expect(screen.getByLabelText(TITLE_LABEL)).toHaveDisplayValue(
+				CREATED_ACTIVITY.title,
+			);
+		});
+
+		it("keeps the chosen lesson marked when the new date leaves it out of the window", async () => {
+			serveLessons(api, [PHILOSOPHY, HISTORY, FAR_LESSON]);
+			await openLoadedForm();
+			await fireEvent.press(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			);
+			await fireEvent.press(
+				await screen.findByRole("radio", { name: HISTORY_OPTION }),
+			);
+
+			await pick(DATE_LABEL, localDay(FAR_DAY));
+			await waitFor(() => expect(requestedLessonWindows(api)).toHaveLength(2));
+
+			expect(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			).toHaveAccessibilityValue({ text: HISTORY_OPTION });
+			await fireEvent.press(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			);
+			await waitFor(() =>
+				expect(lessonOptionLabels()).toEqual([
+					HISTORY_OPTION,
+					FAR_LESSON_OPTION,
+				]),
+			);
+			// A aula escolhida veio da janela anterior, que ficou em cache.
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(0);
 		});
 
 		it("keeps the Planos de Aula tab selected", async () => {
@@ -202,7 +281,7 @@ describe("new activity screen", () => {
 	describe("lessons of the list", () => {
 		it("announces the loading until the lessons arrive", async () => {
 			const lessonsGate = deferred<FakeApiResponse>();
-			api.on("GET", lessonsPagePath(), () => lessonsGate.promise);
+			api.on("GET", lessonsPagePath(AROUND_TODAY), () => lessonsGate.promise);
 			await openNewActivity();
 
 			expect(
@@ -220,7 +299,7 @@ describe("new activity screen", () => {
 		});
 
 		it("shows the backend message and the form when the retry works", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+			api.onAnyQuery("GET", LESSONS_PATH, () =>
 				errorResponse(403, "FORBIDDEN", "Você não tem acesso às aulas."),
 			);
 			await openNewActivity();
@@ -395,18 +474,22 @@ describe("new activity screen", () => {
 
 	describe("offline", () => {
 		it("opens the form with the cached lessons and the notice that it may be outdated", async () => {
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
+				HISTORY,
+			]);
 			onlineManager.setOnline(false);
 			await openLoadedForm();
 
 			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(0);
+			expect(requestedLessonWindows(api)).toEqual([]);
 		});
 	});
 
 	describe("offline submit", () => {
 		it("disables Salvar without connection, keeping the fields editable and what was typed", async () => {
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
+				HISTORY,
+			]);
 			onlineManager.setOnline(false);
 			const { router } = await openLoadedForm();
 
@@ -424,7 +507,9 @@ describe("new activity screen", () => {
 		});
 
 		it("sends what was typed offline once the connection is back", async () => {
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
+				HISTORY,
+			]);
 			onlineManager.setOnline(false);
 			const { router } = await openLoadedForm();
 			await fillActivity();

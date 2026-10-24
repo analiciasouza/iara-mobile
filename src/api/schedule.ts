@@ -1,9 +1,15 @@
 import {
 	hashKey,
+	keepPreviousData,
+	type QueryClient,
+	queryOptions,
 	useMutation,
+	useQueries,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+
+import type { UtcWindow } from "@/lib/dates";
 
 import { apiRequest } from "./client";
 import { fetchAllPages } from "./pagination";
@@ -28,13 +34,19 @@ export type ActivityUpdate = {
 	changes: ActivityChanges;
 };
 
-// `GET /schedule/lessons/` só aceita `page` e `page_size`: os parâmetros `starts_after` e
-// `starts_before` da arquitetura (§7.2) não estão no schema (`TODO.md` 1.4). Por decisão da
-// usuária em 13 de outubro de 2026, o app busca todas as páginas e recorta o dia na tela, pelo
-// mock de `src/mocks/lessons.ts`. Quando o schema tiver a janela, esta função passa a recebê-la.
-export function fetchLessons(): Promise<Lesson[]> {
+/**
+ * Aulas que começam dentro da janela, com os dois limites incluídos, de todas as páginas. O
+ * backend devolve na ordem de início, da mais cedo para a mais tarde.
+ */
+export function fetchLessons(window: UtcWindow): Promise<Lesson[]> {
 	return fetchAllPages((page) =>
-		apiRequest("get", "/schedule/lessons/", { query: { page } }),
+		apiRequest("get", "/schedule/lessons/", {
+			query: {
+				page,
+				starts_after: window.startsAfter,
+				starts_before: window.startsBefore,
+			},
+		}),
 	);
 }
 
@@ -60,35 +72,82 @@ export async function updateLesson({
 	});
 }
 
+type LessonsInWindowOptions = {
+	// Trocar de janela mantém as aulas da anterior até as da nova chegarem. Serve a quem não pode
+	// sumir com o conteúdo durante a busca, como o formulário que lista as aulas como opções.
+	keepPreviousWindow?: boolean;
+	enabled?: boolean;
+};
+
 /**
- * Todas as aulas. `select` recorta o que a tela mostra sem mudar o que fica em cache: é por ele
- * que o filtro do dia entra enquanto a API não filtra.
+ * Aulas da janela (§7.2 da arquitetura): a tela pede só o intervalo que mostra, nunca o histórico.
  */
-export function useLessons<Selected = Lesson[]>(
-	select?: (lessons: Lesson[]) => Selected,
+export function useLessonsInWindow(
+	window: UtcWindow,
+	{ keepPreviousWindow = false, enabled = true }: LessonsInWindowOptions = {},
 ) {
 	return useQuery({
-		queryKey: queryKeys.lessonsList,
-		queryFn: fetchLessons,
-		select,
+		queryKey: queryKeys.lessonsInWindow(window),
+		queryFn: () => fetchLessons(window),
+		placeholderData: keepPreviousWindow ? keepPreviousData : undefined,
+		enabled,
+	});
+}
+
+type CachedLesson = {
+	lesson: Lesson;
+	updatedAt: number;
+};
+
+// As janelas devolvem a aula inteira (mesmo tipo do detalhe). Se ela está em mais de uma, vale a
+// janela buscada por último, que traz a versão mais nova.
+function newestCachedLesson(
+	queryClient: QueryClient,
+	id: string,
+): CachedLesson | undefined {
+	let newest: CachedLesson | undefined;
+	const windows = queryClient
+		.getQueryCache()
+		.findAll({ queryKey: queryKeys.lessonWindows });
+	for (const { queryKey, state } of windows) {
+		const lesson = queryClient
+			.getQueryData<Lesson[]>(queryKey)
+			?.find((cachedLesson) => cachedLesson.id === id);
+		const updatedAt = state.dataUpdatedAt;
+		if (lesson && (!newest || updatedAt > newest.updatedAt)) {
+			newest = { lesson, updatedAt };
+		}
+	}
+	return newest;
+}
+
+function lessonQueryOptions(queryClient: QueryClient, id: string) {
+	return queryOptions({
+		queryKey: queryKeys.lesson(id),
+		queryFn: () => fetchLesson(id),
+		// Quem vem de Minhas Aulas, da Agenda ou do Início abre a aula na hora, e sem rede. A idade
+		// do dado é a da janela, para ele ser atualizado no prazo normal.
+		initialData: () => newestCachedLesson(queryClient, id)?.lesson,
+		initialDataUpdatedAt: () => newestCachedLesson(queryClient, id)?.updatedAt,
 	});
 }
 
 export function useLesson(id: string) {
 	const queryClient = useQueryClient();
 
-	return useQuery({
-		queryKey: queryKeys.lesson(id),
-		queryFn: () => fetchLesson(id),
-		// A listagem devolve a aula inteira (mesmo tipo do detalhe): quem vem da lista abre o
-		// detalhe na hora, e sem rede. A idade do dado é a da lista, para ele ser atualizado no
-		// prazo normal.
-		initialData: () =>
-			queryClient
-				.getQueryData<Lesson[]>(queryKeys.lessonsList)
-				?.find((lesson) => lesson.id === id),
-		initialDataUpdatedAt: () =>
-			queryClient.getQueryState(queryKeys.lessonsList)?.dataUpdatedAt,
+	return useQuery(lessonQueryOptions(queryClient, id));
+}
+
+/**
+ * Uma busca por aula, pelo id, na mesma chave do detalhe: é como quem só conhece o id da aula
+ * (a atividade vinculada) a encontra, qualquer que seja a data dela. Um resultado por id, na
+ * mesma ordem.
+ */
+export function useLessonsById(ids: readonly string[]) {
+	const queryClient = useQueryClient();
+
+	return useQueries({
+		queries: ids.map((id) => lessonQueryOptions(queryClient, id)),
 	});
 }
 
@@ -112,8 +171,8 @@ export function useUpdateLesson() {
 
 	return useMutation({
 		mutationFn: updateLesson,
-		// A chave é prefixo da lista e de todo detalhe: tudo o que mostra a aula é buscado de novo
-		// antes de a mutação terminar.
+		// A chave é prefixo de toda janela e de todo detalhe: tudo o que mostra a aula é buscado de
+		// novo antes de a mutação terminar.
 		onSuccess: () =>
 			queryClient.invalidateQueries({ queryKey: queryKeys.lessonsAll }),
 	});

@@ -302,6 +302,38 @@ describe("ActivityForm", () => {
 		});
 	});
 
+	describe("telling the screen what was chosen", () => {
+		it("reports the picked day, which the lesson options follow", async () => {
+			const onDateChange = jest.fn();
+			await renderForm({ onDateChange });
+
+			await pick(DATE_LABEL, ACTIVITY_DAY);
+
+			expect(onDateChange).toHaveBeenCalledTimes(1);
+			expect(onDateChange.mock.calls[0][0].toDateString()).toBe(
+				ACTIVITY_DAY.toDateString(),
+			);
+		});
+
+		it("reports every change of the linked lesson, from the field, from Com aula and from Avulsa", async () => {
+			const onLessonChange = jest.fn();
+			await renderForm({ onLessonChange });
+
+			await chooseLessonInField(HISTORY_OPTION.label);
+			await fireEvent.press(typeOption(STANDALONE));
+			await fireEvent.press(typeOption(WITH_LESSON));
+			await fireEvent.press(
+				await screen.findByRole("radio", { name: PHILOSOPHY_OPTION.label }),
+			);
+
+			expect(onLessonChange.mock.calls).toEqual([
+				[HISTORY.id],
+				[null],
+				[PHILOSOPHY.id],
+			]);
+		});
+	});
+
 	describe("validation", () => {
 		it("asks for every required field, in Portuguese, without sending", async () => {
 			const { onSubmit } = await renderForm();

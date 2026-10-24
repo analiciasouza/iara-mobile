@@ -22,6 +22,7 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
+	dayWindow,
 	freezeDateAt,
 	instantAt,
 	LESSONS_PATH,
@@ -361,7 +362,9 @@ describe("new lesson screen", () => {
 					name: "Geografia, 1º Médio A • Sala 2, Amanhã, 15 de setembro, 10:00 - 10:50",
 				}),
 			).toBeOnTheScreen();
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(2);
+			expect(
+				api.requestsTo("GET", lessonsPagePath(dayWindow(TOMORROW))),
+			).toHaveLength(2);
 		});
 
 		it("shows progress on the button and does not send twice", async () => {

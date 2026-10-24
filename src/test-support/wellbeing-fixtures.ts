@@ -41,6 +41,8 @@ export const COVER_IMAGE: WellbeingMedia = {
 	file: `${MEDIA_HOST}/respire.jpg`,
 	caption: "Mãos em posição de meditação",
 	position: 1,
+	size_bytes: null,
+	page_count: null,
 	created_at: TIMESTAMP,
 	updated_at: TIMESTAMP,
 };

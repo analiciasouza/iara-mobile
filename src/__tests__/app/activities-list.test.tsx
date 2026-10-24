@@ -32,11 +32,12 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
+	dayWindow,
 	freezeDateAt,
 	HISTORY,
-	lessonsPagePath,
+	lessonListRequests,
+	lessonPath,
 	PHILOSOPHY,
-	SOCIOLOGY,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
 
@@ -201,15 +202,47 @@ describe("activities list screen", () => {
 			expect(screen.queryByRole("button", { name: REGISTER_LABEL })).toBeNull();
 		});
 
-		it("says the lesson is unavailable when it is not among the loaded lessons", async () => {
-			serveLessons(api, [PHILOSOPHY, SOCIOLOGY]);
+		it("asks the API for each linked lesson by id, once, and never for a list of lessons", async () => {
+			serveActivities(api, [
+				READING,
+				EXERCISES,
+				{ ...PARENTS_MEETING, lesson: HISTORY.id },
+			]);
 			await openLoadedActivities();
 
-			expect(itemOf(READING)).toHaveProp(
-				"accessibilityLabel",
-				expect.stringContaining("Aula indisponível"),
-			);
-			expect(screen.getByText("Aula indisponível")).toBeOnTheScreen();
+			expect(itemLabels()).toHaveLength(3);
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(1);
+			expect(api.requestsTo("GET", lessonPath(PHILOSOPHY.id))).toHaveLength(1);
+			expect(lessonListRequests(api)).toHaveLength(0);
+		});
+
+		it("takes a linked lesson already in cache from Minhas Aulas without asking for it again", async () => {
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
+				PHILOSOPHY,
+				HISTORY,
+			]);
+			await openLoadedActivities();
+
+			expect(itemLabels()).toEqual([
+				READING_LABEL,
+				EXERCISES_LABEL,
+				PARENTS_MEETING_LABEL,
+			]);
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(0);
+			expect(api.requestsTo("GET", lessonPath(PHILOSOPHY.id))).toHaveLength(0);
+		});
+
+		it("holds the list until the linked lessons arrive", async () => {
+			const lessonGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonPath(HISTORY.id), () => lessonGate.promise);
+			await openActivities();
+
+			expect(
+				await screen.findByRole("progressbar", { name: LOADING_LABEL }),
+			).toBeOnTheScreen();
+			await act(async () => lessonGate.resolve({ status: 200, body: HISTORY }));
+
+			expect(await screen.findByLabelText(READING_LABEL)).toBeOnTheScreen();
 		});
 
 		it("gathers the activities of every page", async () => {
@@ -295,8 +328,8 @@ describe("activities list screen", () => {
 			expect(await screen.findByText(READING.title)).toBeOnTheScreen();
 		});
 
-		it("shows the error when the lessons cannot be loaded", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+		it("shows the error when a linked lesson cannot be loaded", async () => {
+			api.on("GET", lessonPath(HISTORY.id), () =>
 				errorResponse(403, "FORBIDDEN", "Você não tem acesso às aulas."),
 			);
 			await openActivities();
@@ -326,7 +359,7 @@ describe("activities list screen", () => {
 				READING,
 				PARENTS_MEETING,
 			]);
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lesson(HISTORY.id), HISTORY);
 		}
 
 		it("says there is no connection when nothing is cached, without calling the API", async () => {
@@ -385,7 +418,7 @@ describe("activities list screen", () => {
 				]),
 			);
 			expect(activityRequests()).toHaveLength(2);
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(2);
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(2);
 			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
 		});
 	});

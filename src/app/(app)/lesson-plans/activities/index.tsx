@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { FlatList, View } from "react-native";
 
-import { useActivities, useLessons } from "@/api/schedule";
+import { useActivities, useLessonsById } from "@/api/schedule";
 import { ActivityItem } from "@/components/activity-item";
 import { CurvedHeader } from "@/components/curved-header";
 import { QueryStateView } from "@/components/query-state-view";
@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
-import { activityLessonText } from "@/lib/activity-lesson";
+import { activityLessonText, linkedLessonIds } from "@/lib/activity-lesson";
 import {
 	type ActivityFilter,
 	mockedActivitiesByFilter,
@@ -46,12 +46,13 @@ export default function ActivitiesScreen() {
 	const [filter, setFilter] = useState<ActivityFilter>("all");
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const activitiesQuery = useActivities();
-	// As aulas dão a disciplina e a turma de cada item vinculado.
-	const lessonsQuery = useLessons();
-	const state = useQueryScreenState([activitiesQuery, lessonsQuery]);
-
 	const activities = activitiesQuery.data ?? [];
-	const lessons = lessonsQuery.data ?? [];
+	// As aulas dão a disciplina e a turma de cada item vinculado. Cada uma é buscada pelo id, uma
+	// vez só por aula, qualquer que seja a data dela.
+	const lessonQueries = useLessonsById(linkedLessonIds(activities));
+	const state = useQueryScreenState([activitiesQuery, ...lessonQueries]);
+
+	const lessons = lessonQueries.flatMap(({ data }) => (data ? [data] : []));
 	const hasActivities = activities.length > 0;
 	// TODO: a listagem não filtra por tipo (`TODO.md` 1.5): o recorte é do mock, sobre todas as
 	// atividades já carregadas.
@@ -65,9 +66,10 @@ export default function ActivitiesScreen() {
 			return;
 		}
 		setIsRefreshing(true);
-		Promise.all([activitiesQuery.refetch(), lessonsQuery.refetch()]).finally(
-			() => setIsRefreshing(false),
-		);
+		Promise.all([
+			activitiesQuery.refetch(),
+			...lessonQueries.map((lessonQuery) => lessonQuery.refetch()),
+		]).finally(() => setIsRefreshing(false));
 	};
 
 	return (

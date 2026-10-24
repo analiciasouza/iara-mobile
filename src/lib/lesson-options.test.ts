@@ -1,11 +1,20 @@
+import { toUtcWindow } from "@/lib/dates";
 import {
 	CANCELED_BIOLOGY,
 	HISTORY,
+	instantAt,
+	localDay,
 	PHILOSOPHY,
 	SOCIOLOGY,
 } from "@/test-support/lesson-fixtures";
 
-import { findLesson, lessonOptions, lessonSummary } from "./lesson-options";
+import {
+	findLesson,
+	lessonOptions,
+	lessonOptionsWindow,
+	lessonSummary,
+	withChosenLesson,
+} from "./lesson-options";
 
 describe("lessonSummary", () => {
 	it("joins the subject and the class", () => {
@@ -54,5 +63,43 @@ describe("findLesson", () => {
 	it("gives null without a link or when the lesson is not loaded", () => {
 		expect(findLesson([PHILOSOPHY], null)).toBeNull();
 		expect(findLesson([PHILOSOPHY], HISTORY.id)).toBeNull();
+	});
+});
+
+describe("lessonOptionsWindow", () => {
+	it("goes from the start of the day 30 days before to the end of the day 60 days after", () => {
+		const activityDayAtNoon = new Date(2026, 8, 14, 12, 0);
+
+		expect(lessonOptionsWindow(activityDayAtNoon)).toEqual(
+			toUtcWindow(localDay(-30), localDay(60)),
+		);
+	});
+});
+
+describe("withChosenLesson", () => {
+	const LONG_AGO = {
+		...HISTORY,
+		id: "ee000000-0000-4000-8000-000000000099",
+		starts_at: instantAt(-90, 8),
+	};
+
+	it("adds the chosen lesson missing from the window, in start order", () => {
+		expect(withChosenLesson([PHILOSOPHY, SOCIOLOGY], LONG_AGO)).toEqual([
+			LONG_AGO,
+			PHILOSOPHY,
+			SOCIOLOGY,
+		]);
+		expect(withChosenLesson([PHILOSOPHY], SOCIOLOGY)).toEqual([
+			PHILOSOPHY,
+			SOCIOLOGY,
+		]);
+	});
+
+	it("keeps the lessons as they are when the chosen one is already there or there is none", () => {
+		const lessons = [SOCIOLOGY, PHILOSOPHY];
+
+		expect(withChosenLesson(lessons, PHILOSOPHY)).toEqual(lessons);
+		expect(withChosenLesson(lessons, null)).toEqual(lessons);
+		expect(withChosenLesson(lessons, null)).not.toBe(lessons);
 	});
 });

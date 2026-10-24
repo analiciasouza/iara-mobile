@@ -23,11 +23,39 @@ type FakeApiHandler = (
 export type FakeApi = {
 	/** Define quem responde a uma rota, como em `on("GET", "/auth/me/", ...)`. */
 	on: (method: string, path: string, handler: FakeApiHandler) => void;
+	/**
+	 * Define quem responde a um caminho com qualquer query, como a listagem que recebe a janela de
+	 * datas. A rota exata de `on` e `failNetwork`, com a query, vence esta.
+	 */
+	onAnyQuery: (
+		method: string,
+		pathname: string,
+		handler: FakeApiHandler,
+	) => void;
 	/** Faz a rota falhar sem resposta, como acontece sem rede. */
 	failNetwork: (method: string, path: string) => void;
 	/** Requisições recebidas por uma rota, na ordem de chegada. */
 	requestsTo: (method: string, path: string) => FakeApiRequest[];
+	/** Requisições recebidas por um caminho, com qualquer query, na ordem de chegada. */
+	requestsToAnyQuery: (method: string, pathname: string) => FakeApiRequest[];
 };
+
+const QUERY_SEPARATOR = "?";
+
+function pathnameOf(path: string): string {
+	return path.split(QUERY_SEPARATOR)[0];
+}
+
+/** Parâmetros da query de uma requisição, já decodificados. */
+export function queryParamsOf(request: FakeApiRequest): Record<string, string> {
+	const [, query = ""] = request.path.split(QUERY_SEPARATOR);
+	const params: Record<string, string> = {};
+	for (const pair of query.split("&").filter(Boolean)) {
+		const [name, value = ""] = pair.split("=");
+		params[decodeURIComponent(name)] = decodeURIComponent(value);
+	}
+	return params;
+}
 
 export function errorResponse(
 	status: number,
@@ -59,6 +87,7 @@ function routeKey(method: string, path: string) {
 
 export function installFakeApi(): FakeApi {
 	const handlers = new Map<string, FakeApiHandler>();
+	const anyQueryHandlers = new Map<string, FakeApiHandler>();
 	const received: FakeApiRequest[] = [];
 
 	process.env.EXPO_PUBLIC_API_BASE_URL = FAKE_API_BASE_URL;
@@ -76,7 +105,9 @@ export function installFakeApi(): FakeApi {
 			};
 			received.push(request);
 
-			const handler = handlers.get(routeKey(method, path));
+			const handler =
+				handlers.get(routeKey(method, path)) ??
+				anyQueryHandlers.get(routeKey(method, pathnameOf(path)));
 			if (!handler) {
 				throw new Error(`fake api has no handler for ${method} ${path}`);
 			}
@@ -95,6 +126,9 @@ export function installFakeApi(): FakeApi {
 		on: (method, path, handler) => {
 			handlers.set(routeKey(method, path), handler);
 		},
+		onAnyQuery: (method, pathname, handler) => {
+			anyQueryHandlers.set(routeKey(method, pathname), handler);
+		},
 		failNetwork: (method, path) => {
 			handlers.set(routeKey(method, path), () => {
 				throw new TypeError("Network request failed");
@@ -103,6 +137,11 @@ export function installFakeApi(): FakeApi {
 		requestsTo: (method, path) =>
 			received.filter(
 				(request) => request.method === method && request.path === path,
+			),
+		requestsToAnyQuery: (method, pathname) =>
+			received.filter(
+				(request) =>
+					request.method === method && pathnameOf(request.path) === pathname,
 			),
 	};
 }

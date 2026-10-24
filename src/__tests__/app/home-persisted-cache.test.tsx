@@ -20,11 +20,11 @@ import {
 import { installFakeApi } from "@/test-support/fake-api";
 import {
 	CANCELED_BIOLOGY,
+	dayWindow,
 	freezeDateAt,
 	HISTORY,
 	instantAt,
 	PHILOSOPHY,
-	SOCIOLOGY,
 } from "@/test-support/lesson-fixtures";
 import {
 	BRAZIL_EMPIRE,
@@ -75,9 +75,8 @@ describe("home screen opened from the persisted cache", () => {
 			pages: [lessonPlansPage(PLANS)],
 			pageParams: [1],
 		});
-		queryClient.setQueryData(queryKeys.lessonsList, [
+		queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
 			PHILOSOPHY,
-			SOCIOLOGY,
 			HISTORY,
 			CANCELED_BIOLOGY,
 		]);

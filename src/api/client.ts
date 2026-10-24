@@ -102,15 +102,22 @@ type ApiRequestArguments<Options> =
 		? [options?: Options]
 		: [options: Options];
 
+// O schema declara o envelope de erro como resposta `default` de toda operação. O erro nunca chega
+// a quem chama (vira `ApiError`), então o retorno só considera os status de sucesso.
+type SuccessStatus = 200 | 201 | 202 | 204;
+
 export type ApiResponse<Path extends ApiPath, Method extends ApiMethod<Path>> =
 	OperationOf<Path, Method> extends { responses: infer Responses }
 		? {
-				[Status in keyof Responses]: Responses[Status] extends {
+				[Status in Extract<
+					keyof Responses,
+					SuccessStatus
+				>]: Responses[Status] extends {
 					content: { "application/json": infer Json };
 				}
 					? Json
 					: undefined;
-			}[keyof Responses]
+			}[Extract<keyof Responses, SuccessStatus>]
 		: never;
 
 const BACKEND_ERROR_CODES = [
@@ -122,9 +129,9 @@ const BACKEND_ERROR_CODES = [
 	"INTERNAL_ERROR",
 ] as const;
 
-// Este formato não vem do `types.gen.ts` porque o schema OpenAPI ainda não declara nenhuma resposta 4xx
-// (TODO.md §1.7). O contrato está em `architecture-core.md` §7.9; como nenhum tipo gerado o garante, a
-// resposta é validada em tempo de execução. Quando o schema publicar o erro, trocar pelo tipo gerado.
+// O schema publica o envelope (`Error` em `types.gen.ts`), mas tipa `details` como `unknown`, e tipo
+// gerado não garante nada em tempo de execução. Por isso o corpo de erro é validado aqui, com `details`
+// no formato de `architecture-core.md` §7.9: uma lista de mensagens por campo.
 const errorEnvelopeSchema = z.object({
 	error: z.object({
 		code: z.enum(BACKEND_ERROR_CODES),

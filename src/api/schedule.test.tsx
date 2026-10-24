@@ -6,7 +6,7 @@ import {
 	waitFor,
 } from "@testing-library/react-native";
 import type { ReactNode } from "react";
-
+import { toUtcWindow, type UtcWindow } from "@/lib/dates";
 import {
 	ACTIVITIES_PATH,
 	activitiesPage,
@@ -26,13 +26,17 @@ import {
 } from "@/test-support/fake-api";
 import {
 	CANCELED_BIOLOGY,
+	dayWindow,
 	HISTORY,
 	instantAt,
 	LESSONS_PATH,
+	lessonListRequests,
 	lessonPath,
 	lessonsPage,
 	lessonsPagePath,
+	localDay,
 	PHILOSOPHY,
+	requestedLessonWindows,
 	SOCIOLOGY,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
@@ -60,22 +64,27 @@ import {
 	useCreateLesson,
 	useDeleteActivity,
 	useLesson,
-	useLessons,
+	useLessonsById,
+	useLessonsInWindow,
 	useUpdateActivity,
 	useUpdateLesson,
 } from "./schedule";
 
 const ACCESS_TOKEN = "access-token";
+const TODAY = dayWindow();
+const TOMORROW = dayWindow(1);
+// Hoje, amanhã e o dia seguinte: cabe a aula criada nos testes de criação.
+const THIS_WEEK = toUtcWindow(localDay(-1), localDay(5));
 const ONE_MINUTE_MS = 60 * 1000;
 const UNKNOWN_ID = "ee000000-0000-4000-8000-00000000ffff";
-const NEW_LESSON: NewLesson = {
+const NEW_LESSON = {
 	lesson_plan_id: COLD_WAR.id,
 	title: "Geografia",
 	subject: "Geografia",
 	starts_at: instantAt(2, 7, 30),
 	ends_at: instantAt(2, 9, 10),
 	location: "3º Médio B • Sala 14",
-};
+} satisfies NewLesson;
 const CREATED_LESSON: Lesson = {
 	...PHILOSOPHY,
 	id: "ee000000-0000-4000-8000-000000000009",
@@ -86,12 +95,12 @@ const CREATED_LESSON: Lesson = {
 	ends_at: NEW_LESSON.ends_at,
 };
 
-const NEW_ACTIVITY: NewActivity = {
+const NEW_ACTIVITY = {
 	lesson_id: null,
 	title: "Correção de provas",
 	description: "Corrigir as provas do 2º bimestre.",
 	starts_at: instantAt(2, 15, 0),
-};
+} satisfies NewActivity;
 const CREATED_ACTIVITY: Activity = {
 	...PARENTS_MEETING,
 	id: "aa000000-0000-4000-8000-000000000009",
@@ -128,7 +137,7 @@ describe("schedule api", () => {
 	let queryClient: QueryClient;
 
 	function listRequests(page = 1) {
-		return api.requestsTo("GET", lessonsPagePath(page));
+		return api.requestsTo("GET", lessonsPagePath(TODAY, page));
 	}
 
 	function detailRequests(lesson: Lesson) {
@@ -136,11 +145,11 @@ describe("schedule api", () => {
 	}
 
 	function serveTwoPages() {
-		api.on("GET", lessonsPagePath(1), () => ({
+		api.on("GET", lessonsPagePath(TODAY, 1), () => ({
 			status: 200,
 			body: lessonsPage([PHILOSOPHY, SOCIOLOGY], { nextPage: 2 }),
 		}));
-		api.on("GET", lessonsPagePath(2), () => ({
+		api.on("GET", lessonsPagePath(TODAY, 2), () => ({
 			status: 200,
 			body: lessonsPage([HISTORY]),
 		}));
@@ -163,10 +172,10 @@ describe("schedule api", () => {
 	});
 
 	describe("fetchLessons", () => {
-		it("gathers the lessons of every page, with the session token and no date window", async () => {
+		it("gathers the lessons of every page of the window, with the session token", async () => {
 			serveTwoPages();
 
-			await expect(fetchLessons()).resolves.toEqual([
+			await expect(fetchLessons(TODAY)).resolves.toEqual([
 				PHILOSOPHY,
 				SOCIOLOGY,
 				HISTORY,
@@ -175,26 +184,33 @@ describe("schedule api", () => {
 			expect(listRequests(2)).toHaveLength(1);
 		});
 
-		it("resolves to an empty list when there is no lesson", async () => {
-			serveLessons(api, []);
+		it("sends both limits of the window to the API", async () => {
+			serveLessons(api);
 
-			await expect(fetchLessons()).resolves.toEqual([]);
+			await expect(fetchLessons(TOMORROW)).resolves.toEqual([SOCIOLOGY]);
+			expect(requestedLessonWindows(api)).toEqual([TOMORROW]);
+		});
+
+		it("resolves to an empty list when there is no lesson in the window", async () => {
+			serveLessons(api, [SOCIOLOGY]);
+
+			await expect(fetchLessons(TODAY)).resolves.toEqual([]);
 		});
 
 		it("rejects with the error of the API", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+			api.on("GET", lessonsPagePath(TODAY), () =>
 				errorResponse(403, "FORBIDDEN", "Sem permissão."),
 			);
 
-			await expect(fetchLessons()).rejects.toMatchObject({
+			await expect(fetchLessons(TODAY)).rejects.toMatchObject({
 				code: "FORBIDDEN",
 			});
 		});
 
 		it("rejects as network unavailable when there is no answer", async () => {
-			api.failNetwork("GET", lessonsPagePath());
+			api.failNetwork("GET", lessonsPagePath(TODAY));
 
-			await expect(fetchLessons()).rejects.toMatchObject({
+			await expect(fetchLessons(TODAY)).rejects.toMatchObject({
 				code: "NETWORK_UNAVAILABLE",
 			});
 		});
@@ -283,47 +299,92 @@ describe("schedule api", () => {
 		});
 	});
 
-	describe("useLessons", () => {
-		it("loads every page under the list key", async () => {
+	describe("useLessonsInWindow", () => {
+		it("loads every page of the window under the key of the window", async () => {
 			serveTwoPages();
 
-			const { result } = await renderHook(() => useLessons(), {
+			const { result } = await renderHook(() => useLessonsInWindow(TODAY), {
 				wrapper: providerOf(queryClient),
 			});
 
 			await waitFor(() => expect(result.current.isSuccess).toBe(true));
 			expect(result.current.data).toEqual([PHILOSOPHY, SOCIOLOGY, HISTORY]);
-			expect(queryClient.getQueryData(queryKeys.lessonsList)).toEqual([
-				PHILOSOPHY,
-				SOCIOLOGY,
-				HISTORY,
-			]);
+			expect(
+				queryClient.getQueryData(queryKeys.lessonsInWindow(TODAY)),
+			).toEqual([PHILOSOPHY, SOCIOLOGY, HISTORY]);
 		});
 
-		it("gives the screen what select returns, keeping every lesson in cache", async () => {
+		it("asks the API for the new window when the window changes", async () => {
+			serveLessons(api);
+			const { result, rerender } = await renderHook(
+				({ window }: { window: UtcWindow }) => useLessonsInWindow(window),
+				{ wrapper: providerOf(queryClient), initialProps: { window: TODAY } },
+			);
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+			await rerender({ window: TOMORROW });
+
+			await waitFor(() => expect(result.current.data).toEqual([SOCIOLOGY]));
+			expect(requestedLessonWindows(api)).toEqual([TODAY, TOMORROW]);
+		});
+
+		it("has nothing to show while the new window loads", async () => {
+			serveLessons(api);
+			const tomorrowGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonsPagePath(TOMORROW), () => tomorrowGate.promise);
+			const { result, rerender } = await renderHook(
+				({ window }: { window: UtcWindow }) => useLessonsInWindow(window),
+				{ wrapper: providerOf(queryClient), initialProps: { window: TODAY } },
+			);
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+			await rerender({ window: TOMORROW });
+
+			expect(result.current.data).toBeUndefined();
+			tomorrowGate.resolve({ status: 200, body: lessonsPage([SOCIOLOGY]) });
+			await waitFor(() => expect(result.current.data).toEqual([SOCIOLOGY]));
+		});
+
+		it("keeps the lessons of the previous window while the new one loads, when asked to", async () => {
+			serveLessons(api);
+			const tomorrowGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonsPagePath(TOMORROW), () => tomorrowGate.promise);
+			const { result, rerender } = await renderHook(
+				({ window }: { window: UtcWindow }) =>
+					useLessonsInWindow(window, { keepPreviousWindow: true }),
+				{ wrapper: providerOf(queryClient), initialProps: { window: TODAY } },
+			);
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+			await rerender({ window: TOMORROW });
+
+			expect(result.current.data).toEqual([
+				PHILOSOPHY,
+				HISTORY,
+				CANCELED_BIOLOGY,
+			]);
+			tomorrowGate.resolve({ status: 200, body: lessonsPage([SOCIOLOGY]) });
+			await waitFor(() => expect(result.current.data).toEqual([SOCIOLOGY]));
+		});
+
+		it("asks nothing while disabled", async () => {
 			serveLessons(api);
 
 			const { result } = await renderHook(
-				() =>
-					useLessons((lessons) =>
-						lessons.filter(({ is_canceled }) => is_canceled),
-					),
+				() => useLessonsInWindow(TODAY, { enabled: false }),
 				{ wrapper: providerOf(queryClient) },
 			);
 
-			await waitFor(() => expect(result.current.isSuccess).toBe(true));
-			expect(result.current.data).toEqual([CANCELED_BIOLOGY]);
-			expect(
-				queryClient.getQueryData<Lesson[]>(queryKeys.lessonsList),
-			).toHaveLength(4);
+			expect(result.current.data).toBeUndefined();
+			expect(lessonListRequests(api)).toHaveLength(0);
 		});
 
 		it("exposes the error of a failed list", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+			api.on("GET", lessonsPagePath(TODAY), () =>
 				errorResponse(403, "FORBIDDEN", "Sem permissão."),
 			);
 
-			const { result } = await renderHook(() => useLessons(), {
+			const { result } = await renderHook(() => useLessonsInWindow(TODAY), {
 				wrapper: providerOf(queryClient),
 			});
 
@@ -348,13 +409,17 @@ describe("schedule api", () => {
 			expect(detailRequests(SOCIOLOGY)).toHaveLength(1);
 		});
 
-		it("opens the lesson straight from the cached list, without a request", async () => {
+		it("opens the lesson straight from a cached window, without a request", async () => {
 			serveLessons(api);
 			// Como no app, o dado recém-chegado vale por um tempo antes de ser buscado de novo.
 			queryClient.setQueryDefaults(queryKeys.lesson(SOCIOLOGY.id), {
 				staleTime: ONE_MINUTE_MS,
 			});
-			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY, SOCIOLOGY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(TODAY), [PHILOSOPHY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(THIS_WEEK), [
+				PHILOSOPHY,
+				SOCIOLOGY,
+			]);
 
 			const { result } = await renderHook(() => useLesson(SOCIOLOGY.id), {
 				wrapper: providerOf(queryClient),
@@ -364,9 +429,43 @@ describe("schedule api", () => {
 			expect(detailRequests(SOCIOLOGY)).toHaveLength(0);
 		});
 
-		it("fetches the lesson when the cached list does not have it", async () => {
+		it("takes the lesson from the window fetched last when more than one has it", async () => {
+			const renamedSociology = { ...SOCIOLOGY, subject: "Sociologia II" };
 			serveLessons(api);
-			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY]);
+			queryClient.setQueryDefaults(queryKeys.lesson(SOCIOLOGY.id), {
+				staleTime: Number.POSITIVE_INFINITY,
+			});
+			queryClient.setQueryData(
+				queryKeys.lessonsInWindow(TOMORROW),
+				[SOCIOLOGY],
+				{
+					updatedAt: 1,
+				},
+			);
+			queryClient.setQueryData(
+				queryKeys.lessonsInWindow(THIS_WEEK),
+				[renamedSociology],
+				{ updatedAt: 2 },
+			);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow(2)), [
+				CANCELED_BIOLOGY,
+			]);
+
+			const { result } = await renderHook(() => useLesson(SOCIOLOGY.id), {
+				wrapper: providerOf(queryClient),
+			});
+
+			expect(result.current.data).toEqual(renamedSociology);
+			expect(
+				queryClient.getQueryState(queryKeys.lesson(SOCIOLOGY.id))
+					?.dataUpdatedAt,
+			).toBe(2);
+			expect(detailRequests(SOCIOLOGY)).toHaveLength(0);
+		});
+
+		it("fetches the lesson when no cached window has it", async () => {
+			serveLessons(api);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(TODAY), [PHILOSOPHY]);
 
 			const { result } = await renderHook(() => useLesson(SOCIOLOGY.id), {
 				wrapper: providerOf(queryClient),
@@ -376,15 +475,19 @@ describe("schedule api", () => {
 			expect(detailRequests(SOCIOLOGY)).toHaveLength(1);
 		});
 
-		it("fetches again a lesson taken from an outdated list", async () => {
+		it("fetches again a lesson taken from an outdated window", async () => {
 			const updatedSociology = { ...SOCIOLOGY, subject: "Sociologia II" };
 			// A resposta fica retida: sem isso, sob carga, a nova busca termina antes da primeira
 			// asserção e o dado da lista nunca é observado.
 			const detailGate = deferred<FakeApiResponse>();
 			api.on("GET", lessonPath(SOCIOLOGY.id), () => detailGate.promise);
-			queryClient.setQueryData(queryKeys.lessonsList, [SOCIOLOGY], {
-				updatedAt: 1,
-			});
+			queryClient.setQueryData(
+				queryKeys.lessonsInWindow(TOMORROW),
+				[SOCIOLOGY],
+				{
+					updatedAt: 1,
+				},
+			);
 
 			const { result } = await renderHook(() => useLesson(SOCIOLOGY.id), {
 				wrapper: providerOf(queryClient),
@@ -411,11 +514,72 @@ describe("schedule api", () => {
 		});
 	});
 
+	describe("useLessonsById", () => {
+		it("fetches each lesson by id, giving one result per id, in order", async () => {
+			serveLessons(api);
+
+			const { result } = await renderHook(
+				() => useLessonsById([SOCIOLOGY.id, HISTORY.id]),
+				{ wrapper: providerOf(queryClient) },
+			);
+
+			await waitFor(() =>
+				expect(result.current.map(({ data }) => data)).toEqual([
+					SOCIOLOGY,
+					HISTORY,
+				]),
+			);
+			expect(queryClient.getQueryData(queryKeys.lesson(HISTORY.id))).toEqual(
+				HISTORY,
+			);
+			expect(lessonListRequests(api)).toHaveLength(0);
+		});
+
+		it("takes the lesson from a cached window, without a request", async () => {
+			serveLessons(api);
+			queryClient.setQueryDefaults(queryKeys.lesson(HISTORY.id), {
+				staleTime: ONE_MINUTE_MS,
+			});
+			queryClient.setQueryData(queryKeys.lessonsInWindow(TODAY), [HISTORY]);
+
+			const { result } = await renderHook(() => useLessonsById([HISTORY.id]), {
+				wrapper: providerOf(queryClient),
+			});
+
+			expect(result.current[0].data).toEqual(HISTORY);
+			expect(detailRequests(HISTORY)).toHaveLength(0);
+		});
+
+		it("gives no result without ids", async () => {
+			const { result } = await renderHook(() => useLessonsById([]), {
+				wrapper: providerOf(queryClient),
+			});
+
+			expect(result.current).toEqual([]);
+		});
+
+		it("exposes the error of the lesson that could not be fetched", async () => {
+			serveLessons(api, [HISTORY]);
+			api.on("GET", lessonPath(UNKNOWN_ID), () =>
+				errorResponse(404, "NOT_FOUND", "Aula não encontrada."),
+			);
+
+			const { result } = await renderHook(
+				() => useLessonsById([HISTORY.id, UNKNOWN_ID]),
+				{ wrapper: providerOf(queryClient) },
+			);
+
+			await waitFor(() => expect(result.current[1].isError).toBe(true));
+			expect(result.current[1].error).toMatchObject({ code: "NOT_FOUND" });
+			expect(result.current[0].data).toEqual(HISTORY);
+		});
+	});
+
 	describe("useCreateLesson", () => {
 		async function renderListAndCreation() {
 			const rendered = await renderHook(
 				() => {
-					const list = useLessons();
+					const list = useLessonsInWindow(THIS_WEEK);
 					return {
 						subjects: subjectsOf(list.data),
 						isListLoaded: list.isSuccess,
@@ -442,7 +606,7 @@ describe("schedule api", () => {
 				await result.current.creation.mutateAsync(NEW_LESSON);
 			});
 
-			expect(listRequests()).toHaveLength(2);
+			expect(lessonListRequests(api)).toHaveLength(2);
 			// O cache já está atualizado quando a mutação termina; a nova renderização chega depois,
 			// pelo agendamento de notificações do TanStack Query.
 			await waitFor(() =>
@@ -466,7 +630,7 @@ describe("schedule api", () => {
 				code: "INTERNAL_ERROR",
 			});
 			expect(result.current.subjects).toEqual(["Filosofia"]);
-			expect(listRequests()).toHaveLength(1);
+			expect(lessonListRequests(api)).toHaveLength(1);
 		});
 	});
 
@@ -474,7 +638,7 @@ describe("schedule api", () => {
 		async function renderLessonAndUpdate() {
 			const rendered = await renderHook(
 				() => {
-					const list = useLessons();
+					const list = useLessonsInWindow(THIS_WEEK);
 					const detail = useLesson(PHILOSOPHY.id);
 					return {
 						listed: list.data?.find(({ id }) => id === PHILOSOPHY.id),
@@ -491,7 +655,7 @@ describe("schedule api", () => {
 			return rendered;
 		}
 
-		it("cancels the lesson and only finishes with list and detail fetched again", async () => {
+		it("cancels the lesson and only finishes with window and detail fetched again", async () => {
 			const canceled = { ...PHILOSOPHY, is_canceled: true };
 			serveLessons(api, [PHILOSOPHY]);
 			api.on("PATCH", lessonPath(PHILOSOPHY.id), () => {
@@ -507,9 +671,9 @@ describe("schedule api", () => {
 				});
 			});
 
-			expect(queryClient.getQueryData(queryKeys.lessonsList)).toEqual([
-				canceled,
-			]);
+			expect(
+				queryClient.getQueryData(queryKeys.lessonsInWindow(THIS_WEEK)),
+			).toEqual([canceled]);
 			expect(queryClient.getQueryData(queryKeys.lesson(PHILOSOPHY.id))).toEqual(
 				canceled,
 			);
@@ -563,7 +727,7 @@ describe("schedule api", () => {
 				details: { subject: ["Informe a disciplina."] },
 			});
 			expect(result.current.listed).toEqual(PHILOSOPHY);
-			expect(listRequests()).toHaveLength(1);
+			expect(lessonListRequests(api)).toHaveLength(1);
 		});
 
 		it("exposes the failure of an update sent without network", async () => {

@@ -1,11 +1,24 @@
 import type { Lesson } from "@/api/schedule";
 
-import { localShortDate, shortTime, toLocal } from "./dates";
+import {
+	addLocalDays,
+	compareInstants,
+	localShortDate,
+	shortTime,
+	toLocal,
+	toUtcWindow,
+	type UtcWindow,
+} from "./dates";
 
 export type LessonOption = {
 	label: string;
 	value: string;
 };
+
+// Janela das opções de "Vincular a uma aula", em torno da data da atividade (decisão da usuária
+// em 21 de outubro de 2026, `TODO.md` 1.5).
+const OPTION_DAYS_BEFORE_ACTIVITY = 30;
+const OPTION_DAYS_AFTER_ACTIVITY = 60;
 
 const SUMMARY_SEPARATOR = " – ";
 const CANCELED_MARK = "(Cancelada)";
@@ -47,4 +60,32 @@ export function findLesson(
 	lessonId: string | null,
 ): Lesson | null {
 	return lessons.find((lesson) => lesson.id === lessonId) ?? null;
+}
+
+/**
+ * Janela das aulas oferecidas em "Vincular a uma aula": de 30 dias antes a 60 dias depois do dia
+ * da atividade, em relógio local.
+ */
+export function lessonOptionsWindow(activityDay: Date): UtcWindow {
+	return toUtcWindow(
+		addLocalDays(activityDay, -OPTION_DAYS_BEFORE_ACTIVITY),
+		addLocalDays(activityDay, OPTION_DAYS_AFTER_ACTIVITY),
+	);
+}
+
+/**
+ * As aulas da janela com a aula escolhida, que pode estar fora dela (a vinculada há tempo, ou a
+ * que saiu da janela quando a data mudou), na ordem de início. Sem ela, a opção marcada sumiria
+ * da lista.
+ */
+export function withChosenLesson(
+	lessons: readonly Lesson[],
+	chosenLesson: Lesson | null,
+): Lesson[] {
+	if (!chosenLesson || findLesson(lessons, chosenLesson.id)) {
+		return [...lessons];
+	}
+	return [...lessons, chosenLesson].sort((lesson, otherLesson) =>
+		compareInstants(lesson.starts_at, otherLesson.starts_at),
+	);
 }

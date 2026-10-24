@@ -28,10 +28,62 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description `GET /auth/me/` — perfil e vínculos do usuário autenticado. */
+        /** @description `GET` e `PATCH /auth/me/` — perfil do usuário autenticado. */
         get: operations["auth_me_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description `GET` e `PATCH /auth/me/` — perfil do usuário autenticado. */
+        patch: operations["auth_me_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/auth/password/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /auth/password/` — troca a senha de quem está autenticado. */
+        post: operations["auth_password_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /auth/password/reset/` — pede ou reenvia o link de nova senha por e-mail. */
+        post: operations["auth_password_reset_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/reset/confirm/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `POST /auth/password/reset/confirm/` — define a senha com o `uid` e o `token` do link. */
+        post: operations["auth_password_reset_confirm_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -183,6 +235,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /notifications/` — o sino do app, do mais recente ao mais antigo. */
+        get: operations["notifications_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/devices/": {
         parameters: {
             query?: never;
@@ -212,6 +281,23 @@ export interface paths {
         post?: never;
         /** @description `POST /notifications/devices/`, `DELETE /notifications/devices/{id}/` (§6.1). */
         delete: operations["notifications_devices_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/daily-summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /reports/daily-summary/` — "Atividade do dia" do usuário autenticado. */
+        get: operations["reports_daily_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -526,6 +612,7 @@ export interface components {
             /** Format: date-time */
             readonly starts_at: string;
             readonly is_done: boolean;
+            readonly reminder_enabled: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -535,19 +622,16 @@ export interface components {
             /** Format: uuid */
             lesson_id?: string | null;
             title: string;
-            /** @default  */
-            description: string;
-            /** Format: date-time */
-            starts_at: string;
-        };
-        ActivityUpdate: {
-            /** Format: uuid */
-            lesson_id?: string | null;
-            title?: string;
             description?: string;
             /** Format: date-time */
-            starts_at?: string;
-            is_done?: boolean;
+            starts_at: string;
+            reminder_enabled?: boolean;
+        };
+        /** @description Só para documentação do schema (`drf-spectacular`) — não valida entrada. */
+        DailySummary: {
+            lesson_plans: number;
+            lessons: number;
+            activities: number;
         };
         /** @description Só para documentação do schema (`drf-spectacular`) — não valida entrada. */
         HealthCheck: {
@@ -586,6 +670,7 @@ export interface components {
             /** Format: date-time */
             readonly ends_at: string;
             readonly location: string;
+            readonly class_group: string;
             readonly is_canceled: boolean;
             /** Format: date-time */
             readonly created_at: string;
@@ -595,15 +680,14 @@ export interface components {
         LessonCreate: {
             /** Format: uuid */
             lesson_plan_id?: string | null;
-            title: string;
-            /** @default  */
-            subject: string;
+            title?: string;
+            subject?: string;
             /** Format: date-time */
             starts_at: string;
             /** Format: date-time */
             ends_at: string;
-            /** @default  */
-            location: string;
+            location?: string;
+            class_group?: string;
         };
         LessonPlan: {
             /** Format: uuid */
@@ -615,7 +699,7 @@ export interface components {
             readonly duration_minutes: number;
             readonly notes: string;
             readonly status: components["schemas"]["StatusEnum"];
-            readonly content: unknown;
+            readonly content: components["schemas"]["PlanContent"] | null;
             readonly error_message: string;
             readonly model_used: string;
             readonly prompt_version: string;
@@ -635,22 +719,8 @@ export interface components {
             subject: string;
             grade: string;
             topic: string;
-            /** @default 50 */
-            duration_minutes: number;
-            /** @default  */
-            notes: string;
-        };
-        LessonUpdate: {
-            /** Format: uuid */
-            lesson_plan_id?: string | null;
-            title?: string;
-            subject?: string;
-            /** Format: date-time */
-            starts_at?: string;
-            /** Format: date-time */
-            ends_at?: string;
-            location?: string;
-            is_canceled?: boolean;
+            duration_minutes?: number;
+            notes?: string;
         };
         Logout: {
             refresh: string;
@@ -664,6 +734,23 @@ export interface components {
             readonly role: components["schemas"]["RoleEnum"];
             readonly is_active: boolean;
             readonly memberships: components["schemas"]["MembershipSummary"][];
+            /** Format: uri */
+            readonly photo: string | null;
+        };
+        Membership: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly user: components["schemas"]["User"];
+            /** Format: uuid */
+            readonly institution: string;
+            readonly is_active: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        MembershipCreate: {
+            /** Format: email */
+            email: string;
+            name: string;
         };
         MembershipSummary: {
             /** Format: uuid */
@@ -671,6 +758,22 @@ export interface components {
             readonly institution: components["schemas"]["Institution"];
             readonly is_active: boolean;
         };
+        Notification: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["NotificationKindEnum"];
+            readonly title: string;
+            readonly message: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `ACTIVITY_REMINDER` - Lembrete de atividade
+         *     * `LESSON_PLAN_COMPLETED` - Plano de aula pronto
+         *     * `LESSON_PLAN_FAILED` - Plano de aula não gerado
+         * @enum {string}
+         */
+        NotificationKindEnum: "ACTIVITY_REMINDER" | "LESSON_PLAN_COMPLETED" | "LESSON_PLAN_FAILED";
         PaginatedActivityList: {
             /** @example 123 */
             count: number;
@@ -731,6 +834,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["LessonPlan"][];
         };
+        PaginatedNotificationList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Notification"][];
+        };
         PaginatedUserList: {
             /** @example 123 */
             count: number;
@@ -776,6 +894,19 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["WellbeingModule"][];
         };
+        PasswordChange: {
+            current_password: string;
+            new_password: string;
+        };
+        PasswordResetConfirm: {
+            uid: string;
+            token: string;
+            new_password: string;
+        };
+        PasswordResetRequest: {
+            /** Format: email */
+            email: string;
+        };
         PatchedActivityUpdate: {
             /** Format: uuid */
             lesson_id?: string | null;
@@ -784,6 +915,7 @@ export interface components {
             /** Format: date-time */
             starts_at?: string;
             is_done?: boolean;
+            reminder_enabled?: boolean;
         };
         PatchedLessonUpdate: {
             /** Format: uuid */
@@ -795,7 +927,13 @@ export interface components {
             /** Format: date-time */
             ends_at?: string;
             location?: string;
+            class_group?: string;
             is_canceled?: boolean;
+        };
+        PatchedMeUpdate: {
+            name?: string;
+            /** Format: binary */
+            photo?: string | null;
         };
         PatchedTeacherUpdate: {
             name?: string;
@@ -806,9 +944,23 @@ export interface components {
             category?: string;
             title?: string;
             summary?: string;
+            /** @description Markdown. */
             body?: string;
             is_published?: boolean;
             position?: number;
+        };
+        /** @description Só para o schema: espelha `ia.schemas.PlanContent`, gravado em `LessonPlan.content`. */
+        PlanContent: {
+            objectives: string[];
+            steps: components["schemas"]["PlanStep"][];
+            resources: string[];
+            assessment: string;
+        };
+        /** @description Só para o schema: espelha `ia.schemas.PlanStep`. */
+        PlanStep: {
+            title: string;
+            duration_minutes: number;
+            description: string;
         };
         /**
          * @description * `IOS` - iOS
@@ -816,6 +968,17 @@ export interface components {
          * @enum {string}
          */
         PlatformEnum: "IOS" | "ANDROID";
+        PushDevice: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly expo_token: string;
+            readonly platform: components["schemas"]["PlatformEnum"];
+            readonly is_active: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
         PushDeviceCreate: {
             expo_token: string;
             platform: components["schemas"]["PlatformEnum"];
@@ -845,10 +1008,6 @@ export interface components {
             /** Format: email */
             email: string;
             name: string;
-        };
-        TeacherUpdate: {
-            name?: string;
-            is_active?: boolean;
         };
         TokenObtainPair: {
             email: string;
@@ -890,10 +1049,19 @@ export interface components {
             readonly file: string;
             readonly caption: string;
             readonly position: number;
+            readonly size_bytes: number | null;
+            readonly page_count: number | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
+        };
+        WellbeingMediaCreate: {
+            kind: components["schemas"]["KindEnum"];
+            /** Format: binary */
+            file: string;
+            caption?: string;
+            position?: number;
         };
         WellbeingModule: {
             /** Format: uuid */
@@ -902,6 +1070,7 @@ export interface components {
             readonly category: string;
             readonly title: string;
             readonly summary: string;
+            /** @description Markdown. */
             readonly body: string;
             readonly is_published: boolean;
             readonly position: number;
@@ -915,23 +1084,23 @@ export interface components {
             /** Format: uuid */
             category: string;
             title: string;
-            /** @default  */
-            summary: string;
-            /** @default  */
-            body: string;
-            /** @default false */
-            is_published: boolean;
-            /** @default 0 */
-            position: number;
-        };
-        WellbeingModuleUpdate: {
-            /** Format: uuid */
-            category?: string;
-            title?: string;
             summary?: string;
+            /** @description Markdown. */
             body?: string;
             is_published?: boolean;
             position?: number;
+        };
+        /** @description Contrato de erro único da API (`core/exception_handler.py`). */
+        Error: {
+            error: {
+                /** @enum {string} */
+                code: "VALIDATION" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "RATE_LIMITED" | "INTERNAL_ERROR";
+                message: string;
+                /** @description Em `VALIDATION`, a lista de mensagens de cada campo. Nos demais códigos, normalmente vazio. */
+                details: {
+                    [key: string]: unknown;
+                };
+            };
         };
     };
     responses: never;
@@ -964,6 +1133,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     auth_me_retrieve: {
@@ -981,6 +1159,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    auth_me_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMeUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedMeUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    auth_password_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordChange"];
+                "multipart/form-data": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    auth_password_reset_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordResetRequest"];
+                "multipart/form-data": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    auth_password_reset_confirm_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetConfirm"];
+                "application/x-www-form-urlencoded": components["schemas"]["PasswordResetConfirm"];
+                "multipart/form-data": components["schemas"]["PasswordResetConfirm"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1008,6 +1327,15 @@ export interface operations {
                     "application/json": components["schemas"]["TokenObtainPair"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     auth_token_refresh_create: {
@@ -1033,6 +1361,15 @@ export interface operations {
                     "application/json": components["schemas"]["TokenRefresh"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     health_retrieve: {
@@ -1050,6 +1387,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthCheck"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1076,6 +1422,15 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedInstitutionList"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     institutions_create: {
@@ -1098,7 +1453,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InstitutionCreate"];
+                    "application/json": components["schemas"]["Institution"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1113,20 +1477,29 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["Institution"];
-                "application/x-www-form-urlencoded": components["schemas"]["Institution"];
-                "multipart/form-data": components["schemas"]["Institution"];
+                "application/json": components["schemas"]["MembershipCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["MembershipCreate"];
+                "multipart/form-data": components["schemas"]["MembershipCreate"];
             };
         };
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Institution"];
+                    "application/json": components["schemas"]["Membership"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1138,6 +1511,8 @@ export interface operations {
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                search?: string;
+                subject?: string;
             };
             header?: never;
             path?: never;
@@ -1151,6 +1526,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedLessonPlanList"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1170,12 +1554,21 @@ export interface operations {
             };
         };
         responses: {
-            201: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LessonPlanCreate"];
+                    "application/json": components["schemas"]["LessonPlan"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1199,6 +1592,15 @@ export interface operations {
                     "application/json": components["schemas"]["LessonPlan"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     lesson_plans_destroy: {
@@ -1219,6 +1621,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     lesson_plans_retry_create: {
@@ -1230,13 +1641,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["LessonPlan"];
-                "application/x-www-form-urlencoded": components["schemas"]["LessonPlan"];
-                "multipart/form-data": components["schemas"]["LessonPlan"];
-            };
-        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -1244,6 +1649,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LessonPlan"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    notifications_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedNotificationList"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1268,7 +1715,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PushDeviceCreate"];
+                    "application/json": components["schemas"]["PushDevice"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1291,6 +1747,46 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reports_daily_summary_retrieve: {
+        parameters: {
+            query: {
+                starts_after: string;
+                starts_before: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DailySummary"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     reports_summary_retrieve: {
@@ -1310,11 +1806,21 @@ export interface operations {
                     "application/json": components["schemas"]["Summary"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     schedule_activities_list: {
         parameters: {
             query?: {
+                has_lesson?: boolean | null;
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
@@ -1332,6 +1838,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedActivityList"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1356,7 +1871,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ActivityCreate"];
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1380,6 +1904,15 @@ export interface operations {
                     "application/json": components["schemas"]["Activity"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     schedule_activities_destroy: {
@@ -1399,6 +1932,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };
@@ -1424,18 +1966,29 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ActivityUpdate"];
+                    "application/json": components["schemas"]["Activity"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
     };
     schedule_lessons_list: {
         parameters: {
-            query?: {
+            query: {
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
                 page_size?: number;
+                starts_after: string;
+                starts_before: string;
             };
             header?: never;
             path?: never;
@@ -1449,6 +2002,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedLessonList"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1473,7 +2035,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LessonCreate"];
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1497,6 +2068,15 @@ export interface operations {
                     "application/json": components["schemas"]["Lesson"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     schedule_lessons_destroy: {
@@ -1516,6 +2096,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };
@@ -1541,7 +2130,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LessonUpdate"];
+                    "application/json": components["schemas"]["Lesson"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1568,6 +2166,15 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedUserList"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     teachers_create: {
@@ -1590,7 +2197,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TeacherCreate"];
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1613,6 +2229,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1640,7 +2265,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TeacherUpdate"];
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1667,6 +2301,15 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedWellbeingCategoryList"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     wellbeing_categories_retrieve: {
@@ -1674,7 +2317,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description A UUID string identifying this wellbeing category. */
                 id: string;
             };
             cookie?: never;
@@ -1689,11 +2331,21 @@ export interface operations {
                     "application/json": components["schemas"]["WellbeingCategory"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     wellbeing_modules_list: {
         parameters: {
             query?: {
+                category?: string;
                 /** @description A page number within the paginated result set. */
                 page?: number;
                 /** @description Number of results to return per page. */
@@ -1711,6 +2363,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedWellbeingModuleList"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1735,7 +2396,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WellbeingModuleCreate"];
+                    "application/json": components["schemas"]["WellbeingModule"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1759,6 +2429,15 @@ export interface operations {
                     "application/json": components["schemas"]["WellbeingModule"];
                 };
             };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     wellbeing_modules_destroy: {
@@ -1778,6 +2457,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };
@@ -1803,7 +2491,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WellbeingModuleUpdate"];
+                    "application/json": components["schemas"]["WellbeingModule"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1817,20 +2514,27 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["WellbeingModule"];
-                "application/x-www-form-urlencoded": components["schemas"]["WellbeingModule"];
-                "multipart/form-data": components["schemas"]["WellbeingModule"];
+                "multipart/form-data": components["schemas"]["WellbeingMediaCreate"];
             };
         };
         responses: {
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WellbeingModule"];
+                    "application/json": components["schemas"]["WellbeingMedia"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1853,6 +2557,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

@@ -35,11 +35,13 @@ import {
 } from "@/test-support/fake-api";
 import {
 	CANCELED_BIOLOGY,
+	dayWindow,
 	freezeDateAt,
 	HISTORY,
 	instantAt,
-	lessonsPagePath,
+	lessonListRequests,
 	PHILOSOPHY,
+	requestedLessonWindows,
 	SOCIOLOGY,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
@@ -215,6 +217,12 @@ describe("home screen", () => {
 			expect(screen.getByLabelText("1 Planos")).toBeOnTheScreen();
 			expect(screen.getByLabelText("2 Aulas")).toBeOnTheScreen();
 			expect(screen.getByLabelText("2 Atividades")).toBeOnTheScreen();
+		});
+
+		it("asks the API only for the lessons of today", async () => {
+			await openLoadedHome();
+
+			expect(requestedLessonWindows(api)).toEqual([dayWindow()]);
 		});
 
 		it("shows zero in every counter when there is nothing today", async () => {
@@ -455,7 +463,11 @@ describe("home screen", () => {
 				pages: [lessonPlansPage(DEFAULT_PLANS)],
 				pageParams: [1],
 			});
-			queryClient.setQueryData(queryKeys.lessonsList, DEFAULT_LESSONS);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
+				PHILOSOPHY,
+				HISTORY,
+				CANCELED_BIOLOGY,
+			]);
 			queryClient.setQueryData(queryKeys.activitiesList, DEFAULT_ACTIVITIES);
 			queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
 			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
@@ -483,7 +495,7 @@ describe("home screen", () => {
 
 			expect(await screen.findAllByText(OFFLINE_MESSAGE)).toHaveLength(3);
 			expect(screen.queryByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeNull();
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(0);
+			expect(lessonListRequests(api)).toHaveLength(0);
 		});
 	});
 });

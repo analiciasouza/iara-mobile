@@ -4,7 +4,7 @@ import { FlatList, useWindowDimensions, View } from "react-native";
 
 import { useCurrentUser } from "@/api/auth";
 import { useAllLessonPlans, useLessonPlans } from "@/api/lesson-plans";
-import { useActivities } from "@/api/schedule";
+import { useActivities, useLessonsInWindow } from "@/api/schedule";
 import { useWellbeingCategories, useWellbeingModules } from "@/api/wellbeing";
 import { CounterTile } from "@/components/counter-tile";
 import { HomeHeader } from "@/components/home-header";
@@ -27,7 +27,6 @@ import { localToday, toUtcWindow } from "@/lib/dates";
 import { firstName, nameInitials } from "@/lib/person-name";
 import { coverImageOf } from "@/lib/wellbeing-media";
 import { mockedDailyActivityCounts } from "@/mocks/home";
-import { useLessonsInWindow } from "@/mocks/lessons";
 import { useNotifications } from "@/mocks/notifications";
 
 const WELLBEING_CAROUSEL_TEST_ID = "home-wellbeing-carousel";

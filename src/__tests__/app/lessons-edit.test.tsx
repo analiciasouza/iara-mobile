@@ -23,6 +23,7 @@ import {
 } from "@/test-support/fake-api";
 import {
 	CANCELED_BIOLOGY,
+	dayWindow,
 	freezeDateAt,
 	HISTORY,
 	instantAt,
@@ -239,7 +240,9 @@ describe("edit lesson screen", () => {
 		});
 
 		it("opens the cached lesson without connection, with the notice that editing needs connection", async () => {
-			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
+				PHILOSOPHY,
+			]);
 			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
 			onlineManager.setOnline(false);
 			await openLoadedForm(PHILOSOPHY);
@@ -253,7 +256,9 @@ describe("edit lesson screen", () => {
 
 	describe("offline submit", () => {
 		function cacheLessonAndPlans() {
-			queryClient.setQueryData(queryKeys.lessonsList, [PHILOSOPHY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
+				PHILOSOPHY,
+			]);
 			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
 		}
 

@@ -65,6 +65,14 @@ const MOCKED_CONTENT_MARKDOWN = `## Objetivos de aprendizagem
 
 Participação nas discussões e entrega do registro da atividade em grupo.`;
 
+// O plano simulado precisa de `content` no formato do schema, mas a tela mostra o markdown acima.
+const MOCKED_PLAN_CONTENT: components["schemas"]["PlanContent"] = {
+	objectives: [],
+	steps: [],
+	resources: [],
+	assessment: "",
+};
+
 // As gerações simuladas vivem só na memória: ao fechar o app, elas somem.
 const simulatedGenerations = new Map<string, SimulatedGeneration>();
 let createdPlanCount = 0;
@@ -105,7 +113,7 @@ function planOfGeneration({
 	return {
 		...plan,
 		status,
-		content: MOCKED_CONTENT_MARKDOWN,
+		content: MOCKED_PLAN_CONTENT,
 		generated_at: completedAt,
 		updated_at: completedAt,
 	};

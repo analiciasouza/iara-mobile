@@ -1,15 +1,18 @@
+import type { UtcWindow } from "@/lib/dates";
+
 // Toda chave de cache do app nasce aqui: chave escrita na tela é cache que a mutação não invalida.
 // As chaves de detalhe começam pela chave da lista para a invalidação da lista alcançar os dois.
 export const queryKeys = {
 	me: ["me"] as const,
 	// Prefixo de toda chave de aula: é o que as mutações de aula invalidam.
 	lessonsAll: ["lessons"] as const,
-	lessons: (startsAfter: string, startsBefore: string) =>
-		["lessons", startsAfter, startsBefore] as const,
-	// Todas as aulas, sem janela: a listagem ainda não aceita `starts_after` e `starts_before`
-	// (`TODO.md` 1.4). Quando aceitar, quem lista passa a usar `lessons`, com a janela na chave.
-	lessonsList: ["lessons", "list"] as const,
-	// O segmento fixo separa o detalhe da lista e da janela, que também têm a chave em texto.
+	// Prefixo das listas de aulas por janela de datas: é por ele que o detalhe procura a aula já
+	// carregada em qualquer janela.
+	lessonWindows: ["lessons", "window"] as const,
+	// A janela vai na chave: cada dia, semana ou intervalo pedido à API tem o próprio cache.
+	lessonsInWindow: ({ startsAfter, startsBefore }: UtcWindow) =>
+		["lessons", "window", startsAfter, startsBefore] as const,
+	// O segmento fixo separa o detalhe das janelas, que também têm a chave em texto.
 	lesson: (id: string) => ["lessons", "detail", id] as const,
 	// Prefixo de toda chave de atividade: é o que as mutações de atividade invalidam.
 	activitiesAll: ["activities"] as const,
