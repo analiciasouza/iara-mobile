@@ -77,13 +77,15 @@ iara-mobile/
 │   │   ├── _layout.tsx               # providers + auth gate
 │   │   ├── (auth)/
 │   │   │   ├── login.tsx
-│   │   │   ├── forgot-password.tsx   # mockado — sem endpoint
-│   │   │   ├── email-sent.tsx        # mockado — sem endpoint
-│   │   │   └── new-password.tsx      # mockado — sem endpoint
+│   │   │   ├── forgot-password.tsx   # pede o link de nova senha
+│   │   │   ├── email-sent.tsx        # reenvia o link
+│   │   │   └── new-password.tsx      # aberta pelo link do e-mail (uid + token)
 │   │   └── (app)/
 │   │       ├── _layout.tsx           # tabs — cinco abas
-│   │       ├── index.tsx             # Início (home)
-│   │       ├── enable-reminders.tsx  # permissão de notificações
+│   │       ├── (home)/               # pilha da aba Início
+│   │       │   ├── _layout.tsx
+│   │       │   ├── index.tsx         # Início (home)
+│   │       │   └── enable-reminders.tsx  # permissão de notificações
 │   │       ├── lesson-plans/
 │   │       │   ├── index.tsx
 │   │       │   ├── new.tsx           # conversa com a IARA
@@ -113,6 +115,8 @@ iara-mobile/
 │   │       └── profile/
 │   │           ├── index.tsx         # Meu Perfil e Histórico
 │   │           ├── settings.tsx      # Configurações, versão e "Sair"
+│   │           ├── change-password.tsx # Alterar Senha
+│   │           ├── edit-details.tsx  # Alterar Meus Dados (só o nome)
 │   │           └── about.tsx         # Sobre o Aplicativo
 │   │
 │   ├── api/
@@ -124,6 +128,9 @@ iara-mobile/
 │   │   ├── lesson-plans.ts
 │   │   ├── schedule.ts
 │   │   ├── wellbeing.ts
+│   │   ├── reports.ts                # resumo de "Atividade do dia"
+│   │   ├── notifications.ts          # lista do sino
+│   │   ├── password.ts               # recuperação e troca de senha
 │   │   └── push-devices.ts
 │   ├── auth/
 │   │   ├── auth-context.tsx
@@ -154,13 +161,12 @@ iara-mobile/
 │   │   ├── app-version.ts            # versão do app, da configuração do Expo
 │   │   ├── person-name.ts            # primeiro nome e iniciais
 │   │   ├── lesson-plan-progress.ts   # percentual do chip de status, fixo por status
-│   │   └── lessons.ts                # turma e sala, tema do card e total de aulas programadas
+│   │   ├── lessons.ts                # turma e sala, tema do card e total de aulas programadas
+│   │   └── settings-notice.ts        # aviso de sucesso de Configurações (parâmetro `notice`)
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
 │   │   ├── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
 │   │   ├── lesson-plans.ts           # turmas da conversa e chips de disciplina com contagem
-│   │   ├── home.ts                   # contadores de "Atividade do dia"
-│   │   ├── notifications.ts          # notificações do sino
-│   │   ├── profile.ts                # Histórico, "Alterar Senha" e "Alterar Meus Dados"
+│   │   ├── profile.ts                # Histórico: ordem, busca e tipo dos planos
 │   │   └── about.ts                  # nomes de "Sobre o Aplicativo"
 │   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
@@ -173,7 +179,7 @@ iara-mobile/
 └── package.json
 ```
 
-> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) eram proposta; `lessons/`, `activities/`, `profile/settings` e `profile/about` foram criados com esses nomes nas fases 6, 7 e 9 (13, 15 e 16 de outubro de 2026), e `enable-reminders` segue como proposta. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026. Na mesma data foram criadas as rotas de bem-estar: o detalhe passou de `wellbeing/[id].tsx` para `wellbeing/[id]/index.tsx`, e `video/[mediaId].tsx` e `pdf/[mediaId].tsx` são novas, por causa da decisão da §7.3. A árvore mostra só parte dos arquivos de `hooks/`, `lib/` e `mocks/`; o estado completo de `src/` está no `TODO.md` 5.4. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
+> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) eram proposta; `lessons/`, `activities/`, `profile/settings` e `profile/about` foram criados com esses nomes nas fases 6, 7 e 9 (13, 15 e 16 de outubro de 2026), e `enable-reminders` foi criada na Fase 10, em 22 de outubro de 2026, dentro do grupo `(home)/`, junto com o Início, que saiu de `(app)/index.tsx` (`TODO.md` 5.20); a URL `/enable-reminders` não mudou. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026, com dado de exemplo, e passaram a chamar a API na Fase 11, em 24 de outubro de 2026 (commit `5988fca`), quando também foram criadas `profile/change-password` e `profile/edit-details`, que o design não desenhou. Na mesma data foram criadas as rotas de bem-estar: o detalhe passou de `wellbeing/[id].tsx` para `wellbeing/[id]/index.tsx`, e `video/[mediaId].tsx` e `pdf/[mediaId].tsx` são novas, por causa da decisão da §7.3. A árvore mostra só parte dos arquivos de `hooks/`, `lib/` e `mocks/`; o estado completo de `src/` está no `TODO.md` 5.4. O que o design mostra e a API ainda não atende fica com dado de exemplo em `mocks/` até o backend entregar (ver `TODO.md` §1); desde 24 de outubro de 2026 nenhuma tela inteira é mockada.
 
 **`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
 
@@ -210,6 +216,8 @@ flowchart TB
     wbgD --> wbgP["wellbeing/[id]/pdf/[mediaId]<br/>preview + open PDF"]
     prf --> set["profile/settings"]
     set --> abt["profile/about"]
+    set --> pwd["profile/change-password"]
+    set --> det["profile/edit-details"]
 
     classDef t fill:#eef2ff,stroke:#4f46e5,color:#312e81
     class hom,pln,sch,wbg,prf t
@@ -516,7 +524,7 @@ Chave inline duplicada é cache que não invalida — e isso aparece como "criei
 >
 > | Chave | Valor | Uso |
 > |---|---|---|
-> | `me` | `["me"]` | Usuário logado (`GET /auth/me/`) |
+> | `me` | `["me"]` | Usuário logado (`GET /auth/me/`). "Alterar Meus Dados" grava nela a resposta do `PATCH /auth/me/` (`useUpdateCurrentUser`), sem nova busca |
 > | `lessonsAll` | `["lessons"]` | Prefixo de toda chave de aula. Desde o commit `f32e726`, criar e editar aula não invalidam mais por ele: a resposta vira o detalhe em cache, e só `lessonWindows` é invalidado |
 > | `lessonWindows` | `["lessons", "window"]` | Prefixo das listas de aulas por janela; é por ele que o detalhe procura a aula já carregada em qualquer janela |
 > | `lessonsInWindow(window)` | `["lessons", "window", startsAfter, startsBefore]` | Aulas de uma janela (`useLessonsInWindow`, §7.2): o dia de Minhas Aulas, a semana da Agenda, o dia do Início e as opções de "Vincular a uma aula". Desde 24 de outubro de 2026 (commit `86b3dde`), no lugar de `lessons(...)` e `lessonsList`, que saíram |
@@ -533,6 +541,9 @@ Chave inline duplicada é cache que não invalida — e isso aparece como "criei
 > | `wellbeingCategories` | `["wellbeing", "categories"]` | Categorias de bem-estar |
 > | `wellbeingModules` | `["wellbeing", "modules"]` | Módulos de bem-estar |
 > | `wellbeingModule(id)` | `["wellbeing", "modules", id]` | Detalhe do módulo |
+> | `dailySummaries` | `["reports", "daily-summary"]` | Prefixo dos resumos de "Atividade do dia". É invalidado, sem segurar a mutação, por `useCreateLessonPlan` e `useDeleteLessonPlan` (`src/api/lesson-plans.ts`; "Tentar novamente" não) e por `useCreateLesson`, `useUpdateLesson`, `useCreateActivity`, `useUpdateActivity` e `useDeleteActivity` (`src/api/schedule.ts`). Desde 24 de outubro de 2026 (commit `5988fca`) |
+> | `dailySummary(window)` | `["reports", "daily-summary", startsAfter, startsBefore]` | Resumo de uma janela (`useDailySummary`, `GET /reports/daily-summary/`); o Início pede a de hoje |
+> | `notifications` | `["notifications"]` | Lista do sino (`useNotifications`, `useInfiniteQuery` de `GET /notifications/`), uma busca só que acumula as páginas pedidas; buscada só com o sino aberto |
 >
 > As chaves de detalhe começam pelo prefixo da lista, para a invalidação da lista alcançar os dois.
 

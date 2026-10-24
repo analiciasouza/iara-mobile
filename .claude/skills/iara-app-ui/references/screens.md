@@ -14,8 +14,8 @@ Para cada tela: página do PDF, rota, o que entra, endpoints e o que é **mockad
 | Esqueceu a senha | `(auth)/forgot-password.tsx` | p. 4 |
 | E-mail enviado | `(auth)/email-sent.tsx` | p. 4 |
 | Nova senha | `(auth)/new-password.tsx` | p. 4 |
-| Início | `(app)/index.tsx` | p. 5 |
-| Ativar lembretes | `(app)/enable-reminders.tsx` | p. 5 |
+| Início | `(app)/(home)/index.tsx` | p. 5 |
+| Ativar lembretes | `(app)/(home)/enable-reminders.tsx` | p. 5 |
 | Planos de Aula | `(app)/lesson-plans/index.tsx` | p. 6 |
 | Criar Plano com IARA | `(app)/lesson-plans/new.tsx` | p. 6 |
 | Detalhe do plano | `(app)/lesson-plans/[id].tsx` | não desenhada ⚠️ |
@@ -34,6 +34,8 @@ Para cada tela: página do PDF, rota, o que entra, endpoints e o que é **mockad
 | Material em PDF | `(app)/wellbeing/[id]/pdf/[mediaId].tsx` | p. 10 |
 | Meu Perfil | `(app)/profile/index.tsx` | p. 11 |
 | Configurações | `(app)/profile/settings.tsx` | p. 11 |
+| Alterar Senha | `(app)/profile/change-password.tsx` | não desenhada ⚠️ |
+| Alterar Meus Dados | `(app)/profile/edit-details.tsx` | não desenhada ⚠️ |
 | Sobre o Aplicativo | `(app)/profile/about.tsx` | p. 11 |
 
 Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) não são rotas.
@@ -45,7 +47,12 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 - `POST /auth/token/` (`email`, `password`) → `GET /auth/me/` → segue a skill `auth-session`.
 - Credencial inválida: alerta no formulário. O app é do professor: usuário `ADMIN` é bloqueado no login (decisão da usuária em 10 de outubro de 2026), com os tokens descartados, `POST /auth/logout/` em melhor esforço e o alerta "Este aplicativo é para professores. Administradores devem acessar o gerenciador web."
 
-**Mockado:** "Esqueci minha senha" e as três telas seguintes, em `src/mocks/password-recovery.ts` (`TODO.md` 5.21). Não há endpoint de recuperação de senha (`architecture-core.md` §11.6: fora do MVP). Como nenhum e-mail chega, a tela E-mail enviado tem o botão provisório "Simular abertura do link (provisório)", fora do design, que leva a Nova senha; "Criar nova senha" com senha válida volta ao login com o aviso "Senha alterada. Entre com a nova senha.", sem mudar senha.
+**Recuperação de senha pela API real** desde a Fase 11, em 24 de outubro de 2026 (commit `5988fca`, `TODO.md` 1.1 e 5.21), sem sessão (`src/api/password.ts`):
+
+- "Enviar" e "Clique aqui para reenviar" → `POST /auth/password/reset/` (`email`), que responde sempre `204`; o reenvio mostra "Link reenviado. Confira sua caixa de entrada.".
+- Nova senha é aberta pelo link do e-mail, `iara://new-password?uid=&token=`. Sem `uid` ou `token`, volta para "Esqueceu a senha?" ⚠️. A seta de voltar, sem tela anterior, leva ao login (`useGoBack("/login")`).
+- "Criar nova senha" → `POST /auth/password/reset/confirm/` (`uid`, `token`, `new_password`) → login com o aviso "Senha alterada. Entre com a nova senha.". `details.new_password` vai para o campo; `details.token` (link inválido ou vencido) e outros campos, para o alerta do formulário (`TODO.md` 1.1).
+- Link aberto com a pessoa logada não chega a Nova senha: o grupo `(auth)` fica atrás de `Stack.Protected` (`TODO.md` 5.52).
 
 | Tela | Conteúdo |
 |---|---|
@@ -55,21 +62,23 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 2. Início (p. 5)
 
-**Implementado** na Fase 9, em 16 de outubro de 2026, em `(app)/index.tsx`, com as decisões da usuária dessa data (`TODO.md` 2.1 e 5.42). Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.45). As diferenças em relação ao PDF estão em `TODO.md` 5.44. Componentes em `components.md` (`HomeHeader` e Início e Perfil).
+**Implementado** na Fase 9, em 16 de outubro de 2026, hoje em `(app)/(home)/index.tsx`, com as decisões da usuária dessa data (`TODO.md` 2.1 e 5.42). Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.45). As diferenças em relação ao PDF estão em `TODO.md` 5.44. Componentes em `components.md` (`HomeHeader` e Início e Perfil).
 
 - Saudação "Olá, {primeiro nome}!" → `GET /auth/me/` (`name`, por `useCurrentUser`; `firstName` em `src/lib/person-name.ts`). Sem nome carregado, "Olá!". Sem o e-mail abaixo, por decisão da usuária. Se `GET /auth/me/` falhar, não há mensagem de erro (`TODO.md` 5.43).
 - Botão "Criar Plano com IARA" (`Button` primário, sem ícone ⚠️) → `lesson-plans/new`.
 - "Planos recentes": 3 itens (`RecentLessonPlanItem`), com título e "disciplina • turma", da primeira página de `GET /lesson-plans/`, na ordem da API (`useLessonPlans`); tocar abre `lesson-plans/[id]`. Vazio: o mesmo texto de Planos de Aula.
 - "Cuide-se": fileira horizontal de `WellbeingCard`, cada um com 62% da largura da tela (medida aproximada ⚠️) → `GET /wellbeing/modules/` e `GET /wellbeing/categories/` (só categorias ativas na etiqueta); tocar abre `wellbeing/[id]`.
-- "Atividade do dia": três contadores (`CounterTile`), "Planos", "Aulas" e "Atividades", por decisão da usuária (`TODO.md` 2.1). Contam os planos criados hoje (`useAllLessonPlans`), as aulas de hoje sem as canceladas (`useLessonsInWindow`) e as atividades de hoje (`useActivities`). Ficam inteiros dentro do cabeçalho verde, não sobre a curva ⚠️.
+- "Atividade do dia": três contadores (`CounterTile`), "Planos", "Aulas" e "Atividades", por decisão da usuária (`TODO.md` 2.1). Os números vêm de `GET /reports/daily-summary/?starts_after=&starts_before=` com a janela de hoje (`useDailySummary`, chave `dailySummary(window)`), desde a Fase 11, commit `5988fca` (`TODO.md` 1.2): planos criados hoje, aulas de hoje sem as canceladas e atividades de hoje, contados pelo backend. Ficam inteiros dentro do cabeçalho verde, não sobre a curva ⚠️.
+- Avatar: a foto de `GET /auth/me/` (`photo`); sem foto ou se ela não carregar, as iniciais (`TODO.md` 1.1).
+- Sino → `NotificationsModal` com `GET /notifications/`, buscado só ao abrir, uma página por vez (`useNotifications`, `useInfiniteQuery`, chave `notifications`; `TODO.md` 1.2). Cada item: título, mensagem e horário ("Hoje, 10:30" ou "13/09/2026, 18:00"), sem ícone por tipo. Estados: carregando, erro com nova tentativa, sem conexão e vazio ("Nenhuma notificação no momento."). A lista aberta não foi desenhada ⚠️ (`TODO.md` 5.52).
 - Estados: cada bloco tem carregando e erro próprios (`QueryStateView` com `showOfflineNotice={false}`), e um `OfflineNotice` só aparece acima de todos quando algum bloco vem do cache sem conexão. Sem puxar para atualizar.
 
-**Mockado** (`TODO.md` 5.42): os três números dos contadores, calculados no app sem endpoint (`mockedDailyActivityCounts` em `src/mocks/home.ts`, `TODO.md` 1.2); o sino, que abre o `NotificationsModal` com três notificações fixas, sem rede (`useNotifications` em `src/mocks/notifications.ts`, `TODO.md` 1.2; a lista aberta não foi desenhada ⚠️); a foto do usuário, trocada pelo `Avatar` com as iniciais (`src/components/ui/avatar.tsx`, `TODO.md` 1.1).
+**Sem mock** desde a Fase 11, em 24 de outubro de 2026 (commit `5988fca`, `TODO.md` 5.42): `src/mocks/home.ts` e `src/mocks/notifications.ts` foram removidos.
 
 **Ativar lembretes** — "Ative os lembretes de atividades do IARA"; três benefícios (lembretes pontuais, avisos prévios de planejamento, respeito ao seu descanso); "Permitir Notificações"; "Agora Não (Lembrar mais tarde)".
 
 - "Permitir Notificações" → permissão do sistema → `POST /notifications/devices/` (`expo_token`, `platform`). Seguir a skill `push-notifications`.
-- ⚠️ Quando a tela aparece e quando volta a aparecer depois de "Agora Não".
+- Aparece ao entrar no Início, com sessão ativa, só enquanto a permissão nunca foi pedida; depois de "Agora Não", volta 7 dias depois (`REMINDERS_SNOOZE_DAYS`, decisão da usuária em 22 de outubro de 2026, `TODO.md` 2.11).
 
 ## 3. Planos de Aula (p. 6)
 
@@ -242,14 +251,27 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 - "Ver" abre `lesson-plans/[id]`. Excluir, mantido por decisão da usuária, abre o `LessonPlanDeleteModal` → `DELETE /lesson-plans/{id}/` (`useLessonPlanDeletion`), com o retorno em `FormAlert`. Sem conexão, a lixeira e a confirmação ficam desabilitadas (`useCanWrite`).
 - Vazio: "Seu histórico ainda está vazio. Os planos de aula que você criar aparecem aqui." e, com busca, "Nenhum item do histórico com esse título." (textos do app).
 
-**Mockado** (`src/mocks/profile.ts`, `TODO.md` 1.1 e 5.42): a lista do Histórico, que é a de planos de aula, com a ordenação, a busca e o tipo feitos no app (`mockedProfileHistory` e `MOCKED_HISTORY_ITEM_TYPE`); a foto, trocada pelas iniciais (`Avatar`).
+**No app, sem endpoint** (`src/mocks/profile.ts`, `TODO.md` 1.1 e 5.42): a lista do Histórico é a de planos de aula, com a ordenação, a busca e o tipo feitos no app (`mockedProfileHistory` e `MOCKED_HISTORY_ITEM_TYPE`), por decisão da usuária; não é mais mock de API ausente. O `Avatar` mostra a foto de `GET /auth/me/` desde a Fase 11 (commit `5988fca`).
 
 **Configurações** (`profile/settings.tsx`) — grupo "Configurações", com "Alterar Senha" e "Alterar Meus Dados"; grupo "Informações", com "Sobre o Aplicativo" e "Versão"; botão "Sair". As linhas são `SettingsRow`.
 
 - "Versão": `appVersion()` de `src/lib/app-version.ts`, que lê `Constants.expoConfig?.version` (`version` do `app.json`) e mostra "Não informada" quando vem vazia.
 - "Sair" (`Button` `destructive-outline`): abre a confirmação "Deseja sair da sua conta?", com "Sair" e "Cancelar" (não desenhada ⚠️), e chama o `signOut` do `auth-context`, conforme a skill `auth-session`. Vale também sem rede: o aviso ao backend é de melhor esforço e a sessão é apagada do aparelho. Se a limpeza no aparelho falhar: "Não foi possível sair da conta neste aparelho. Tente novamente.". O desregistro do aparelho do push segue como `TODO` da Fase 10 em `src/auth/auth-context.tsx`.
 
-**Mockado** (`src/mocks/profile.ts`, `TODO.md` 1.1): "Alterar Senha" e "Alterar Meus Dados" só abrem o aviso "Em breve" / "Esta função ainda não está disponível.", com "Entendi", sem chamar a rede. Dependem de endpoint no backend.
+- "Alterar Senha" e "Alterar Meus Dados" abrem as telas abaixo (Fase 11, commit `5988fca`); o aviso "Em breve" saiu. Depois de salvar, elas voltam a Configurações com `router.dismissTo` e o parâmetro `notice` (`src/lib/settings-notice.ts`), e a tela mostra em `FormAlert` `success` "Senha alterada." ou "Seus dados foram atualizados.", até a pessoa sair dela ⚠️ (`TODO.md` 5.52).
+
+**Alterar Senha** (`profile/change-password.tsx`) ⚠️ — tela **não desenhada**, no visual dos formulários do app: cabeçalho "Alterar Senha" com seta (sem tela anterior, Configurações); campos "Senha atual", "Nova senha" e "Confirmar nova senha", os três `PasswordField`, com olho; `PasswordRuleChecklist` abaixo de "Nova senha"; botão "Salvar alterações".
+
+- `POST /auth/password/` (`current_password`, `new_password`) → `204` (`useChangePassword`). `details.current_password` e `details.new_password` vão para os campos; outros campos e demais erros, para o `FormAlert` (`TODO.md` 1.1).
+- Validação no app: "Informe a senha atual", `newPasswordSchema` (`src/lib/form-schemas.ts`, a mesma de Nova senha), "Confirme a nova senha" e as senhas iguais.
+- Sem conexão: `OfflineNotice` no topo e "Salvar alterações" desabilitado, com os campos editáveis (`useCanWrite`).
+
+**Alterar Meus Dados** (`profile/edit-details.tsx`) ⚠️ — tela **não desenhada**, só com o nome, por decisão da usuária em 24 de outubro de 2026: cabeçalho "Alterar Meus Dados" com seta (sem tela anterior, Configurações); campo "Nome", preenchido com o nome de `GET /auth/me/`; botão "Salvar alterações".
+
+- `PATCH /auth/me/` em JSON com `{ name }` (`useUpdateCurrentUser`); a resposta vira o usuário em cache (`me`), sem nova busca. `details.name` vai para o campo; o resto, para o `FormAlert`.
+- Validação no app: "Informe seu nome" (nome vazio ou só com espaços).
+- Estados: carregando ("Carregando seus dados") e erro com nova tentativa enquanto o usuário não está em cache; sem conexão, `OfflineNotice` no topo e "Salvar alterações" desabilitado (`useCanWrite`).
+- A troca da foto ficou fora: exige escolher a imagem no aparelho, e `expo-image-picker` não foi aprovado (`TODO.md` 1.1).
 
 **Sobre o Aplicativo** (`profile/about.tsx`) — conteúdo estático: "Desenvolvido por:" com "CESMAC/CITEC" em texto (não há arquivo do logotipo do CESMAC ⚠️) e os grupos "Professores e Pesquisadores envolvidos:", "Desenvolvedores responsáveis:" (com a correção da p. 17), "Designers:" e "Colaboração:", este vazio, como no PDF.
 
