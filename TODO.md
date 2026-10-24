@@ -199,6 +199,7 @@ Corrigidos no `iara-web` na branch `fix/push-device-schema-and-reminder-payload`
   - **Componentes:** o `CurvedHeader` sem `title` deixou de montar um cabeçalho vazio para o leitor de tela.
   - **Documentação desatualizada:** `architecture-mobile.md` (§2, árvore com `(home)/`; §10; §14, checklist do plugin e do registro de push) e `.claude/skills/iara-app-ui/references/screens.md` (rota `(app)/(home)/enable-reminders.tsx` e decisão da 2.11) ainda não foram atualizados.
 - [ ] 5.47 Regenerar `src/api/types.gen.ts`. Em 22 de outubro de 2026, o schema do `iara-web` (`develop` mais a branch do 1.8) foi gerado com `manage.py spectacular` e convertido num arquivo à parte, sem tocar no do app: o diff tem 877 linhas, porque traz todas as entregas de 21 de outubro (seção 1), e o `tsc` acusa 30 erros. A maioria vem do envelope de erro, que agora é a resposta `default` de toda operação, o que torna união o tipo de retorno do `client.ts` (em `src/api/auth.ts`, `lesson-plans.ts`, `schedule.ts`, `wellbeing.ts` e `push-devices.ts`); os demais são `starts_after` e `starts_before` obrigatórios em `fetchLessons`, `content` estruturado (`PlanContent`) no mock de planos e `reminder_enabled` nas fixtures de atividade. O arquivo do app foi restaurado. Fazer como tarefa própria, antes de trocar os mocks da seção 1; libera o 1.8.
+- [ ] 5.48 Credenciais do FCM para o push no Android. Preparado em 24 de outubro de 2026: `app.config.ts` aponta `android.googleServicesFile` para a variável de ambiente `GOOGLE_SERVICES_JSON` do EAS (tipo arquivo) ou, localmente, para `./google-services.json`; o `.gitignore` cobre `google-services.json` e `GoogleService-Info.plist`; `eas.json` liga o perfil `development` ao ambiente `development` e o `preview` ao `preview`. Projeto Firebase `iara-mobile` criado, com o app Android `br.edu.cesmac.iara`. A variável `GOOGLE_SERVICES_JSON` foi criada no EAS (`development` e `preview`, sensível) em 24 de outubro de 2026. A chave de conta de serviço (FCM V1) foi enviada pelo expo.dev em 24 de outubro de 2026. Falta: confirmar que a conta dona sobrevive à entrega; gerar um development build novo. Sem isso, `getExpoPushTokenAsync` falha no Android e o aparelho não é registrado.
 
 ## 6. Fases de implementação do app
 
@@ -222,8 +223,8 @@ Plano de 6 de outubro de 2026. Item sem `[x]` é **planejado**, ainda não imple
 | 6 | Aulas | Implementada em 13 de outubro de 2026; PR #10 mesclado na `develop` (`eec94bf`); falta conferir em aparelho e contra o backend |
 | 7 | Atividades | Implementada em 15 de outubro de 2026; PR #11 mesclado na `develop` (`67ed726`); falta conferir em aparelho e contra o backend |
 | 8 | Agenda e leitura offline | Implementada em 15 de outubro de 2026; PR #12 mesclado na `develop` (`1361250`); falta conferir em aparelho e contra o backend |
-| 9 | Início e Perfil | Implementada em 16 de outubro de 2026, na branch `feat/phase-9-home-profile`, sem commit; falta conferir em aparelho e contra o backend |
-| 10 | Notificações push | Não iniciada |
+| 9 | Início e Perfil | Implementada em 16 de outubro de 2026; PR #13 mesclado na `develop` (`56b76bc`); falta conferir em aparelho e contra o backend |
+| 10 | Notificações push | Implementada em 22 de outubro de 2026, na branch `feat/phase-10-push-notifications`; credenciais do FCM configuradas em 24 de outubro de 2026 (5.48); falta conferir em aparelho Android, adiado por decisão da usuária para depois da Fase 11, e o 1.8 no backend |
 | 11 | Fechamento e entrega | Não iniciada |
 
 ### Fase 1 — Base técnica e primeiro build
