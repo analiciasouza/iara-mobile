@@ -3,7 +3,8 @@ import Play from "lucide-react-native/icons/play";
 import { Text, View } from "react-native";
 
 import type { WellbeingMedia } from "@/api/wellbeing";
-import { mockedVideoDurationLabel } from "@/mocks/wellbeing-media";
+import { useVideoDuration } from "@/hooks/use-video-duration";
+import { videoDurationLabel } from "@/lib/video-duration";
 
 import { MediaRow } from "./media-row";
 import { WellbeingCover } from "./wellbeing-cover";
@@ -16,15 +17,38 @@ type WellbeingAttachmentListProps = {
 };
 
 const PDF_ROW_LABEL = "Material de apoio – PDF";
+const VIDEO_ROW_LABEL = "Vídeo";
 
-function videoRowLabel(video: WellbeingMedia): string {
-	return `Vídeo – ${mockedVideoDurationLabel(video)}`;
+// "Vídeo – 5 min" depois que a duração é lida do arquivo; até lá, ou se ela não vier, só "Vídeo".
+function videoRowLabel(durationSeconds: number | null): string {
+	return durationSeconds === null
+		? VIDEO_ROW_LABEL
+		: `${VIDEO_ROW_LABEL} – ${videoDurationLabel(durationSeconds)}`;
 }
 
 // A legenda é opcional no backend. Quando existe, entra no nome lido pelo leitor de tela, que é
 // o que distingue dois vídeos (ou dois PDFs) do mesmo módulo.
 function spokenLabel(rowLabel: string, { caption }: WellbeingMedia): string {
 	return caption ? `${rowLabel}: ${caption}` : rowLabel;
+}
+
+type VideoRowProps = {
+	video: WellbeingMedia;
+	onPress: (video: WellbeingMedia) => void;
+};
+
+// Um componente por vídeo: cada linha tem o próprio player, que lê a duração e sai com a linha.
+function VideoRow({ video, onPress }: VideoRowProps) {
+	const label = videoRowLabel(useVideoDuration(video.file));
+
+	return (
+		<MediaRow
+			icon={Play}
+			label={label}
+			accessibilityLabel={spokenLabel(label, video)}
+			onPress={() => onPress(video)}
+		/>
+	);
 }
 
 // TODO: o design só mostra um vídeo e um PDF. Imagem além da capa não foi desenhada: aparece
@@ -40,13 +64,7 @@ export function WellbeingAttachmentList({
 			{attachments.map((media) => {
 				if (media.kind === "VIDEO") {
 					return (
-						<MediaRow
-							key={media.id}
-							icon={Play}
-							label={videoRowLabel(media)}
-							accessibilityLabel={spokenLabel(videoRowLabel(media), media)}
-							onPress={() => onVideoPress(media)}
-						/>
+						<VideoRow key={media.id} video={media} onPress={onVideoPress} />
 					);
 				}
 

@@ -22,8 +22,8 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
-	createdVideoPlayers,
-	currentVideoPlayer,
+	currentPlaybackVideoPlayer,
+	playbackVideoPlayers,
 	resetVideoPlayers,
 } from "@/test-support/video-player-mock";
 import {
@@ -85,7 +85,7 @@ describe("wellbeing video screen", () => {
 		expect(
 			await screen.findByRole("progressbar", { name: "Carregando vídeo" }),
 		).toBeOnTheScreen();
-		expect(createdVideoPlayers()).toHaveLength(0);
+		expect(playbackVideoPlayers()).toHaveLength(0);
 
 		await act(async () => moduleGate.resolve({ status: 200, body: BREATHE }));
 
@@ -110,7 +110,7 @@ describe("wellbeing video screen", () => {
 	it("shows the player with the video of the API, then the title and the instruction", async () => {
 		await openLoadedVideo();
 
-		expect(currentVideoPlayer().source).toBe(VIDEO.file);
+		expect(currentPlaybackVideoPlayer().source).toBe(VIDEO.file);
 		expect(screen.getByRole("button", { name: PLAY })).toBeOnTheScreen();
 		expect(
 			screen.getByRole("progressbar", { name: "Progresso do vídeo" }),
@@ -126,7 +126,7 @@ describe("wellbeing video screen", () => {
 
 		await fireEvent.press(screen.getByRole("button", { name: PLAY }));
 
-		expect(currentVideoPlayer().play).toHaveBeenCalledTimes(1);
+		expect(currentPlaybackVideoPlayer().play).toHaveBeenCalledTimes(1);
 		expect(
 			screen.getByRole("button", { name: "Pausar vídeo" }),
 		).toBeOnTheScreen();
@@ -148,7 +148,7 @@ describe("wellbeing video screen", () => {
 		await openLoadedVideo();
 
 		await act(async () =>
-			currentVideoPlayer().emit("statusChange", { status: "error" }),
+			currentPlaybackVideoPlayer().emit("statusChange", { status: "error" }),
 		);
 
 		expect(screen.getByRole("alert")).toHaveTextContent(VIDEO_ERROR_MESSAGE);
@@ -185,7 +185,7 @@ describe("wellbeing video screen", () => {
 			expect(
 				await screen.findByText(VIDEO_NOT_FOUND_MESSAGE),
 			).toBeOnTheScreen();
-			expect(createdVideoPlayers()).toHaveLength(0);
+			expect(playbackVideoPlayers()).toHaveLength(0);
 		});
 
 		it("does not play a PDF as a video", async () => {
@@ -194,7 +194,7 @@ describe("wellbeing video screen", () => {
 			expect(
 				await screen.findByText(VIDEO_NOT_FOUND_MESSAGE),
 			).toBeOnTheScreen();
-			expect(createdVideoPlayers()).toHaveLength(0);
+			expect(playbackVideoPlayers()).toHaveLength(0);
 		});
 	});
 
@@ -209,7 +209,7 @@ describe("wellbeing video screen", () => {
 			expect(await screen.findByRole("alert")).toHaveTextContent(
 				"Conteúdo não encontrado.",
 			);
-			expect(createdVideoPlayers()).toHaveLength(0);
+			expect(playbackVideoPlayers()).toHaveLength(0);
 		});
 	});
 
@@ -231,7 +231,7 @@ describe("wellbeing video screen", () => {
 			expect(screen.getByText(VIDEO_OFFLINE_MESSAGE)).toBeOnTheScreen();
 			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
 			expect(screen.queryByRole("button", { name: PLAY })).toBeNull();
-			expect(createdVideoPlayers()).toHaveLength(0);
+			expect(playbackVideoPlayers()).toHaveLength(0);
 			expect(screen.getByText(VIDEO.caption)).toBeOnTheScreen();
 		});
 

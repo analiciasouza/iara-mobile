@@ -21,6 +21,10 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
+	loadVideoDuration,
+	resetVideoPlayers,
+} from "@/test-support/video-player-mock";
+import {
 	BODY_AND_MIND,
 	BREATHE,
 	COVER_IMAGE,
@@ -39,6 +43,8 @@ const APP_DIRECTORY = "./src/app";
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 const IMAGE_TEST_ID = "expo-image";
 const VIDEO_ROW = `Vídeo – 5 min: ${VIDEO.caption}`;
+const VIDEO_ROW_WITHOUT_DURATION = `Vídeo: ${VIDEO.caption}`;
+const FIVE_MINUTES = 300;
 const PDF_ROW = `Material de apoio – PDF: ${PDF.caption}`;
 const NOT_FOUND_MESSAGE = "Este conteúdo não está mais disponível.";
 
@@ -72,6 +78,7 @@ describe("wellbeing detail screen", () => {
 	beforeEach(async () => {
 		api = installFakeApi();
 		serveWellbeing(api);
+		resetVideoPlayers();
 		await saveTokenPair(TOKEN_PAIR);
 	});
 
@@ -123,8 +130,18 @@ describe("wellbeing detail screen", () => {
 			]);
 		});
 
+		it("shows the video row without the duration until the video loads", async () => {
+			await openLoadedModule();
+
+			expect(
+				screen.getByRole("link", { name: VIDEO_ROW_WITHOUT_DURATION }),
+			).toBeOnTheScreen();
+			expect(screen.getByText("Vídeo")).toBeOnTheScreen();
+		});
+
 		it("lists the video, the PDF and the other images, without repeating the cover", async () => {
 			await openLoadedModule();
+			await act(async () => loadVideoDuration(VIDEO.file, FIVE_MINUTES));
 
 			expect(screen.getByRole("link", { name: VIDEO_ROW })).toBeOnTheScreen();
 			expect(screen.getByRole("link", { name: PDF_ROW })).toBeOnTheScreen();
@@ -266,7 +283,10 @@ describe("wellbeing detail screen", () => {
 			await openLoadedModule();
 
 			expect(screen.getByText(BREATHE.body)).toBeOnTheScreen();
-			expect(screen.getByRole("link", { name: VIDEO_ROW })).toBeOnTheScreen();
+			// Sem rede o vídeo não carrega: a linha fica sem a duração, e continua abrindo o vídeo.
+			expect(
+				screen.getByRole("link", { name: VIDEO_ROW_WITHOUT_DURATION }),
+			).toBeOnTheScreen();
 		});
 	});
 
@@ -286,7 +306,9 @@ describe("wellbeing detail screen", () => {
 		it("opens the video screen from the video row", async () => {
 			const { router } = await openLoadedModule();
 
-			await fireEvent.press(screen.getByRole("link", { name: VIDEO_ROW }));
+			await fireEvent.press(
+				screen.getByRole("link", { name: VIDEO_ROW_WITHOUT_DURATION }),
+			);
 
 			expect(router.getPathname()).toBe(
 				`/wellbeing/${BREATHE.id}/video/${VIDEO.id}`,

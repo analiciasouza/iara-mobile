@@ -3,6 +3,8 @@ import { Pressable, Text, View } from "react-native";
 
 import { Chip } from "@/components/ui/chip";
 import { Colors, Sizes } from "@/constants/theme";
+import { useVideoDuration } from "@/hooks/use-video-duration";
+import { videoDurationLabel } from "@/lib/video-duration";
 
 import { WellbeingCover } from "./wellbeing-cover";
 
@@ -10,13 +12,15 @@ type FeaturedWellbeingCardProps = {
 	title: string;
 	// `null` quando a categoria do módulo não está entre as exibidas.
 	categoryName: string | null;
-	// Duração do vídeo do módulo; `null` quando ele não tem vídeo (some também o botão de play).
-	videoDurationLabel: string | null;
+	// Vídeo do módulo; `null` quando ele não tem vídeo (some também o botão de play).
+	videoUrl: string | null;
 	imageUrl: string | null;
 	onPress: () => void;
 };
 
 export const FEATURED_LABEL = "Conteúdo em destaque";
+// O círculo do play é só desenho (o card inteiro é o link): o teste o acha por este id.
+const PLAY_ICON_TEST_ID = "featured-play";
 
 // TODO: o design põe o texto direto sobre a foto. A película `scrim` entre os dois é do app,
 // para o texto claro continuar legível sobre qualquer imagem; o círculo do play usa `accent`
@@ -25,11 +29,17 @@ export const FEATURED_LABEL = "Conteúdo em destaque";
 export function FeaturedWellbeingCard({
 	title,
 	categoryName,
-	videoDurationLabel,
+	videoUrl,
 	imageUrl,
 	onPress,
 }: FeaturedWellbeingCardProps) {
-	const spokenParts = [FEATURED_LABEL, title, videoDurationLabel, categoryName];
+	// A duração é lida do arquivo e só aparece depois de conhecida. O design traz depois dela o
+	// tipo do conteúdo ("– meditação"); por decisão da usuária, a linha mostra só a duração, e a
+	// categoria fica no chip.
+	const durationSeconds = useVideoDuration(videoUrl);
+	const durationLabel =
+		durationSeconds === null ? null : videoDurationLabel(durationSeconds);
+	const spokenParts = [FEATURED_LABEL, title, durationLabel, categoryName];
 
 	return (
 		<Pressable
@@ -44,15 +54,18 @@ export function FeaturedWellbeingCard({
 						<Text className="font-sans-semibold text-on-primary text-title">
 							{title}
 						</Text>
-						{videoDurationLabel ? (
+						{durationLabel ? (
 							<Text className="font-sans text-caption text-on-primary">
-								{videoDurationLabel}
+								{durationLabel}
 							</Text>
 						) : null}
 						{categoryName ? <Chip variant="tag" label={categoryName} /> : null}
 					</View>
-					{videoDurationLabel ? (
-						<View className="size-touch items-center justify-center self-center rounded-full bg-accent">
+					{videoUrl ? (
+						<View
+							testID={PLAY_ICON_TEST_ID}
+							className="size-touch items-center justify-center self-center rounded-full bg-accent"
+						>
 							<Play size={Sizes.icon} color={Colors["on-primary"]} />
 						</View>
 					) : null}

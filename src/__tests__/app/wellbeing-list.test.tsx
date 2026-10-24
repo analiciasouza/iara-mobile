@@ -22,6 +22,11 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
+	createdVideoPlayers,
+	loadVideoDuration,
+	resetVideoPlayers,
+} from "@/test-support/video-player-mock";
+import {
 	BALANCE,
 	BODY_AND_MIND,
 	BREATHE,
@@ -31,6 +36,7 @@ import {
 	pagePath,
 	SLEEP_WELL,
 	serveWellbeing,
+	VIDEO,
 } from "@/test-support/wellbeing-fixtures";
 
 const APP_DIRECTORY = "./src/app";
@@ -42,6 +48,9 @@ const NO_MODULES_MESSAGE =
 const NO_MODULES_IN_CATEGORY_MESSAGE = "Nenhum conteúdo nesta categoria.";
 const FORBIDDEN_MESSAGE = "Você não tem acesso aos conteúdos de bem-estar.";
 const FEATURED_BREATHE = "Conteúdo em destaque, Respire, 5 min, Saúde mental";
+const FEATURED_BREATHE_WITHOUT_DURATION =
+	"Conteúdo em destaque, Respire, Saúde mental";
+const FIVE_MINUTES = 300;
 const LIST_TEST_ID = "wellbeing-list";
 
 const EMPTY_CATEGORY = {
@@ -63,6 +72,10 @@ async function openLoadedWellbeing() {
 	const opened = await openWellbeing();
 	await screen.findByText(PHRASE);
 	return opened;
+}
+
+async function loadFeaturedVideo() {
+	await act(async () => loadVideoDuration(VIDEO.file, FIVE_MINUTES));
 }
 
 function filterChip(name: string) {
@@ -87,6 +100,7 @@ describe("wellbeing list screen", () => {
 	beforeEach(async () => {
 		api = installFakeApi();
 		serveWellbeing(api);
+		resetVideoPlayers();
 		await saveTokenPair(TOKEN_PAIR);
 	});
 
@@ -157,10 +171,47 @@ describe("wellbeing list screen", () => {
 
 		it("features the first module of the API, with its video duration and category", async () => {
 			await openLoadedWellbeing();
+			await loadFeaturedVideo();
 
 			expect(
 				screen.getByRole("link", { name: FEATURED_BREATHE }),
 			).toBeOnTheScreen();
+			expect(screen.getByText("5 min")).toBeOnTheScreen();
+			expect(screen.queryByText(/meditação|–/)).toBeNull();
+		});
+
+		it("features the module without the duration until its video loads", async () => {
+			await openLoadedWellbeing();
+
+			expect(
+				screen.getByRole("link", { name: FEATURED_BREATHE_WITHOUT_DURATION }),
+			).toBeOnTheScreen();
+			expect(screen.queryByText("5 min")).toBeNull();
+		});
+
+		it("features the module without the duration when its video does not load", async () => {
+			await openLoadedWellbeing();
+
+			await act(async () => {
+				for (const player of createdVideoPlayers()) {
+					player.emit("statusChange", { status: "error" });
+				}
+			});
+
+			expect(
+				screen.getByRole("link", { name: FEATURED_BREATHE_WITHOUT_DURATION }),
+			).toBeOnTheScreen();
+		});
+
+		it("reads the duration only of the featured video, without playing it", async () => {
+			await openLoadedWellbeing();
+
+			const players = createdVideoPlayers().filter(
+				(player) => player.source !== null,
+			);
+			expect(players.map((player) => player.source)).toEqual([VIDEO.file]);
+			expect(players[0].muted).toBe(true);
+			expect(players[0].play).not.toHaveBeenCalled();
 		});
 
 		it("lists the other modules as cards, without repeating the featured one", async () => {
@@ -592,6 +643,7 @@ describe("wellbeing list screen", () => {
 	describe("navigation", () => {
 		it("opens the detail of the featured module, keeping the Bem-Estar tab selected", async () => {
 			const { router } = await openLoadedWellbeing();
+			await loadFeaturedVideo();
 
 			await fireEvent.press(
 				screen.getByRole("link", { name: FEATURED_BREATHE }),

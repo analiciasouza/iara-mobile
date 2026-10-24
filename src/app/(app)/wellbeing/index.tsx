@@ -23,7 +23,6 @@ import {
 	withoutOfflinePlaceholder,
 } from "@/hooks/use-query-screen-state";
 import { coverImageOf, firstMediaOfKind } from "@/lib/wellbeing-media";
-import { mockedVideoDurationLabel } from "@/mocks/wellbeing-media";
 
 const WELLBEING_LIST_TEST_ID = "wellbeing-list";
 
@@ -32,11 +31,6 @@ const ALL_CATEGORIES_LABEL = "Todos";
 const NO_MODULES_MESSAGE =
 	"Nenhum conteúdo de bem-estar disponível no momento.";
 const NO_MODULES_IN_CATEGORY_MESSAGE = "Nenhum conteúdo nesta categoria.";
-
-function featuredVideoDurationLabel(module: WellbeingModule): string | null {
-	const video = firstMediaOfKind(module, "VIDEO");
-	return video ? mockedVideoDurationLabel(video) : null;
-}
 
 export default function WellbeingScreen() {
 	const router = useRouter();
@@ -172,9 +166,10 @@ export default function WellbeingScreen() {
 											categoryNameById.get(visibleFeaturedModule.category) ??
 											null
 										}
-										videoDurationLabel={featuredVideoDurationLabel(
-											visibleFeaturedModule,
-										)}
+										videoUrl={
+											firstMediaOfKind(visibleFeaturedModule, "VIDEO")?.file ??
+											null
+										}
 										imageUrl={coverImageOf(visibleFeaturedModule)?.file ?? null}
 										onPress={() => openModule(visibleFeaturedModule)}
 									/>

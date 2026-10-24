@@ -3,7 +3,10 @@ import { useVideoPlayer } from "expo-video";
 
 import {
 	createdVideoPlayers,
+	currentPlaybackVideoPlayer,
 	currentVideoPlayer,
+	loadVideoDuration,
+	playbackVideoPlayers,
 	resetVideoPlayers,
 } from "./video-player-mock";
 
@@ -63,5 +66,35 @@ describe("video player mock", () => {
 		expect(onMuted).toHaveBeenCalledTimes(1);
 		expect(player.listenerCount("mutedChange")).toBe(0);
 		expect(player.listenerCount("playToEnd")).toBe(0);
+	});
+
+	it("loads the duration in every player of the file, and only in those", async () => {
+		await render(<PlayerHost source="first.mp4" />);
+		await render(<PlayerHost source="second.mp4" />);
+		const [first, second] = createdVideoPlayers();
+		const onLoad = jest.fn();
+		first.addListener("sourceLoad", onLoad);
+
+		loadVideoDuration("first.mp4", 300);
+
+		expect(first.duration).toBe(300);
+		expect(onLoad).toHaveBeenCalledWith({ duration: 300 });
+		expect(second.duration).toBe(0);
+	});
+
+	it("tells the players that play apart from the ones that only read the duration", async () => {
+		await render(<PlayerHost source="first.mp4" />);
+		expect(playbackVideoPlayers()).toHaveLength(0);
+		expect(() => currentPlaybackVideoPlayer()).toThrow(
+			"no playback video player was created",
+		);
+		await render(<PlayerHost source="second.mp4" />);
+		currentVideoPlayer().timeUpdateEventInterval = 0.5;
+		await render(<PlayerHost source="third.mp4" />);
+
+		expect(playbackVideoPlayers().map((player) => player.source)).toEqual([
+			"second.mp4",
+		]);
+		expect(currentPlaybackVideoPlayer().source).toBe("second.mp4");
 	});
 });

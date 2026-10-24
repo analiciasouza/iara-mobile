@@ -12,7 +12,8 @@ type MockVideoPlayerEvent =
 	| "playToEnd";
 
 export type MockVideoPlayer = {
-	source: string;
+	// `null` no player criado sem vídeo.
+	source: string | null;
 	status: string;
 	playing: boolean;
 	muted: boolean;
@@ -53,4 +54,36 @@ export function currentVideoPlayer(): MockVideoPlayer {
 /** Esquece os players dos testes anteriores. */
 export function resetVideoPlayers(): void {
 	createdVideoPlayers().length = 0;
+}
+
+/**
+ * Faz cada player que o app criou para o arquivo avisar que carregou, com a duração dada: é o
+ * que o aparelho faz quando o vídeo abre. O teste chama dentro de `act`.
+ */
+export function loadVideoDuration(sourceUrl: string, seconds: number): void {
+	for (const player of createdVideoPlayers()) {
+		if (player.source === sourceUrl) {
+			player.duration = seconds;
+			player.emit("sourceLoad", { duration: seconds });
+		}
+	}
+}
+
+/**
+ * Players que tocam o vídeo na tela, sem os que só leem a duração: só o player com controles
+ * pede o aviso do tempo atual (`timeUpdateEventInterval`), que move a barra de progresso.
+ */
+export function playbackVideoPlayers(): MockVideoPlayer[] {
+	return createdVideoPlayers().filter(
+		(player) => player.timeUpdateEventInterval > 0,
+	);
+}
+
+/** O player com controles da tela aberta: o último que o app criou para tocar. */
+export function currentPlaybackVideoPlayer(): MockVideoPlayer {
+	const player = playbackVideoPlayers().at(-1);
+	if (!player) {
+		throw new Error("no playback video player was created");
+	}
+	return player;
 }
