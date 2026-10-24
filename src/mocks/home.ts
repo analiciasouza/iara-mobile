@@ -5,8 +5,7 @@
 import type { LessonPlan } from "@/api/lesson-plans";
 import type { Activity, Lesson } from "@/api/schedule";
 import { isSameLocalDay, toLocal } from "@/lib/dates";
-
-import { mockedScheduledLessonCount } from "./lessons";
+import { scheduledLessonCount } from "@/lib/lessons";
 
 export type DailyActivityCounts = {
 	plans: number;
@@ -35,7 +34,7 @@ export function mockedDailyActivityCounts(
 ): DailyActivityCounts {
 	return {
 		plans: plans.filter((plan) => isOnLocalDay(plan.created_at, today)).length,
-		lessons: mockedScheduledLessonCount(todayLessons),
+		lessons: scheduledLessonCount(todayLessons),
 		activities: activities.filter((activity) =>
 			isOnLocalDay(activity.starts_at, today),
 		).length,

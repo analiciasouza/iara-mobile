@@ -7,6 +7,7 @@ import {
 	type PushDevicePlatform,
 	registerPushDevice,
 } from "@/api/push-devices";
+import { savePushDeviceId } from "@/auth/push-device-storage";
 
 export type DeviceRegistrationOutcome =
 	| "registered"
@@ -78,10 +79,12 @@ export async function registerDeviceIfPermitted(): Promise<DeviceRegistrationOut
 		const { data: expoToken } = await Notifications.getExpoPushTokenAsync({
 			projectId,
 		});
-		await registerPushDevice({ expo_token: expoToken, platform });
-		// TODO: guardar o id do registro com `savePushDeviceId` (`src/auth/push-device-storage.ts`),
-		// para o logout remover o aparelho. O backend devolve o `PushDevice` com `id`, mas o schema
-		// declara `PushDeviceCreate`, sem `id`, na resposta 201 (`TODO.md` 1.8).
+		const device = await registerPushDevice({
+			expo_token: expoToken,
+			platform,
+		});
+		// Sem o id guardado, o logout não tem como remover o aparelho no backend.
+		await savePushDeviceId(device.id);
 		return "registered";
 	} catch {
 		// Sem rede, sem serviço de push ou com erro do backend o registro fica para a próxima

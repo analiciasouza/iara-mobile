@@ -117,8 +117,10 @@ describe("edit activity screen", () => {
 	// O backend de mentira aceita a alteração e passa a devolver a atividade já alterada.
 	function acceptPatch(activity: Activity, changed: Partial<Activity>) {
 		api.on("PATCH", activityPath(activity.id), () => {
-			serveActivities(api, [{ ...activity, ...changed }]);
-			return { status: 200, body: {} };
+			// A API devolve o objeto inteiro, já alterado.
+			const updated = { ...activity, ...changed };
+			serveActivities(api, [updated]);
+			return { status: 200, body: updated };
 		});
 	}
 
@@ -344,7 +346,7 @@ describe("edit activity screen", () => {
 			await fireEvent.press(button(SUBMIT_LABEL));
 			expect(patchRequests(READING)).toHaveLength(1);
 
-			await act(async () => patchGate.resolve({ status: 200, body: {} }));
+			await act(async () => patchGate.resolve({ status: 200, body: READING }));
 
 			await waitFor(() =>
 				expect(router.getPathname()).toBe(activityUrl(READING)),
@@ -430,7 +432,7 @@ describe("edit activity screen", () => {
 		});
 
 		it("opens the form from the cached list with the notice that it may be outdated", async () => {
-			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [READING]);
 			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
 				HISTORY,
 			]);
@@ -444,7 +446,7 @@ describe("edit activity screen", () => {
 
 	describe("offline submit", () => {
 		function cacheActivityAndLessons() {
-			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [READING]);
 			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
 				HISTORY,
 			]);

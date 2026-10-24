@@ -80,7 +80,7 @@ describe("home screen opened from the persisted cache", () => {
 			HISTORY,
 			CANCELED_BIOLOGY,
 		]);
-		queryClient.setQueryData(queryKeys.activitiesList, [
+		queryClient.setQueryData(queryKeys.activitiesList("all"), [
 			READING,
 			EXERCISES,
 			PARENTS_MEETING,

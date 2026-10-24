@@ -20,6 +20,7 @@ import {
 	activitiesPagePath,
 	activityPath,
 	EXERCISES,
+	filteredActivitiesPagePath,
 	PARENTS_MEETING,
 	READING,
 	serveActivities,
@@ -262,32 +263,70 @@ describe("activities list screen", () => {
 	});
 
 	describe("filters", () => {
-		it("shows only the activities linked to a lesson on Com aula, without asking the API again", async () => {
+		function filteredRequests(hasLesson: boolean) {
+			return api.requestsTo("GET", filteredActivitiesPagePath(hasLesson));
+		}
+
+		it("asks the API for the activities linked to a lesson on Com aula", async () => {
 			await openLoadedActivities();
 
 			await fireEvent.press(button("Com aula"));
 
 			expect(button("Com aula")).toBeSelected();
 			expect(button("Todas")).not.toBeSelected();
-			expect(itemLabels()).toEqual([READING_LABEL, EXERCISES_LABEL]);
-			expect(activityRequests()).toHaveLength(1);
+			await waitFor(() =>
+				expect(itemLabels()).toEqual([READING_LABEL, EXERCISES_LABEL]),
+			);
+			expect(filteredRequests(true)).toHaveLength(1);
 		});
 
-		it("shows only the standalone activities on Avulsas", async () => {
+		it("asks the API for the standalone activities on Avulsas", async () => {
 			await openLoadedActivities();
 
 			await fireEvent.press(button("Avulsas"));
 
-			expect(itemLabels()).toEqual([PARENTS_MEETING_LABEL]);
+			await waitFor(() =>
+				expect(itemLabels()).toEqual([PARENTS_MEETING_LABEL]),
+			);
+			expect(filteredRequests(false)).toHaveLength(1);
 		});
 
-		it("goes back to every activity on Todas", async () => {
+		it("goes back to every activity on Todas, without the filter", async () => {
 			await openLoadedActivities();
 			await fireEvent.press(button("Avulsas"));
+			await waitFor(() => expect(itemLabels()).toHaveLength(1));
 
 			await fireEvent.press(button("Todas"));
 
+			await waitFor(() => expect(itemLabels()).toHaveLength(3));
+			expect(button("Todas")).toBeSelected();
+		});
+
+		it("keeps the previous list on the screen while the filter loads", async () => {
+			const standaloneGate = deferred<FakeApiResponse>();
+			await openLoadedActivities();
+			api.on(
+				"GET",
+				filteredActivitiesPagePath(false),
+				() => standaloneGate.promise,
+			);
+
+			await fireEvent.press(button("Avulsas"));
+
+			expect(button("Avulsas")).toBeSelected();
 			expect(itemLabels()).toHaveLength(3);
+			expect(screen.queryByRole("progressbar")).toBeNull();
+
+			await act(async () =>
+				standaloneGate.resolve({
+					status: 200,
+					body: activitiesPage([PARENTS_MEETING]),
+				}),
+			);
+
+			await waitFor(() =>
+				expect(itemLabels()).toEqual([PARENTS_MEETING_LABEL]),
+			);
 		});
 
 		it("says when a filter has no activity, keeping the filters on the screen", async () => {
@@ -297,9 +336,11 @@ describe("activities list screen", () => {
 			await fireEvent.press(button("Com aula"));
 
 			expect(
-				screen.getByText("Nenhuma atividade vinculada a uma aula."),
+				await screen.findByText("Nenhuma atividade vinculada a uma aula."),
 			).toBeOnTheScreen();
 			expect(button("Avulsas")).toBeOnTheScreen();
+			expect(button(NEW_ACTIVITY_LABEL)).toBeOnTheScreen();
+			expect(screen.queryByRole("button", { name: REGISTER_LABEL })).toBeNull();
 		});
 
 		it("says when there is no standalone activity", async () => {
@@ -308,7 +349,41 @@ describe("activities list screen", () => {
 
 			await fireEvent.press(button("Avulsas"));
 
-			expect(screen.getByText("Nenhuma atividade avulsa.")).toBeOnTheScreen();
+			expect(
+				await screen.findByText("Nenhuma atividade avulsa."),
+			).toBeOnTheScreen();
+		});
+
+		it("keeps the filters above the error of a filter that could not be loaded", async () => {
+			api.on("GET", filteredActivitiesPagePath(true), () =>
+				errorResponse(403, "FORBIDDEN", FORBIDDEN_MESSAGE),
+			);
+			await openLoadedActivities();
+
+			await fireEvent.press(button("Com aula"));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				FORBIDDEN_MESSAGE,
+			);
+			expect(button("Com aula")).toBeSelected();
+			expect(button("Tentar novamente")).toBeOnTheScreen();
+
+			await fireEvent.press(button("Todas"));
+
+			await waitFor(() => expect(itemLabels()).toHaveLength(3));
+		});
+
+		it("pulls to refresh the list of the chosen filter", async () => {
+			await openLoadedActivities();
+			await fireEvent.press(button("Avulsas"));
+			await waitFor(() => expect(itemLabels()).toHaveLength(1));
+
+			await act(async () => {
+				await fireEvent(list(), "refresh");
+			});
+
+			await waitFor(() => expect(filteredRequests(false)).toHaveLength(2));
+			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
 		});
 	});
 
@@ -355,7 +430,7 @@ describe("activities list screen", () => {
 
 	describe("offline", () => {
 		function cacheActivitiesAndLessons() {
-			queryClient.setQueryData(queryKeys.activitiesList, [
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [
 				READING,
 				PARENTS_MEETING,
 			]);
@@ -382,14 +457,37 @@ describe("activities list screen", () => {
 			expect(activityRequests()).toHaveLength(0);
 		});
 
-		it("still filters the cached activities", async () => {
+		it("shows the cached list of a filter", async () => {
 			cacheActivitiesAndLessons();
+			queryClient.setQueryData(queryKeys.activitiesList("standalone"), [
+				PARENTS_MEETING,
+			]);
 			onlineManager.setOnline(false);
 			await openLoadedActivities();
 
 			await fireEvent.press(button("Avulsas"));
 
 			expect(itemLabels()).toEqual([PARENTS_MEETING_LABEL]);
+			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+		});
+
+		it("says there is no connection for a filter not cached, never showing another filter as it", async () => {
+			cacheActivitiesAndLessons();
+			onlineManager.setOnline(false);
+			await openLoadedActivities();
+
+			await fireEvent.press(button("Com aula"));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				OFFLINE_MESSAGE,
+			);
+			expect(itemLabels()).toEqual([]);
+			expect(button("Com aula")).toBeSelected();
+
+			await fireEvent.press(button("Todas"));
+
+			expect(itemLabels()).toEqual([READING_LABEL, PARENTS_MEETING_LABEL]);
+			expect(activityRequests()).toHaveLength(0);
 		});
 
 		it("does not start a refresh that could never finish", async () => {

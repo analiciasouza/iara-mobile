@@ -38,15 +38,18 @@ export default function NewActivityScreen() {
 		startsAt,
 		lessonId,
 	}: ActivityFormValues) => {
-		await createActivity.mutateAsync({
+		const activity = await createActivity.mutateAsync({
 			title,
 			description,
 			starts_at: startsAt,
 			lesson_id: lessonId,
 		});
-		// A resposta não traz o `id` da atividade criada: o app volta para Minhas Atividades, que
-		// a invalidação já buscou de novo.
-		router.dismissTo(ACTIVITIES_ROUTE);
+		// O detalhe da atividade criada toma o lugar do formulário: voltar dali leva a Minhas
+		// Atividades, que a invalidação já buscou de novo, e não ao formulário já enviado.
+		router.replace({
+			pathname: "/lesson-plans/activities/[id]",
+			params: { id: activity.id },
+		});
 	};
 
 	return (

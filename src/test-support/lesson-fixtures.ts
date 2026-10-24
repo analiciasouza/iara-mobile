@@ -84,8 +84,8 @@ export const PHILOSOPHY: Lesson = {
 	subject: "Filosofia",
 	starts_at: instantAt(0, 7, 30),
 	ends_at: instantAt(0, 9, 10),
-	location: "3º Médio B • Sala 14",
-	class_group: "",
+	location: "Sala 14",
+	class_group: "3º Médio B",
 	is_canceled: false,
 	created_at: TIMESTAMP,
 	updated_at: TIMESTAMP,
@@ -110,7 +110,8 @@ export const HISTORY: Lesson = {
 	subject: "História",
 	starts_at: instantAt(0, 10, 0),
 	ends_at: instantAt(0, 10, 50),
-	location: "2º Médio A • Sala 3",
+	location: "Sala 3",
+	class_group: "2º Médio A",
 };
 
 /** Aula de hoje já cancelada. */
@@ -122,7 +123,8 @@ export const CANCELED_BIOLOGY: Lesson = {
 	subject: "Biologia",
 	starts_at: instantAt(0, 13, 0),
 	ends_at: instantAt(0, 13, 50),
-	location: "1º Médio C • Laboratório",
+	location: "Laboratório",
+	class_group: "1º Médio C",
 	is_canceled: true,
 };
 

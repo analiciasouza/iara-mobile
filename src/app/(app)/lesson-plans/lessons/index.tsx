@@ -26,7 +26,7 @@ import {
 	localToday,
 	toUtcWindow,
 } from "@/lib/dates";
-import { mockedLessonTopic } from "@/mocks/lessons";
+import { classGroupAndRoom, lessonTopic } from "@/lib/lessons";
 
 const LESSONS_LIST_TEST_ID = "lessons-list";
 
@@ -119,8 +119,8 @@ export default function LessonsScreen() {
 						renderItem={({ item: lesson }) => (
 							<LessonCard
 								subject={lesson.subject}
-								location={lesson.location}
-								topic={mockedLessonTopic(lesson, plans)}
+								classGroupAndRoom={classGroupAndRoom(lesson)}
+								topic={lessonTopic(lesson, plans)}
 								startsAt={lesson.starts_at}
 								endsAt={lesson.ends_at}
 								isCanceled={lesson.is_canceled}

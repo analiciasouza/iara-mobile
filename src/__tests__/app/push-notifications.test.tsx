@@ -8,7 +8,12 @@ import {
 	screen,
 	waitFor,
 } from "expo-router/testing-library";
+import * as SecureStore from "expo-secure-store";
 
+import {
+	clearPushDeviceId,
+	readPushDeviceId,
+} from "@/auth/push-device-storage";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { queryClient } from "@/lib/query-client";
 import { READING, serveActivities } from "@/test-support/activity-fixtures";
@@ -50,6 +55,7 @@ const TEACHER = {
 const CREDENTIALS = { email: TEACHER.email, password: "Senha@123" };
 const HOME_GREETING = /^Olá/;
 const DEVICES_PATH = "/notifications/devices/";
+const DEVICE_ID = "7d2b8f0e-1c4a-4f7e-9a3b-5e6d7c8b9a01";
 const ACTIVITY_URL = `/lesson-plans/activities/${READING.id}`;
 const ACTIVITIES_URL = "/lesson-plans/activities";
 
@@ -74,7 +80,17 @@ describe("push notifications in the app", () => {
 		resetNotificationsMock();
 		api = installFakeApi();
 		api.on("GET", "/auth/me/", () => ({ status: 200, body: TEACHER }));
-		api.on("POST", DEVICES_PATH, ({ body }) => ({ status: 201, body }));
+		// O backend devolve o registro inteiro, com o `id` que o logout usa.
+		api.on("POST", DEVICES_PATH, ({ body }) => ({
+			status: 201,
+			body: {
+				id: DEVICE_ID,
+				...(body as object),
+				is_active: true,
+				created_at: "2026-09-14T12:00:00Z",
+				updated_at: "2026-09-14T12:00:00Z",
+			},
+		}));
 		api.on("POST", "/auth/token/", () => ({
 			status: 200,
 			body: { ...CREDENTIALS, ...TOKEN_PAIR },
@@ -91,6 +107,7 @@ describe("push notifications in the app", () => {
 		await queryClient.cancelQueries();
 		queryClient.clear();
 		await clearTokenPair();
+		await clearPushDeviceId();
 		await AsyncStorage.clear();
 		jest.useRealTimers();
 	});
@@ -107,6 +124,14 @@ describe("push notifications in the app", () => {
 				]),
 			);
 			expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+			// Guardado para o logout remover o aparelho no backend.
+			await waitFor(() =>
+				expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+					expect.any(String),
+					DEVICE_ID,
+				),
+			);
+			await expect(readPushDeviceId()).resolves.toBe(DEVICE_ID);
 		});
 
 		it("registers the device again at every login", async () => {

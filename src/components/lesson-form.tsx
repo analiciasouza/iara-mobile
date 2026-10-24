@@ -21,8 +21,8 @@ import { FormSection } from "./form-section";
 /** O que o formulário entrega, já com os horários em UTC ISO 8601. */
 export type LessonFormValues = {
 	subject: string;
-	// Campo "Turma" do design, gravado em `location` (`TODO.md` 1.4).
-	location: string;
+	// Campo "Turma" do design (`class_group`). O design não tem campo de sala (`location`).
+	classGroup: string;
 	startsAt: string;
 	endsAt: string;
 	lessonPlanId: string | null;
@@ -45,7 +45,7 @@ const END_BEFORE_START_MESSAGE =
 const lessonSchema = z
 	.object({
 		subject: z.string().trim().min(1, "Informe o nome da disciplina"),
-		location: z.string().trim().min(1, "Informe a turma"),
+		classGroup: z.string().trim().min(1, "Informe a turma"),
 		date: requiredDate("Informe a data da aula"),
 		startTime: requiredDate("Informe a hora de início"),
 		endTime: requiredDate("Informe a hora de término"),
@@ -64,7 +64,7 @@ type LessonFormField = keyof LessonFormInput;
 // O backend aponta o erro pelo nome do campo dele; a data não tem campo próprio na API.
 const FORM_FIELD_BY_API_FIELD = {
 	subject: "subject",
-	location: "location",
+	class_group: "classGroup",
 	starts_at: "startTime",
 	ends_at: "endTime",
 	lesson_plan_id: "lessonPlanId",
@@ -76,7 +76,7 @@ const API_FIELDS = Object.keys(FORM_FIELD_BY_API_FIELD) as ApiField[];
 
 const EMPTY_FORM: LessonFormInput = {
 	subject: "",
-	location: "",
+	classGroup: "",
 	date: null,
 	startTime: null,
 	endTime: null,
@@ -88,7 +88,7 @@ function formOf(lesson: Lesson): LessonFormInput {
 
 	return {
 		subject: lesson.subject,
-		location: lesson.location,
+		classGroup: lesson.class_group,
 		date: localStart,
 		startTime: localStart,
 		endTime: toLocal(lesson.ends_at),
@@ -98,7 +98,7 @@ function formOf(lesson: Lesson): LessonFormInput {
 
 function valuesOf({
 	subject,
-	location,
+	classGroup,
 	date,
 	startTime,
 	endTime,
@@ -106,7 +106,7 @@ function valuesOf({
 }: LessonFormOutput): LessonFormValues {
 	return {
 		subject,
-		location,
+		classGroup,
 		startsAt: toUtcIso(withLocalTime(date, startTime)),
 		endsAt: toUtcIso(withLocalTime(date, endTime)),
 		lessonPlanId,
@@ -176,7 +176,7 @@ export function LessonForm({
 				/>
 				<Controller
 					control={control}
-					name="location"
+					name="classGroup"
 					render={({ field, fieldState }) => (
 						<TextField
 							label="Turma"

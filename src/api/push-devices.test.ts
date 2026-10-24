@@ -14,6 +14,13 @@ const REGISTRATION = {
 } as const;
 const DEVICE_ID = "7d2b8f0e-1c4a-4f7e-9a3b-5e6d7c8b9a01";
 const DEVICE_PATH = `/notifications/devices/${DEVICE_ID}/`;
+const REGISTERED_DEVICE = {
+	id: DEVICE_ID,
+	...REGISTRATION,
+	is_active: true,
+	created_at: "2026-10-24T12:00:00Z",
+	updated_at: "2026-10-24T12:00:00Z",
+};
 
 describe("push devices api", () => {
 	let api: FakeApi;
@@ -32,10 +39,10 @@ describe("push devices api", () => {
 	});
 
 	describe("registerPushDevice", () => {
-		it("sends the Expo token and the platform with the session", async () => {
-			api.on("POST", "/notifications/devices/", ({ body }) => ({
+		it("sends the Expo token and the platform with the session, and returns the device with its id", async () => {
+			api.on("POST", "/notifications/devices/", () => ({
 				status: 201,
-				body,
+				body: REGISTERED_DEVICE,
 			}));
 
 			const registered = await registerPushDevice(REGISTRATION);
@@ -43,7 +50,7 @@ describe("push devices api", () => {
 			const [request] = api.requestsTo("POST", "/notifications/devices/");
 			expect(request.body).toEqual(REGISTRATION);
 			expect(request.authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
-			expect(registered).toEqual(REGISTRATION);
+			expect(registered).toEqual(REGISTERED_DEVICE);
 		});
 
 		it("fails with the backend error when the registration is refused", async () => {

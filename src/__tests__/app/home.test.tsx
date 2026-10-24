@@ -468,7 +468,10 @@ describe("home screen", () => {
 				HISTORY,
 				CANCELED_BIOLOGY,
 			]);
-			queryClient.setQueryData(queryKeys.activitiesList, DEFAULT_ACTIVITIES);
+			queryClient.setQueryData(
+				queryKeys.activitiesList("all"),
+				DEFAULT_ACTIVITIES,
+			);
 			queryClient.setQueryData(queryKeys.wellbeingCategories, [MENTAL_HEALTH]);
 			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
 		}

@@ -46,6 +46,7 @@ import { bindApiAuth } from "./client";
 import { queryKeys } from "./query-keys";
 import {
 	type Activity,
+	type ActivityFilter,
 	createActivity,
 	createLesson,
 	deleteActivity,
@@ -79,18 +80,20 @@ const ONE_MINUTE_MS = 60 * 1000;
 const UNKNOWN_ID = "ee000000-0000-4000-8000-00000000ffff";
 const NEW_LESSON = {
 	lesson_plan_id: COLD_WAR.id,
-	title: "Geografia",
 	subject: "Geografia",
 	starts_at: instantAt(2, 7, 30),
 	ends_at: instantAt(2, 9, 10),
-	location: "3º Médio B • Sala 14",
+	class_group: "3º Médio B",
 } satisfies NewLesson;
+// Sem `title` no envio, a API dá à aula o nome da disciplina.
 const CREATED_LESSON: Lesson = {
 	...PHILOSOPHY,
 	id: "ee000000-0000-4000-8000-000000000009",
 	lesson_plan: COLD_WAR.id,
-	title: NEW_LESSON.title,
+	title: NEW_LESSON.subject,
 	subject: NEW_LESSON.subject,
+	location: "",
+	class_group: NEW_LESSON.class_group,
 	starts_at: NEW_LESSON.starts_at,
 	ends_at: NEW_LESSON.ends_at,
 };
@@ -235,10 +238,13 @@ describe("schedule api", () => {
 	});
 
 	describe("createLesson", () => {
-		it("posts the lesson as given and resolves without a value", async () => {
-			api.on("POST", LESSONS_PATH, () => ({ status: 201, body: NEW_LESSON }));
+		it("posts the lesson as given and resolves to the created lesson", async () => {
+			api.on("POST", LESSONS_PATH, () => ({
+				status: 201,
+				body: CREATED_LESSON,
+			}));
 
-			await expect(createLesson(NEW_LESSON)).resolves.toBeUndefined();
+			await expect(createLesson(NEW_LESSON)).resolves.toEqual(CREATED_LESSON);
 			expect(api.requestsTo("POST", LESSONS_PATH)).toHaveLength(1);
 			expect(api.requestsTo("POST", LESSONS_PATH)[0].body).toEqual(NEW_LESSON);
 		});
@@ -258,15 +264,16 @@ describe("schedule api", () => {
 	});
 
 	describe("updateLesson", () => {
-		it("patches only the given fields of the lesson and resolves without a value", async () => {
+		it("patches only the given fields of the lesson and resolves to the updated lesson", async () => {
+			const canceled = { ...PHILOSOPHY, is_canceled: true };
 			api.on("PATCH", lessonPath(PHILOSOPHY.id), () => ({
 				status: 200,
-				body: { is_canceled: true },
+				body: canceled,
 			}));
 
 			await expect(
 				updateLesson({ id: PHILOSOPHY.id, changes: { is_canceled: true } }),
-			).resolves.toBeUndefined();
+			).resolves.toEqual(canceled);
 			expect(
 				api.requestsTo("PATCH", lessonPath(PHILOSOPHY.id))[0].body,
 			).toEqual({ is_canceled: true });
@@ -275,7 +282,7 @@ describe("schedule api", () => {
 		it("sends null to remove the lesson plan", async () => {
 			api.on("PATCH", lessonPath(PHILOSOPHY.id), () => ({
 				status: 200,
-				body: { lesson_plan_id: null },
+				body: { ...PHILOSOPHY, lesson_plan: null },
 			}));
 
 			await updateLesson({
@@ -598,20 +605,40 @@ describe("schedule api", () => {
 			serveLessons(api, [PHILOSOPHY]);
 			api.on("POST", LESSONS_PATH, () => {
 				serveLessons(api, [PHILOSOPHY, CREATED_LESSON]);
-				return { status: 201, body: NEW_LESSON };
+				return { status: 201, body: CREATED_LESSON };
 			});
 			const { result } = await renderListAndCreation();
 
+			let created: Lesson | undefined;
 			await act(async () => {
-				await result.current.creation.mutateAsync(NEW_LESSON);
+				created = await result.current.creation.mutateAsync(NEW_LESSON);
 			});
 
+			expect(created).toEqual(CREATED_LESSON);
 			expect(lessonListRequests(api)).toHaveLength(2);
 			// O cache já está atualizado quando a mutação termina; a nova renderização chega depois,
 			// pelo agendamento de notificações do TanStack Query.
 			await waitFor(() =>
 				expect(result.current.subjects).toEqual(["Filosofia", "Geografia"]),
 			);
+		});
+
+		it("keeps the created lesson as its detail, without asking the API for it", async () => {
+			serveLessons(api, [PHILOSOPHY]);
+			api.on("POST", LESSONS_PATH, () => ({
+				status: 201,
+				body: CREATED_LESSON,
+			}));
+			const { result } = await renderListAndCreation();
+
+			await act(async () => {
+				await result.current.creation.mutateAsync(NEW_LESSON);
+			});
+
+			expect(
+				queryClient.getQueryData(queryKeys.lesson(CREATED_LESSON.id)),
+			).toEqual(CREATED_LESSON);
+			expect(detailRequests(CREATED_LESSON)).toHaveLength(0);
 		});
 
 		it("keeps the list as it was when the creation fails", async () => {
@@ -655,14 +682,15 @@ describe("schedule api", () => {
 			return rendered;
 		}
 
-		it("cancels the lesson and only finishes with window and detail fetched again", async () => {
+		it("cancels the lesson, keeps the answer as the detail and only finishes with the window fetched again", async () => {
 			const canceled = { ...PHILOSOPHY, is_canceled: true };
 			serveLessons(api, [PHILOSOPHY]);
 			api.on("PATCH", lessonPath(PHILOSOPHY.id), () => {
 				serveLessons(api, [canceled]);
-				return { status: 200, body: { is_canceled: true } };
+				return { status: 200, body: canceled };
 			});
 			const { result } = await renderLessonAndUpdate();
+			const detailRequestsBefore = detailRequests(PHILOSOPHY).length;
 
 			await act(async () => {
 				await result.current.update.mutateAsync({
@@ -679,6 +707,8 @@ describe("schedule api", () => {
 			);
 			await waitFor(() => expect(result.current.listed).toEqual(canceled));
 			expect(result.current.detailed).toEqual(canceled);
+			// O detalhe veio da resposta do `PATCH`: a API não foi consultada de novo por ele.
+			expect(detailRequests(PHILOSOPHY)).toHaveLength(detailRequestsBefore);
 		});
 
 		it("removes the lesson plan with a null id", async () => {
@@ -686,7 +716,7 @@ describe("schedule api", () => {
 			serveLessons(api, [PHILOSOPHY]);
 			api.on("PATCH", lessonPath(PHILOSOPHY.id), () => {
 				serveLessons(api, [unlinked]);
-				return { status: 200, body: { lesson_plan_id: null } };
+				return { status: 200, body: unlinked };
 			});
 			const { result } = await renderLessonAndUpdate();
 
@@ -797,7 +827,7 @@ describe("schedule api: activities", () => {
 		it("gathers the activities of every page, with the session token", async () => {
 			serveTwoPages();
 
-			await expect(fetchActivities()).resolves.toEqual([
+			await expect(fetchActivities("all")).resolves.toEqual([
 				READING,
 				EXERCISES,
 				PARENTS_MEETING,
@@ -809,15 +839,54 @@ describe("schedule api: activities", () => {
 		it("resolves to an empty list when there is no activity", async () => {
 			serveActivities(api, []);
 
-			await expect(fetchActivities()).resolves.toEqual([]);
+			await expect(fetchActivities("all")).resolves.toEqual([]);
 		});
 
 		it("rejects as network unavailable when there is no answer", async () => {
 			api.failNetwork("GET", activitiesPagePath());
 
-			await expect(fetchActivities()).rejects.toMatchObject({
+			await expect(fetchActivities("all")).rejects.toMatchObject({
 				code: "NETWORK_UNAVAILABLE",
 			});
+		});
+
+		it("asks only for the activities linked to a lesson on Com aula", async () => {
+			api.on("GET", `${activitiesPagePath()}&has_lesson=true`, () => ({
+				status: 200,
+				body: activitiesPage([READING, EXERCISES]),
+			}));
+
+			await expect(fetchActivities("with-lesson")).resolves.toEqual([
+				READING,
+				EXERCISES,
+			]);
+		});
+
+		it("asks only for the activities without a lesson on Avulsas", async () => {
+			api.on("GET", `${activitiesPagePath()}&has_lesson=false`, () => ({
+				status: 200,
+				body: activitiesPage([PARENTS_MEETING]),
+			}));
+
+			await expect(fetchActivities("standalone")).resolves.toEqual([
+				PARENTS_MEETING,
+			]);
+		});
+
+		it("sends the filter on every page", async () => {
+			api.on("GET", `${activitiesPagePath(1)}&has_lesson=true`, () => ({
+				status: 200,
+				body: activitiesPage([READING], { nextPage: 2 }),
+			}));
+			api.on("GET", `${activitiesPagePath(2)}&has_lesson=true`, () => ({
+				status: 200,
+				body: activitiesPage([EXERCISES]),
+			}));
+
+			await expect(fetchActivities("with-lesson")).resolves.toEqual([
+				READING,
+				EXERCISES,
+			]);
 		});
 	});
 
@@ -840,13 +909,15 @@ describe("schedule api: activities", () => {
 	});
 
 	describe("createActivity", () => {
-		it("posts the activity as given and resolves without a value", async () => {
+		it("posts the activity as given and resolves to the created activity", async () => {
 			api.on("POST", ACTIVITIES_PATH, () => ({
 				status: 201,
-				body: NEW_ACTIVITY,
+				body: CREATED_ACTIVITY,
 			}));
 
-			await expect(createActivity(NEW_ACTIVITY)).resolves.toBeUndefined();
+			await expect(createActivity(NEW_ACTIVITY)).resolves.toEqual(
+				CREATED_ACTIVITY,
+			);
 			expect(api.requestsTo("POST", ACTIVITIES_PATH)[0].body).toEqual(
 				NEW_ACTIVITY,
 			);
@@ -867,15 +938,16 @@ describe("schedule api: activities", () => {
 	});
 
 	describe("updateActivity", () => {
-		it("patches only the given fields and resolves without a value", async () => {
+		it("patches only the given fields and resolves to the updated activity", async () => {
+			const done = { ...READING, is_done: true };
 			api.on("PATCH", activityPath(READING.id), () => ({
 				status: 200,
-				body: { is_done: true },
+				body: done,
 			}));
 
 			await expect(
 				updateActivity({ id: READING.id, changes: { is_done: true } }),
-			).resolves.toBeUndefined();
+			).resolves.toEqual(done);
 			expect(api.requestsTo("PATCH", activityPath(READING.id))[0].body).toEqual(
 				{ is_done: true },
 			);
@@ -927,11 +999,9 @@ describe("schedule api: activities", () => {
 				EXERCISES,
 				PARENTS_MEETING,
 			]);
-			expect(queryClient.getQueryData(queryKeys.activitiesList)).toEqual([
-				READING,
-				EXERCISES,
-				PARENTS_MEETING,
-			]);
+			expect(queryClient.getQueryData(queryKeys.activitiesList("all"))).toEqual(
+				[READING, EXERCISES, PARENTS_MEETING],
+			);
 		});
 
 		it("exposes the error of a failed list", async () => {
@@ -945,6 +1015,64 @@ describe("schedule api: activities", () => {
 
 			await waitFor(() => expect(result.current.isError).toBe(true));
 			expect(result.current.error).toMatchObject({ code: "FORBIDDEN" });
+		});
+
+		it("keeps each filter under a key of its own", async () => {
+			api.on("GET", `${activitiesPagePath()}&has_lesson=false`, () => ({
+				status: 200,
+				body: activitiesPage([PARENTS_MEETING]),
+			}));
+
+			const { result } = await renderHook(() => useActivities("standalone"), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			expect(
+				queryClient.getQueryData(queryKeys.activitiesList("standalone")),
+			).toEqual([PARENTS_MEETING]);
+			expect(
+				queryClient.getQueryData(queryKeys.activitiesList("all")),
+			).toBeUndefined();
+		});
+
+		it("keeps the list of the previous filter while the new one loads", async () => {
+			serveActivities(api);
+			const standalonePage = deferred<FakeApiResponse>();
+			api.on(
+				"GET",
+				`${activitiesPagePath()}&has_lesson=false`,
+				() => standalonePage.promise,
+			);
+			const { result, rerender } = await renderHook(
+				({ filter }: { filter: ActivityFilter }) => useActivities(filter),
+				{
+					wrapper: providerOf(queryClient),
+					initialProps: { filter: "all" as ActivityFilter },
+				},
+			);
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+			await rerender({ filter: "standalone" });
+
+			expect(result.current.isPlaceholderData).toBe(true);
+			expect(titlesOf(result.current.data)).toEqual([
+				READING.title,
+				EXERCISES.title,
+				PARENTS_MEETING.title,
+			]);
+
+			await act(async () => {
+				standalonePage.resolve({
+					status: 200,
+					body: activitiesPage([PARENTS_MEETING]),
+				});
+			});
+
+			await waitFor(() =>
+				expect(result.current.data).toEqual([PARENTS_MEETING]),
+			);
+			expect(result.current.isPlaceholderData).toBe(false);
 		});
 	});
 
@@ -969,7 +1097,10 @@ describe("schedule api: activities", () => {
 			queryClient.setQueryDefaults(queryKeys.activity(EXERCISES.id), {
 				staleTime: ONE_MINUTE_MS,
 			});
-			queryClient.setQueryData(queryKeys.activitiesList, [READING, EXERCISES]);
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [
+				READING,
+				EXERCISES,
+			]);
 
 			const { result } = await renderHook(() => useActivity(EXERCISES.id), {
 				wrapper: providerOf(queryClient),
@@ -979,9 +1110,30 @@ describe("schedule api: activities", () => {
 			expect(detailRequests(EXERCISES)).toHaveLength(0);
 		});
 
+		it("opens the activity from the list of any filter, preferring the one fetched last", async () => {
+			serveActivities(api);
+			queryClient.setQueryDefaults(queryKeys.activity(READING.id), {
+				staleTime: ONE_MINUTE_MS,
+			});
+			const renamed = { ...READING, title: "Leitura Cap. 5" };
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [READING], {
+				updatedAt: Date.now() - ONE_MINUTE_MS,
+			});
+			queryClient.setQueryData(queryKeys.activitiesList("with-lesson"), [
+				renamed,
+			]);
+
+			const { result } = await renderHook(() => useActivity(READING.id), {
+				wrapper: providerOf(queryClient),
+			});
+
+			expect(result.current.data).toEqual(renamed);
+			expect(detailRequests(READING)).toHaveLength(0);
+		});
+
 		it("fetches the activity by id when the cached list does not have it", async () => {
 			serveActivities(api);
-			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [READING]);
 
 			const { result } = await renderHook(() => useActivity(EXERCISES.id), {
 				wrapper: providerOf(queryClient),
@@ -1028,15 +1180,22 @@ describe("schedule api: activities", () => {
 			serveActivities(api, [READING]);
 			api.on("POST", ACTIVITIES_PATH, () => {
 				serveActivities(api, [READING, CREATED_ACTIVITY]);
-				return { status: 201, body: NEW_ACTIVITY };
+				return { status: 201, body: CREATED_ACTIVITY };
 			});
 			const { result } = await renderListAndCreation();
 
+			let created: Activity | undefined;
 			await act(async () => {
-				await result.current.creation.mutateAsync(NEW_ACTIVITY);
+				created = await result.current.creation.mutateAsync(NEW_ACTIVITY);
 			});
 
+			expect(created).toEqual(CREATED_ACTIVITY);
 			expect(listRequests()).toHaveLength(2);
+			// O detalhe da atividade criada veio da resposta do `POST`.
+			expect(
+				queryClient.getQueryData(queryKeys.activity(CREATED_ACTIVITY.id)),
+			).toEqual(CREATED_ACTIVITY);
+			expect(detailRequests(CREATED_ACTIVITY)).toHaveLength(0);
 			await waitFor(() =>
 				expect(result.current.titles).toEqual([
 					READING.title,
@@ -1083,14 +1242,15 @@ describe("schedule api: activities", () => {
 			return rendered;
 		}
 
-		it("marks the activity as done and only finishes with list and detail fetched again", async () => {
+		it("marks the activity as done, keeps the answer as the detail and only finishes with the list fetched again", async () => {
 			const done = { ...READING, is_done: true };
 			serveActivities(api, [READING]);
 			api.on("PATCH", activityPath(READING.id), () => {
 				serveActivities(api, [done]);
-				return { status: 200, body: { is_done: true } };
+				return { status: 200, body: done };
 			});
 			const { result } = await renderActivityAndUpdate();
+			const detailRequestsBefore = detailRequests(READING).length;
 
 			await act(async () => {
 				await result.current.update.mutateAsync({
@@ -1100,7 +1260,11 @@ describe("schedule api: activities", () => {
 			});
 
 			expect(listRequests()).toHaveLength(2);
-			expect(detailRequests(READING)).toHaveLength(2);
+			expect(queryClient.getQueryData(queryKeys.activity(READING.id))).toEqual(
+				done,
+			);
+			// O detalhe veio da resposta do `PATCH`: a API não foi consultada de novo por ele.
+			expect(detailRequests(READING)).toHaveLength(detailRequestsBefore);
 			await waitFor(() => expect(result.current.listed).toEqual(done));
 			expect(result.current.detailed).toEqual(done);
 		});

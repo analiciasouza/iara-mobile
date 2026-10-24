@@ -60,7 +60,12 @@ describe("queryKeys", () => {
 
 	it("keeps the list and every detail of activities under the activities prefix", () => {
 		expect(queryKeys.activitiesAll).toEqual(["activities"]);
-		expect(queryKeys.activitiesList).toEqual(["activities", "list"]);
+		expect(queryKeys.activityLists).toEqual(["activities", "list"]);
+		expect(queryKeys.activitiesList("all")).toEqual([
+			"activities",
+			"list",
+			"all",
+		]);
 		expect(queryKeys.activity(ACTIVITY_ID)).toEqual([
 			"activities",
 			"detail",
@@ -139,7 +144,9 @@ describe("queryKeys", () => {
 			queryKeys.lessonsInWindow(WEEK),
 			queryKeys.lesson(LESSON_ID),
 			queryKeys.activitiesAll,
-			queryKeys.activitiesList,
+			queryKeys.activitiesList("all"),
+			queryKeys.activitiesList("with-lesson"),
+			queryKeys.activitiesList("standalone"),
 			queryKeys.activity(ACTIVITY_ID),
 			queryKeys.lessonPlans,
 			queryKeys.lessonPlansList,
@@ -219,7 +226,7 @@ describe("queryKeys", () => {
 	it("invalidates the list and every detail of activities together, and nothing else", async () => {
 		const queryClient = new QueryClient();
 		const activityKeys = [
-			queryKeys.activitiesList,
+			queryKeys.activitiesList("all"),
 			queryKeys.activity(ACTIVITY_ID),
 			queryKeys.activity(OTHER_ACTIVITY_ID),
 		];
@@ -240,6 +247,27 @@ describe("queryKeys", () => {
 		for (const key of otherKeys) {
 			expect(isInvalidated(queryClient, key)).toBe(false);
 		}
+		queryClient.clear();
+	});
+
+	it("invalidates the list of every filter of activities, and not the details", async () => {
+		const queryClient = new QueryClient();
+		const listKeys = [
+			queryKeys.activitiesList("all"),
+			queryKeys.activitiesList("with-lesson"),
+			queryKeys.activitiesList("standalone"),
+		];
+		const detailKey = queryKeys.activity(ACTIVITY_ID);
+		for (const key of [...listKeys, detailKey]) {
+			queryClient.setQueryData(key, {});
+		}
+
+		await queryClient.invalidateQueries({ queryKey: queryKeys.activityLists });
+
+		for (const key of listKeys) {
+			expect(isInvalidated(queryClient, key)).toBe(true);
+		}
+		expect(isInvalidated(queryClient, detailKey)).toBe(false);
 		queryClient.clear();
 	});
 });

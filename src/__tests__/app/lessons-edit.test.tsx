@@ -112,8 +112,10 @@ describe("edit lesson screen", () => {
 	// O backend de mentira aceita a alteração e passa a devolver a aula já alterada.
 	function acceptPatch(lesson: Lesson, changed: Partial<Lesson> = {}) {
 		api.on("PATCH", lessonPath(lesson.id), () => {
-			serveLessons(api, [{ ...lesson, ...changed }]);
-			return { status: 200, body: {} };
+			// A API devolve o objeto inteiro, já alterado.
+			const updated = { ...lesson, ...changed };
+			serveLessons(api, [updated]);
+			return { status: 200, body: updated };
 		});
 	}
 
@@ -154,7 +156,7 @@ describe("edit lesson screen", () => {
 				"Filosofia",
 			);
 			expect(screen.getByLabelText(CLASS_LABEL)).toHaveDisplayValue(
-				"3º Médio B • Sala 14",
+				"3º Médio B",
 			);
 			expect(button(DATE_LABEL)).toHaveAccessibilityValue({
 				text: "14/09/2026",
@@ -317,7 +319,7 @@ describe("edit lesson screen", () => {
 	});
 
 	describe("save", () => {
-		it("patches the fields of the form in UTC, without the title", async () => {
+		it("patches the fields of the form in UTC, with the class in class_group, without the title and the room", async () => {
 			acceptPatch(PHILOSOPHY);
 			await openLoadedForm(PHILOSOPHY);
 			await fireEvent.changeText(
@@ -326,7 +328,7 @@ describe("edit lesson screen", () => {
 			);
 			await fireEvent.changeText(
 				screen.getByLabelText(CLASS_LABEL),
-				"3º Médio C • Sala 9",
+				"3º Médio C",
 			);
 			await pick(DATE_LABEL, new Date(2026, 8, 16, 18, 0));
 			await pick(START_LABEL, new Date(2026, 0, 1, 22, 30));
@@ -341,7 +343,7 @@ describe("edit lesson screen", () => {
 			await waitFor(() => expect(patchRequests(PHILOSOPHY)).toHaveLength(1));
 			expect(patchRequests(PHILOSOPHY)[0].body).toEqual({
 				subject: "Filosofia Política",
-				location: "3º Médio C • Sala 9",
+				class_group: "3º Médio C",
 				starts_at: instantAt(2, 22, 30),
 				ends_at: instantAt(2, 23, 20),
 				lesson_plan_id: COLD_WAR.id,
@@ -357,7 +359,7 @@ describe("edit lesson screen", () => {
 			await waitFor(() => expect(patchRequests(HISTORY)).toHaveLength(1));
 			expect(patchRequests(HISTORY)[0].body).toEqual({
 				subject: HISTORY.subject,
-				location: HISTORY.location,
+				class_group: HISTORY.class_group,
 				starts_at: HISTORY.starts_at,
 				ends_at: HISTORY.ends_at,
 				lesson_plan_id: null,
@@ -383,7 +385,7 @@ describe("edit lesson screen", () => {
 		});
 
 		it("goes back to the data of the lesson it was opened from", async () => {
-			acceptPatch(PHILOSOPHY, { location: "3º Médio C • Sala 9" });
+			acceptPatch(PHILOSOPHY, { class_group: "3º Médio C" });
 			const router = renderRouter(APP_DIRECTORY, {
 				initialUrl: lessonUrl(PHILOSOPHY),
 			});
@@ -394,7 +396,7 @@ describe("edit lesson screen", () => {
 			await screen.findByRole("button", { name: SUBMIT_LABEL });
 			await fireEvent.changeText(
 				screen.getByLabelText(CLASS_LABEL),
-				"3º Médio C • Sala 9",
+				"3º Médio C",
 			);
 
 			await save();
@@ -403,7 +405,7 @@ describe("edit lesson screen", () => {
 				expect(router.getPathname()).toBe(lessonUrl(PHILOSOPHY)),
 			);
 			expect(
-				await screen.findByLabelText("Turma: 3º Médio C • Sala 9"),
+				await screen.findByLabelText("Turma: 3º Médio C • Sala 14"),
 			).toBeOnTheScreen();
 			expect(
 				screen.getByRole("header", { name: "Dados da Aula" }),
@@ -423,7 +425,9 @@ describe("edit lesson screen", () => {
 			expect(patchRequests(PHILOSOPHY)).toHaveLength(1);
 			expect(router.getPathname()).toBe(editUrl(PHILOSOPHY));
 
-			await act(async () => patchGate.resolve({ status: 200, body: {} }));
+			await act(async () =>
+				patchGate.resolve({ status: 200, body: PHILOSOPHY }),
+			);
 
 			await waitFor(() =>
 				expect(router.getPathname()).toBe(lessonUrl(PHILOSOPHY)),

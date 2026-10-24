@@ -52,8 +52,8 @@ const NO_LESSONS_MESSAGE = "Você ainda não tem aulas.";
 const SUBMIT_LABEL = "Salvar";
 
 // O `zod` só confere preenchimento e formato, para dar retorno rápido: a regra é do backend.
-// A descrição é obrigatória na API (`TODO.md` 1.5) e, por decisão da usuária em 14 de outubro
-// de 2026, também no app, em vez de mandar texto vazio.
+// A descrição é opcional na API, mas obrigatória no app, por decisão da usuária (14 e 24 de
+// outubro de 2026, `TODO.md` 1.5), em vez de mandar texto vazio.
 const activitySchema = z.object({
 	title: z.string().trim().min(1, "Informe o título da atividade"),
 	lessonId: z.string().nullable(),

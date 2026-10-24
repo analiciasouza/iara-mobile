@@ -91,10 +91,7 @@ async function fillRequiredFields({
 		screen.getByLabelText(SUBJECT_LABEL),
 		"Sociologia",
 	);
-	await fireEvent.changeText(
-		screen.getByLabelText(CLASS_LABEL),
-		"3º Médio B • Sala 14",
-	);
+	await fireEvent.changeText(screen.getByLabelText(CLASS_LABEL), "3º Médio B");
 	await pick(DATE_LABEL, LESSON_DAY);
 	await pick(START_LABEL, startTime);
 	await pick(END_LABEL, endTime);
@@ -313,7 +310,7 @@ describe("LessonForm", () => {
 			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
 			expect(onSubmit).toHaveBeenCalledWith({
 				subject: "Sociologia",
-				location: "3º Médio B • Sala 14",
+				classGroup: "3º Médio B",
 				startsAt: toUtcIso(new Date(2026, 2, 20, 7, 30)),
 				endsAt: toUtcIso(new Date(2026, 2, 20, 9, 10)),
 				lessonPlanId: ETHICS.id,
@@ -365,7 +362,7 @@ describe("LessonForm", () => {
 			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
 			expect(onSubmit.mock.calls[0][0]).toMatchObject({
 				subject: "Filosofia",
-				location: "2º Médio A",
+				classGroup: "2º Médio A",
 			});
 		});
 
@@ -397,7 +394,7 @@ describe("LessonForm", () => {
 				"Filosofia",
 			);
 			expect(screen.getByLabelText(CLASS_LABEL)).toHaveDisplayValue(
-				"3º Médio B • Sala 14",
+				"3º Médio B",
 			);
 			expect(pickerField(DATE_LABEL)).toHaveAccessibilityValue({
 				text: "14/09/2026",
@@ -421,6 +418,19 @@ describe("LessonForm", () => {
 			).toHaveAccessibilityValue({ text: "Selecionar" });
 		});
 
+		it("opens the class empty for an older lesson that kept the class in the room field", async () => {
+			const { onSubmit } = await renderForm({
+				initialLesson: { ...HISTORY, class_group: "", location: "2º Médio A" },
+			});
+
+			expect(screen.getByLabelText(CLASS_LABEL)).toHaveDisplayValue("");
+
+			await submit();
+
+			expect(await screen.findByText("Informe a turma")).toBeOnTheScreen();
+			expect(onSubmit).not.toHaveBeenCalled();
+		});
+
 		it("delivers the same instants when nothing is changed", async () => {
 			const { onSubmit } = await renderForm({ initialLesson: PHILOSOPHY });
 
@@ -429,7 +439,7 @@ describe("LessonForm", () => {
 			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
 			expect(onSubmit).toHaveBeenCalledWith({
 				subject: PHILOSOPHY.subject,
-				location: PHILOSOPHY.location,
+				classGroup: PHILOSOPHY.class_group,
 				startsAt: PHILOSOPHY.starts_at,
 				endsAt: PHILOSOPHY.ends_at,
 				lessonPlanId: PHILOSOPHY.lesson_plan,
@@ -479,7 +489,7 @@ describe("LessonForm", () => {
 				onSubmit: rejectingWith(
 					validationError({
 						subject: ["Disciplina inválida."],
-						location: ["Turma inválida."],
+						class_group: ["Turma inválida."],
 						starts_at: ["Já existe uma aula neste horário."],
 						ends_at: ["O término deve ser depois do início."],
 						lesson_plan_id: ["Plano de aula não encontrado."],

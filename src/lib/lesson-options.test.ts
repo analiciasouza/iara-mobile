@@ -22,7 +22,9 @@ describe("lessonSummary", () => {
 	});
 
 	it("shows only the subject when the lesson has no class", () => {
-		expect(lessonSummary({ subject: "Arte", location: "" })).toBe("Arte");
+		expect(
+			lessonSummary({ subject: "Arte", class_group: "", location: "" }),
+		).toBe("Arte");
 	});
 });
 

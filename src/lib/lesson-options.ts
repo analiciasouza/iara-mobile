@@ -9,6 +9,7 @@ import {
 	toUtcWindow,
 	type UtcWindow,
 } from "./dates";
+import { classGroupAndRoom } from "./lessons";
 
 export type LessonOption = {
 	label: string;
@@ -24,15 +25,15 @@ const SUMMARY_SEPARATOR = " – ";
 const CANCELED_MARK = "(Cancelada)";
 
 /**
- * Disciplina e turma da aula (`História – 2º Médio A`), como no item e no detalhe da atividade.
- * A turma fica em `location`, onde o formulário de aula a grava (`TODO.md` 1.4); vazia, sai só a
- * disciplina.
+ * Disciplina, turma e sala da aula (`História – 2º Médio A • Sala 3`), como no item e no detalhe
+ * da atividade. Sem turma e sem sala, sai só a disciplina.
  */
 export function lessonSummary(
-	lesson: Pick<Lesson, "subject" | "location">,
+	lesson: Pick<Lesson, "subject" | "class_group" | "location">,
 ): string {
-	return lesson.location
-		? `${lesson.subject}${SUMMARY_SEPARATOR}${lesson.location}`
+	const place = classGroupAndRoom(lesson);
+	return place
+		? `${lesson.subject}${SUMMARY_SEPARATOR}${place}`
 		: lesson.subject;
 }
 

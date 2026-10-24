@@ -18,6 +18,7 @@ import { queryClient } from "@/lib/query-client";
 import {
 	ACTIVITIES_PATH,
 	activitiesPagePath,
+	activityPath,
 	PARENTS_MEETING,
 	READING,
 	serveActivities,
@@ -47,6 +48,7 @@ import { pickInNativePicker } from "@/test-support/native-picker";
 const APP_DIRECTORY = "./src/app";
 const ACTIVITIES_URL = "/lesson-plans/activities";
 const NEW_ACTIVITY_URL = "/lesson-plans/activities/new";
+const CREATED_ACTIVITY_URL = `${ACTIVITIES_URL}/aa000000-0000-4000-8000-000000000009`;
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 const TEACHER = {
 	id: "0b0f3c1e-5a0c-4a53-9e7a-2f2f2a9f6d11",
@@ -146,12 +148,12 @@ describe("new activity screen", () => {
 		return api.requestsTo("POST", ACTIVITIES_PATH);
 	}
 
-	// O backend de mentira cria a atividade e passa a devolvê-la na lista. Como o de verdade, a
-	// resposta repete o corpo enviado, sem `id`.
+	// O backend de mentira cria a atividade, devolve a atividade inteira, com `id`, e passa a
+	// devolvê-la na lista.
 	function acceptPost() {
-		api.on("POST", ACTIVITIES_PATH, ({ body }) => {
+		api.on("POST", ACTIVITIES_PATH, () => {
 			serveActivities(api, [READING, CREATED_ACTIVITY]);
-			return { status: 201, body };
+			return { status: 201, body: CREATED_ACTIVITY };
 		});
 	}
 
@@ -364,7 +366,7 @@ describe("new activity screen", () => {
 			expect(postRequests()[0].body).toMatchObject({ lesson_id: HISTORY.id });
 		});
 
-		it("goes back to Minhas Atividades, with the new activity on it", async () => {
+		it("goes back from the created activity to Minhas Atividades, with the new activity on it", async () => {
 			acceptPost();
 			const router = renderRouter(APP_DIRECTORY, {
 				initialUrl: ACTIVITIES_URL,
@@ -376,6 +378,14 @@ describe("new activity screen", () => {
 			await screen.findByRole("button", { name: SUBMIT_LABEL });
 
 			await sendActivity();
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
+
+			// O formulário saiu da pilha: voltar da atividade criada leva direto à lista.
+			await fireEvent.press(
+				await screen.findByRole("button", { name: "Voltar" }),
+			);
 
 			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
 			expect(
@@ -386,13 +396,22 @@ describe("new activity screen", () => {
 			expect(api.requestsTo("GET", activitiesPagePath())).toHaveLength(2);
 		});
 
-		it("goes to Minhas Atividades when the screen was opened straight from a link", async () => {
+		it("opens the created activity, from the answer of the API, without asking for it again", async () => {
 			acceptPost();
 			const { router } = await openLoadedForm();
 
 			await sendActivity();
 
-			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
+			expect(
+				await screen.findByRole("header", { name: CREATED_ACTIVITY.title }),
+			).toBeOnTheScreen();
+			expect(screen.getByText(CREATED_ACTIVITY.description)).toBeOnTheScreen();
+			expect(
+				api.requestsTo("GET", activityPath(CREATED_ACTIVITY.id)),
+			).toHaveLength(0);
 		});
 
 		it("shows progress on the button and does not send twice", async () => {
@@ -407,9 +426,13 @@ describe("new activity screen", () => {
 			expect(postRequests()).toHaveLength(1);
 			expect(router.getPathname()).toBe(NEW_ACTIVITY_URL);
 
-			await act(async () => postGate.resolve({ status: 201, body: {} }));
+			await act(async () =>
+				postGate.resolve({ status: 201, body: CREATED_ACTIVITY }),
+			);
 
-			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
 		});
 	});
 
@@ -457,7 +480,9 @@ describe("new activity screen", () => {
 			acceptPost();
 			await fireEvent.press(button(SUBMIT_LABEL));
 
-			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
 			expect(postRequests()).toHaveLength(2);
 		});
 
@@ -518,7 +543,9 @@ describe("new activity screen", () => {
 			await act(async () => onlineManager.setOnline(true));
 			await fireEvent.press(button(SUBMIT_LABEL));
 
-			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
 			expect(postRequests()).toHaveLength(1);
 		});
 	});

@@ -1,6 +1,7 @@
 import type { UtcWindow } from "@/lib/dates";
 
 import type { LessonPlanListFilters } from "./lesson-plans";
+import type { ActivityFilter } from "./schedule";
 
 // Toda chave de cache do app nasce aqui: chave escrita na tela é cache que a mutação não invalida.
 // As chaves de detalhe começam pela chave da lista para a invalidação da lista alcançar os dois.
@@ -18,9 +19,12 @@ export const queryKeys = {
 	lesson: (id: string) => ["lessons", "detail", id] as const,
 	// Prefixo de toda chave de atividade: é o que as mutações de atividade invalidam.
 	activitiesAll: ["activities"] as const,
-	// Todas as atividades, de todas as páginas: o filtro "Com aula" / "Avulsas" é feito no app
-	// enquanto a listagem não o aceita (`TODO.md` 1.5).
-	activitiesList: ["activities", "list"] as const,
+	// Prefixo das listas de atividades: é por ele que o detalhe procura a atividade já carregada
+	// em qualquer filtro, e o que a criação e a edição invalidam.
+	activityLists: ["activities", "list"] as const,
+	// O filtro "Todas" / "Com aula" / "Avulsas" vai na chave: cada um é uma busca própria à API.
+	activitiesList: (filter: ActivityFilter) =>
+		["activities", "list", filter] as const,
 	activity: (id: string) => ["activities", "detail", id] as const,
 	lessonPlans: ["lesson-plans"] as const,
 	// A lista é uma busca só, que acumula as páginas já pedidas: por isso a página não entra na

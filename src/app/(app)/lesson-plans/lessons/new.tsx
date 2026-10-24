@@ -11,7 +11,6 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { lessonPlanOptions } from "@/lib/lesson-plan-options";
-import { mockedLessonTitle } from "@/mocks/lessons";
 
 // O design mantém "Minhas Aulas" no cabeçalho desta tela; o nome dela é o título do conteúdo.
 const HEADER_TITLE = "Minhas Aulas";
@@ -28,25 +27,25 @@ export default function NewLessonScreen() {
 
 	const create = async ({
 		subject,
-		location,
+		classGroup,
 		startsAt,
 		endsAt,
 		lessonPlanId,
 	}: LessonFormValues) => {
-		await createLesson.mutateAsync({
-			// TODO: `title` é obrigatório na API e o design não o pergunta (`TODO.md` 1.4): o mock
-			// o deriva do nome da disciplina.
-			title: mockedLessonTitle(subject),
+		// Sem `title`, a aula leva o nome da disciplina; o design não tem campo de sala (`location`).
+		const lesson = await createLesson.mutateAsync({
 			subject,
-			// TODO: o campo "Turma" não tem lugar próprio na API (`TODO.md` 1.4): vai em `location`.
-			location,
+			class_group: classGroup,
 			starts_at: startsAt,
 			ends_at: endsAt,
 			lesson_plan_id: lessonPlanId,
 		});
-		// A resposta não traz o `id` da aula criada (`TODO.md` 1.4): o app volta para Minhas Aulas.
-		// A lista que já está na pilha é reaproveitada, e continua no dia que estava selecionado.
-		router.dismissTo(LESSONS_ROUTE);
+		// Dados da aula toma o lugar do formulário: voltar dali leva a Minhas Aulas, e não de novo
+		// ao formulário já enviado.
+		router.replace({
+			pathname: "/lesson-plans/lessons/[id]",
+			params: { id: lesson.id },
+		});
 	};
 
 	return (

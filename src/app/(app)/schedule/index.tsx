@@ -34,7 +34,11 @@ import {
 	localWeekStart,
 	toUtcWindow,
 } from "@/lib/dates";
-import { mockedLessonTopic, mockedScheduledLessonCount } from "@/mocks/lessons";
+import {
+	classGroupAndRoom,
+	lessonTopic,
+	scheduledLessonCount,
+} from "@/lib/lessons";
 
 const SCHEDULE_LIST_TEST_ID = "schedule-list";
 
@@ -166,7 +170,7 @@ export default function ScheduleScreen() {
 						ListHeaderComponent={
 							<View className="gap-four">
 								<WeekLessonsSummary
-									lessonCount={mockedScheduledLessonCount(weekLessons)}
+									lessonCount={scheduledLessonCount(weekLessons)}
 									// Minhas Aulas abre no dia de hoje, o padrão daquela tela (decisão de 15 de
 									// outubro de 2026).
 									onDetailsPress={() => router.push(LESSONS_ROUTE)}
@@ -215,8 +219,8 @@ export default function ScheduleScreen() {
 						renderItem={({ item: lesson }) => (
 							<LessonCard
 								subject={lesson.subject}
-								location={lesson.location}
-								topic={mockedLessonTopic(lesson, plans)}
+								classGroupAndRoom={classGroupAndRoom(lesson)}
+								topic={lessonTopic(lesson, plans)}
 								startsAt={lesson.starts_at}
 								endsAt={lesson.ends_at}
 								isCanceled={lesson.is_canceled}

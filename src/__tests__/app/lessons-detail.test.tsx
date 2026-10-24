@@ -136,8 +136,10 @@ describe("lesson data screen", () => {
 	// O backend de mentira aceita a alteração e passa a devolver a aula já alterada.
 	function acceptPatch(lesson: Lesson, changed: Partial<Lesson>) {
 		api.on("PATCH", lessonPath(lesson.id), () => {
-			serveLessons(api, [{ ...lesson, ...changed }]);
-			return { status: 200, body: {} };
+			// A API devolve o objeto inteiro, já alterado.
+			const updated = { ...lesson, ...changed };
+			serveLessons(api, [updated]);
+			return { status: 200, body: updated };
 		});
 	}
 
@@ -221,6 +223,28 @@ describe("lesson data screen", () => {
 			).toBeOnTheScreen();
 			expect(screen.getByLabelText("Hora de Início: 07:30")).toBeOnTheScreen();
 			expect(screen.getByLabelText("Hora de Término: 09:10")).toBeOnTheScreen();
+		});
+
+		it("shows only the class when the lesson has no room", async () => {
+			const withoutRoom = { ...PHILOSOPHY, location: "" };
+			serveLessons(api, [withoutRoom]);
+			await openLoadedLesson(withoutRoom);
+
+			expect(screen.getByLabelText("Turma: 3º Médio B")).toBeOnTheScreen();
+		});
+
+		it("shows once the class an older lesson kept in the room field", async () => {
+			const olderLesson = {
+				...PHILOSOPHY,
+				class_group: "",
+				location: "3º Médio B • Sala 14",
+			};
+			serveLessons(api, [olderLesson]);
+			await openLoadedLesson(olderLesson);
+
+			expect(
+				screen.getByLabelText("Turma: 3º Médio B • Sala 14"),
+			).toBeOnTheScreen();
 		});
 
 		it("shows the linked plan by its title, with the notice and the two actions", async () => {
@@ -380,7 +404,9 @@ describe("lesson data screen", () => {
 			expect(button(UNLINK_LABEL)).not.toBeBusy();
 			expect(button(CANCEL_LINK_LABEL)).toBeDisabled();
 
-			await act(async () => patchGate.resolve({ status: 200, body: {} }));
+			await act(async () =>
+				patchGate.resolve({ status: 200, body: PHILOSOPHY }),
+			);
 
 			await waitFor(() => expect(button(CHANGE_PLAN_LABEL)).toBeEnabled());
 		});
@@ -441,7 +467,9 @@ describe("lesson data screen", () => {
 			expect(button(CHANGE_PLAN_LABEL)).toBeDisabled();
 			expect(button(CHANGE_PLAN_LABEL)).not.toBeBusy();
 
-			await act(async () => patchGate.resolve({ status: 200, body: {} }));
+			await act(async () =>
+				patchGate.resolve({ status: 200, body: PHILOSOPHY }),
+			);
 
 			await waitFor(() => expect(button(UNLINK_LABEL)).toBeEnabled());
 		});
@@ -581,7 +609,9 @@ describe("lesson data screen", () => {
 			await fireEvent.press(button(CONFIRM_CANCEL_LABEL));
 			expect(patchRequests(PHILOSOPHY)).toHaveLength(1);
 
-			await act(async () => patchGate.resolve({ status: 200, body: {} }));
+			await act(async () =>
+				patchGate.resolve({ status: 200, body: PHILOSOPHY }),
+			);
 
 			await waitFor(() =>
 				expect(screen.queryByRole("header", { name: CANCEL_TITLE })).toBeNull(),

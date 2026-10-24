@@ -35,17 +35,18 @@ export default function EditLessonScreen() {
 
 	const save = async ({
 		subject,
-		location,
+		classGroup,
 		startsAt,
 		endsAt,
 		lessonPlanId,
 	}: LessonFormValues) => {
-		// `title` não é enviado: o design não tem o campo, e a edição mantém o da aula.
+		// `title` e `location` (sala) não são enviados: o design não tem os campos, e a edição mantém
+		// os da aula.
 		await updateLesson.mutateAsync({
 			id,
 			changes: {
 				subject,
-				location,
+				class_group: classGroup,
 				starts_at: startsAt,
 				ends_at: endsAt,
 				lesson_plan_id: lessonPlanId,
