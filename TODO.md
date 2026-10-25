@@ -582,7 +582,14 @@ Telas que juntam o que as fases anteriores já buscam.
   - **Área de toque:** no mínimo 44pt, pelos tokens `touch` 44, `field` 44, `button` 48 e `tab-bar` 64 (`tailwind.config.js`). Isso cobre o `IconButton` (`min-h-touch min-w-touch` ou `size-touch`), as linhas de Configurações, as opções de rádio e os chips de filtro, com o `Pressable` de 44pt em volta da pílula.
   - **Fonte ampliada:** nenhum texto usa `allowFontScaling={false}` nem `maxFontSizeMultiplier`; só o valor dos campos de seleção e de data tem `numberOfLines={1}`.
   - **Contraste:** sem mudança; os pares abaixo do mínimo seguem registrados em 2.17, sem troca, por decisão da usuária.
-  - **Falta:** teste com TalkBack e VoiceOver e com fonte ampliada em aparelho. O item fica aberto até essa conferência.
+  - **Segunda passada pelo código, em 25 de outubro de 2026**, com os itens da skill `native-accessibility` que a primeira não cobriu, sem rodar o app:
+    - **Estado:** `accessibilityState` em aba (`selected`), chip de filtro (`selected`), rádio e lembrete (`checked`), botão (`disabled` e `busy`), seleção (`expanded`) e carregando (`busy`).
+    - **Status com texto:** "Cancelada" no card de aula e o rótulo do chip de status do plano; o aviso sem conexão tem texto, e o ícone só o reforça.
+    - **Anúncios:** erro de campo, alerta de formulário (erro e sucesso), estado de erro, aviso sem conexão e andamento da geração do plano têm `accessibilityLiveRegion` no Android e `announceForAccessibility` no iOS (`useIosAnnouncement`). O erro do campo também vai no `accessibilityHint` do controle.
+    - **Modais:** todos passam pelo `ModalCard`, com `accessibilityViewIsModal`, `onAccessibilityEscape` e `onRequestClose` (voltar do Android).
+    - **Reduzir movimento:** a única animação do app é o splash, que respeita `isReduceMotionEnabled`.
+    - **Achado, sem efeito para o usuário:** `field-shell.tsx` repete a lógica de `useIosAnnouncement` em vez de usar o hook. Não foi alterado.
+  - **Falta:** teste com TalkBack e VoiceOver e com fonte ampliada em aparelho. O item fica aberto até essa conferência. A máquina de desenvolvimento não tem emulador (4.10).
 - [ ] APK final com `eas build -p android --profile preview`.
 
 **Feito em 24 de outubro de 2026**, na branch `feat/phase-11-wrap-up`, commit `86b3dde` (`feat(api): regenerate types and fetch lessons by date window`): o `gen:api` e a janela de aulas (1.4, 1.5, 5.11, 5.47 e 5.49). Verificação: `bunx biome check .`, `bunx tsc --noEmit` e `bun run test:coverage` passando, com 148 suítes e 1903 testes, todos os arquivos com 90% ou mais. A suíte completa com todos os workers teve timeouts de 5 s em suítes diferentes a cada rodada, com a máquina sobrecarregada (load average 70 em 10 núcleos), e passou inteira com `--maxWorkers=50%`; as suítes que falharam passam isoladas.
