@@ -8,7 +8,6 @@ import {
 	View,
 } from "react-native";
 import Animated, {
-	Easing,
 	useAnimatedStyle,
 	useSharedValue,
 	withDelay,
@@ -17,38 +16,46 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-// O PDF mostra a estrela em 9 quadros, cada um 90° adiante do anterior: são 8 passos até o último.
-const STAR_TURN_COUNT = 8;
-const STAR_TURN_DEGREES = 90;
-const STAR_TURN_MS = 130;
-const STAR_SPIN_MS = STAR_TURN_COUNT * STAR_TURN_MS;
+// O PDF mostra 9 quadros da estrela, sempre em pé: só as cores das pontas trocam de lugar. Como a
+// estrela tem simetria de 180°, os quadros saem de duas imagens (A e B), cada uma também girada
+// 180°, na ordem A, B, A180, B180, A, ... O último quadro fica um intervalo na tela antes do logotipo.
+const STAR_FRAME_COUNT = 9;
+const STAR_FRAME_MS = 115;
+const STAR_FLIPBOOK_MS = STAR_FRAME_COUNT * STAR_FRAME_MS;
 const LOGO_REVEAL_MS = 250;
 const LOGO_HOLD_MS = 350;
-// Sem movimento não há giro: o logotipo completo aparece de uma vez e fica um instante na tela.
+// Sem movimento não há troca de quadros: o logotipo completo aparece de uma vez e fica um instante.
 const REDUCED_MOTION_LOGO_HOLD_MS = 600;
 const SPLASH_EXIT_MS = 300;
 
-/** Tempo da sequência completa, do primeiro giro ao fim da saída. */
+/** Tempo da sequência completa, do primeiro quadro ao fim da saída. */
 export const SPLASH_DURATION_MS =
-	STAR_SPIN_MS + LOGO_REVEAL_MS + LOGO_HOLD_MS + SPLASH_EXIT_MS;
+	STAR_FLIPBOOK_MS + LOGO_REVEAL_MS + LOGO_HOLD_MS + SPLASH_EXIT_MS;
 /** Tempo da sequência com "reduzir movimento" ligado. */
 export const REDUCED_MOTION_SPLASH_DURATION_MS =
 	REDUCED_MOTION_LOGO_HOLD_MS + SPLASH_EXIT_MS;
 
 const HIDDEN = 0;
 const VISIBLE = 1;
-const TURN_EASING = Easing.out(Easing.cubic);
+const FIRST_FRAME = 0;
+// Cada par de quadros (A e B) repete o anterior girado 180°.
+const FRAMES_PER_TURN = 2;
+const UPRIGHT_DEGREES = 0;
+const HALF_TURN_DEGREES = 180;
+// A troca de quadro é instantânea, como num flipbook.
+const FRAME_SWAP = { duration: 0 };
 const SPLASH_LABEL = "IARA";
 
 // `require` com caminho relativo pelo mesmo motivo do `auth-screen.tsx`: o projeto não declara o
 // tipo de módulo `.png` e o Jest só mapeia `@/` para `src/`.
-const STAR: ImageSourcePropType = require("../../assets/images/splash.png");
+const STAR_FRAME_A: ImageSourcePropType = require("../../assets/images/splash.png");
+const STAR_FRAME_B: ImageSourcePropType = require("../../assets/images/splash_2.png");
 const LOGO: ImageSourcePropType = require("../../assets/images/iara-logo.png");
 
 /**
  * Lê o ajuste "reduzir movimento" do sistema; `null` enquanto a resposta não chega. Se a leitura
- * falhar, vale como ligado: é melhor deixar de girar para quem não pediu do que girar para quem
- * pediu que não girasse.
+ * falhar, vale como ligado: é melhor deixar de animar para quem não pediu do que animar para quem
+ * pediu que não animasse.
  */
 function useIsReduceMotionEnabled() {
 	const [isEnabled, setIsEnabled] = useState<boolean | null>(null);
@@ -76,12 +83,12 @@ type AnimatedSplashProps = {
 
 /**
  * Splash animado que sucede a splash nativa: a estrela começa no mesmo tamanho e posição dela,
- * gira em passos de 90° e dá lugar ao logotipo completo; então a camada some e revela o app,
+ * troca as cores das pontas quadro a quadro e dá lugar ao logotipo completo; então a camada some e revela o app,
  * já montado por baixo. Com "reduzir movimento", mostra só o logotipo completo por um instante.
  */
 export function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
 	const isReduceMotionEnabled = useIsReduceMotionEnabled();
-	const starRotation = useSharedValue(0);
+	const starFrame = useSharedValue(FIRST_FRAME);
 	const starOpacity = useSharedValue(VISIBLE);
 	const logoOpacity = useSharedValue(HIDDEN);
 	const splashOpacity = useSharedValue(VISIBLE);
@@ -109,29 +116,27 @@ export function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
 			return;
 		}
 
-		const turns = Array.from({ length: STAR_TURN_COUNT }, (_, index) =>
-			withTiming((index + 1) * STAR_TURN_DEGREES, {
-				duration: STAR_TURN_MS,
-				easing: TURN_EASING,
-			}),
+		const frameSwaps = Array.from(
+			{ length: STAR_FRAME_COUNT - 1 },
+			(_, index) => withDelay(STAR_FRAME_MS, withTiming(index + 1, FRAME_SWAP)),
 		);
-		starRotation.value = withSequence(...turns);
+		starFrame.value = withSequence(...frameSwaps);
 		starOpacity.value = withDelay(
-			STAR_SPIN_MS,
+			STAR_FLIPBOOK_MS,
 			withTiming(HIDDEN, { duration: LOGO_REVEAL_MS }),
 		);
 		logoOpacity.value = withDelay(
-			STAR_SPIN_MS,
+			STAR_FLIPBOOK_MS,
 			withTiming(VISIBLE, { duration: LOGO_REVEAL_MS }),
 		);
 		splashOpacity.value = withDelay(
-			STAR_SPIN_MS + LOGO_REVEAL_MS + LOGO_HOLD_MS,
+			STAR_FLIPBOOK_MS + LOGO_REVEAL_MS + LOGO_HOLD_MS,
 			withTiming(HIDDEN, { duration: SPLASH_EXIT_MS }, finishWhenDone),
 		);
 	}, [
 		isReduceMotionEnabled,
 		onFinish,
-		starRotation,
+		starFrame,
 		starOpacity,
 		logoOpacity,
 		splashOpacity,
@@ -140,9 +145,25 @@ export function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
 	const splashStyle = useAnimatedStyle(() => ({
 		opacity: splashOpacity.value,
 	}));
-	const starStyle = useAnimatedStyle(() => ({
-		opacity: starOpacity.value,
-		transform: [{ rotate: `${starRotation.value}deg` }],
+	const starStyle = useAnimatedStyle(() => {
+		const isHalfTurned =
+			Math.floor(starFrame.value / FRAMES_PER_TURN) % 2 === 1;
+		return {
+			opacity: starOpacity.value,
+			transform: [
+				{ rotate: `${isHalfTurned ? HALF_TURN_DEGREES : UPRIGHT_DEGREES}deg` },
+			],
+		};
+	});
+	const isFrameA = (frame: number) => {
+		"worklet";
+		return frame % FRAMES_PER_TURN === 0;
+	};
+	const starFrameAStyle = useAnimatedStyle(() => ({
+		opacity: isFrameA(starFrame.value) ? VISIBLE : HIDDEN,
+	}));
+	const starFrameBStyle = useAnimatedStyle(() => ({
+		opacity: isFrameA(starFrame.value) ? HIDDEN : VISIBLE,
 	}));
 	const logoStyle = useAnimatedStyle(() => ({ opacity: logoOpacity.value }));
 
@@ -160,11 +181,24 @@ export function AnimatedSplash({ onFinish }: AnimatedSplashProps) {
 			<StatusBar style="dark" />
 			<View className="flex-1 bg-background">
 				<View className="absolute inset-0 items-center justify-center">
+					{/* Os dois quadros ficam montados e só a opacidade alterna: trocar o `source` faria a
+					    estrela piscar enquanto a imagem nova carrega. Ambos ocupam a caixa da estrela da
+					    splash nativa, centralizados, para o quadro B (mais baixo) não dar salto. */}
 					<Animated.View style={starStyle}>
-						<Image
-							source={STAR}
-							className="h-splash-star-height w-splash-star-width"
-						/>
+						<Animated.View style={starFrameAStyle}>
+							<Image
+								source={STAR_FRAME_A}
+								resizeMode="contain"
+								className="h-splash-star-height w-splash-star-width"
+							/>
+						</Animated.View>
+						<Animated.View style={[StyleSheet.absoluteFill, starFrameBStyle]}>
+							<Image
+								source={STAR_FRAME_B}
+								resizeMode="contain"
+								className="h-splash-star-height w-splash-star-width"
+							/>
+						</Animated.View>
 					</Animated.View>
 				</View>
 				<View className="absolute inset-0 items-center justify-center">
