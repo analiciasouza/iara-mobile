@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { PermissionStatus } from "expo-notifications";
-
+import { notifications } from "./notifications-module";
 import { readNotificationPermission } from "./register-device";
 
 // A data de "Agora Não" fica no AsyncStorage: é preferência do aparelho, não dado sensível, e
@@ -43,9 +42,13 @@ async function isSnoozed(now: number): Promise<boolean> {
 export async function shouldOfferRemindersPrompt(
 	now = Date.now(),
 ): Promise<boolean> {
+	// Sem push (Expo Go), não há permissão a pedir.
+	if (!notifications) {
+		return false;
+	}
 	try {
 		const permission = await readNotificationPermission();
-		if (permission !== PermissionStatus.UNDETERMINED) {
+		if (permission !== notifications.PermissionStatus.UNDETERMINED) {
 			return false;
 		}
 		return !(await isSnoozed(now));

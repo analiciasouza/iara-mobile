@@ -29,6 +29,8 @@ import {
 // registro não pediria o token.
 jest.mock("expo-constants", () => ({
 	__esModule: true,
+	ExecutionEnvironment:
+		jest.requireActual("expo-constants").ExecutionEnvironment,
 	default: {
 		expoConfig: { extra: { eas: { projectId: "eas-project-id" } } },
 	},

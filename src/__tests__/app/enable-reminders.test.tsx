@@ -35,6 +35,7 @@ jest.mock("expo-constants", () => {
 	const actual = jest.requireActual("expo-constants");
 	return {
 		__esModule: true,
+		ExecutionEnvironment: actual.ExecutionEnvironment,
 		default: {
 			...actual.default,
 			expoConfig: { extra: { eas: { projectId: "eas-project-id" } } },

@@ -31,6 +31,8 @@ import {
 // para cada teste escolher a configuração.
 jest.mock("expo-constants", () => ({
 	__esModule: true,
+	ExecutionEnvironment:
+		jest.requireActual("expo-constants").ExecutionEnvironment,
 	default: { expoConfig: null },
 }));
 
