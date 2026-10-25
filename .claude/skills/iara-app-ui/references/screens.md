@@ -242,7 +242,7 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 
 ## 8. Perfil (p. 11)
 
-**Implementado** na Fase 9, em 16 de outubro de 2026, com as decisões da usuária dessa data (`TODO.md` 1.1, 2.13 e 5.42). Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.45). As diferenças em relação ao PDF estão em `TODO.md` 5.44. A pilha `profile/` tem `initialRouteName` (`TODO.md` 5.20): Configurações e Sobre o Aplicativo abertas por link voltam para Meu Perfil.
+**Implementado** na Fase 9, em 16 de outubro de 2026, com as decisões da usuária dessa data (`TODO.md` 1.1, 2.13 e 5.42). Só rodou no Jest: nada foi visto em aparelho nem contra o backend (`TODO.md` 5.45). As diferenças em relação ao PDF estão em `TODO.md` 5.44. A pilha `profile/` tem `anchor` (`TODO.md` 5.20): Configurações e Sobre o Aplicativo abertas por link voltam para Meu Perfil.
 
 **Meu Perfil** (`profile/index.tsx`) — cabeçalho "Meu Perfil" com seta (sem tela anterior, leva ao Início), `Avatar`, nome e e-mail → `GET /auth/me/` (o e-mail em `on-primary`, não no tom claro do PDF ⚠️); botão "Configurações" (`Button` `inverse`) → `profile/settings`; "Histórico".
 

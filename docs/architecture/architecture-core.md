@@ -274,7 +274,7 @@ Se um dia precisar virar serviço, a fronteira já está no lugar certo.
 | Módulo de IA | Pacote Python em `apps/ia`, cliente OpenAI-compatível | Fechado |
 | Provedor de LLM | Qwen (gratuito) *ou* OpenAI | **Pendente — custo de adiar ≈ zero** (§4.5) |
 | Painel web | React 19 + TanStack Start/Router + Vite + Tailwind v4 | Fechado (§4.7) |
-| Mobile | Expo SDK 57 + Expo Router + NativeWind | Fechado (§4.6) |
+| Mobile | Expo SDK 58 + Expo Router + NativeWind | Fechado (§4.6) |
 | Distribuição do mobile | APK direto + Expo Go · **sem loja** | Fechado (§4.6) |
 | Estado nos dois fronts | TanStack Query · sem Redux | Fechado |
 | Lint e formato nos fronts | Biome | Fechado |
@@ -367,7 +367,7 @@ LLM_MODEL=qwen-plus
 
 **Expo vs Flutter:** Flutter é tecnicamente melhor em vários aspectos, **mas** Dart não aparece em nenhum outro lugar do projeto. Com Expo + React, o time trabalha com TypeScript no mobile e no painel: um modelo mental, tipos gerados do mesmo schema, uma única curva.
 
-**Stack em uso:** Expo SDK 57, Expo Router com `typedRoutes`, NativeWind 4 + Tailwind, Biome, bun.
+**Stack em uso:** Expo SDK 58, Expo Router com `typedRoutes`, NativeWind 4 + Tailwind, Biome, bun.
 
 **Distribuição — sem loja de aplicativos.**
 
@@ -1169,7 +1169,7 @@ Se depende de alguém fora do time entregar textos, PDFs ou vídeos, é **depend
 | 04 | Celery + Redis, plano B em Postgres | 4.4 | **Alta** — 1 dia | Fechada |
 | 05 | LLM via protocolo OpenAI-compatível | 4.5 | **Alta** — configuração | Fechada |
 | 06 | Provedor de LLM: Qwen ou OpenAI | 4.5, 11.3 | Alta | **Pendente** |
-| 07 | Expo SDK 57 + Expo Router + NativeWind | 4.6 | Baixa | Fechada |
+| 07 | Expo SDK 58 + Expo Router + NativeWind | 4.6 | Baixa | Fechada |
 | 08 | Painel em React + TanStack + Tailwind | 4.7 | Média | Fechada |
 | 09 | Storage abstraído, provedor depois | 4.8 | Alta na abstração | Parcial |
 | 10 | JWT com refresh rotativo | 7.6 | Média | Fechada |

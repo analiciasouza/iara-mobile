@@ -41,11 +41,11 @@ O projeto já está scaffoldado. Esta é a stack em uso:
 
 | Item | Escolha |
 |---|---|
-| Runtime | **Expo SDK 57** · React Native 0.86 · React 19.2 |
+| Runtime | **Expo SDK 58** · React Native 0.88 · React 19.3 |
 | Navegação | **Expo Router** — file-based em `src/app/`, com `typedRoutes` ligado |
 | Estilo | **NativeWind 4** + Tailwind 3 |
 | Componentes | `@expo/ui`, `expo-symbols`, `expo-image`, `expo-glass-effect` |
-| Vídeo | `expo-video` (`~57.0.5`, com o plugin `expo-video` no `app.json`) — player do Bem-Estar (§7.3), aprovado em 10 de outubro de 2026 |
+| Vídeo | `expo-video` (`~58.0.12`, com o plugin `expo-video` no `app.json`) — player do Bem-Estar (§7.3), aprovado em 10 de outubro de 2026 |
 | Lint e formato | **Biome** — tabs, aspas duplas |
 | Gerenciador | **bun** |
 | Compilador | React Compiler ligado (`experiments.reactCompiler`) |
