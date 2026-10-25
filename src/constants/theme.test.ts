@@ -189,12 +189,19 @@ describe("theme tokens", () => {
 			touch: 44,
 			"logo-width": expect.any(Number),
 			"logo-height": expect.any(Number),
+			"splash-star-width": expect.any(Number),
+			"splash-star-height": expect.any(Number),
 		});
 	});
 
 	it("sizes the logo as its 1x image file, 207 by 63", () => {
 		expect(Sizes["logo-width"]).toBe(207);
 		expect(Sizes["logo-height"]).toBe(63);
+	});
+
+	it("sizes the splash star as its 1x image file, 76 by 88, the width of the native splash", () => {
+		expect(Sizes["splash-star-width"]).toBe(76);
+		expect(Sizes["splash-star-height"]).toBe(88);
 	});
 
 	it("keeps component sizes out of the spacing scale", () => {

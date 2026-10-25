@@ -10,6 +10,7 @@ import {
 } from "expo-router/testing-library";
 import * as SecureStore from "expo-secure-store";
 import * as SplashScreen from "expo-splash-screen";
+import { AccessibilityInfo } from "react-native";
 import { apiRequest } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 import {
@@ -34,6 +35,8 @@ jest.mock("expo-splash-screen", () => ({
 const APP_DIRECTORY = "./src/app";
 // O Início não tem título de tela: quem o identifica é a saudação, com ou sem o nome.
 const HOME_GREETING = /^Olá/;
+// O splash animado inteiro é lido como a imagem da marca.
+const ANIMATED_SPLASH = { name: "IARA" };
 const LESSON_PLANS = { count: 1, results: [{ id: "plan-1" }] };
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 // O persister grava no máximo uma vez por segundo: a espera precisa cobrir esse intervalo.
@@ -109,6 +112,52 @@ describe("root layout", () => {
 			await screen.findByRole("header", { name: HOME_GREETING }),
 		).toBeOnTheScreen();
 		expect(hideSplash).toHaveBeenCalledTimes(1);
+	});
+
+	describe("animated splash", () => {
+		// O splash só começa a animação depois de ler o ajuste "reduzir movimento": segurar essa
+		// resposta deixa o splash na tela pelo tempo que o teste quiser.
+		function holdReduceMotionSetting() {
+			const setting = deferred<boolean>();
+			jest
+				.mocked(AccessibilityInfo.isReduceMotionEnabled)
+				.mockReturnValueOnce(setting.promise);
+			return setting;
+		}
+
+		it("does not start before the app is ready", async () => {
+			mockedUseFonts.mockReturnValue([false, null]);
+
+			await renderRouter(APP_DIRECTORY);
+
+			expect(
+				screen.queryByRole("image", ANIMATED_SPLASH),
+			).not.toBeOnTheScreen();
+		});
+
+		it("takes the place of the native splash and hides the app until the animation ends", async () => {
+			mockedUseFonts.mockReturnValue([true, null]);
+			const setting = holdReduceMotionSetting();
+
+			await renderRouter(APP_DIRECTORY);
+
+			expect(
+				await screen.findByRole("image", ANIMATED_SPLASH),
+			).toBeOnTheScreen();
+			expect(hideSplash).toHaveBeenCalledTimes(1);
+			// O app já monta por baixo, para estar pronto quando a camada sumir, mas o splash prende o
+			// leitor de tela e o tira da árvore de acessibilidade.
+			expect(screen.queryByRole("header")).not.toBeOnTheScreen();
+
+			await act(async () => setting.resolve(false));
+
+			expect(
+				await screen.findByRole("header", { name: HOME_GREETING }),
+			).toBeOnTheScreen();
+			expect(
+				screen.queryByRole("image", ANIMATED_SPLASH),
+			).not.toBeOnTheScreen();
+		});
 	});
 
 	it("restores the query cache saved on the device when the app opens", async () => {
