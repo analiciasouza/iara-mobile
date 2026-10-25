@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { createRef } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Pressable, Text, type TextInput } from "react-native";
+import { Pressable, Text, type TextInputInstance } from "react-native";
 
 import { Colors } from "@/constants/theme";
 
@@ -20,7 +20,7 @@ const API_SUBJECT_MESSAGE = "Disciplina já cadastrada nesta turma";
 
 type LessonFormExampleProps = {
 	onValidSubmit: (form: LessonForm) => void;
-	onInputMount?: (input: TextInput | null) => void;
+	onInputMount?: (input: TextInputInstance | null) => void;
 };
 
 function LessonFormExample({
@@ -54,7 +54,7 @@ function LessonFormExample({
 			/>
 			<Pressable
 				accessibilityRole="button"
-				onPress={handleSubmit(onValidSubmit)}
+				onPress={() => handleSubmit(onValidSubmit)()}
 			>
 				<Text>Criar aula</Text>
 			</Pressable>
@@ -197,7 +197,7 @@ describe("TextField", () => {
 	});
 
 	it("hands the text input to the given ref", async () => {
-		const inputRef = createRef<TextInput>();
+		const inputRef = createRef<TextInputInstance>();
 
 		await render(<TextField ref={inputRef} label="Turma" />);
 
@@ -250,7 +250,7 @@ describe("TextField", () => {
 		});
 
 		it("lets the form focus the field through the ref", async () => {
-			const mountedInputs: TextInput[] = [];
+			const mountedInputs: TextInputInstance[] = [];
 			await render(
 				<LessonFormExample
 					onValidSubmit={jest.fn()}

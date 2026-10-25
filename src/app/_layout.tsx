@@ -62,7 +62,8 @@ function AuthGate() {
 				}
 			>
 				<Stack screenOptions={{ headerShown: false }}>
-					<Stack.Protected guard={isSignedIn}>
+					{/* Sem o destino explícito, o Expo Router manda para `/(auth)`, que não tem tela inicial. */}
+					<Stack.Protected guard={isSignedIn} redirectTo="/login">
 						<Stack.Screen name="(app)" />
 					</Stack.Protected>
 					<Stack.Protected guard={!isSignedIn}>

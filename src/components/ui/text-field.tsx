@@ -1,5 +1,10 @@
 import type { ReactNode, Ref } from "react";
-import { TextInput, type TextInputProps, View } from "react-native";
+import {
+	TextInput,
+	type TextInputInstance,
+	type TextInputProps,
+	View,
+} from "react-native";
 
 import { Colors } from "@/constants/theme";
 
@@ -28,7 +33,7 @@ export type TextFieldProps = ForwardedTextInputProps &
 		variant?: FieldVariant;
 		// Controle no fim da caixa, depois do texto (o olho do campo de senha).
 		trailing?: ReactNode;
-		ref?: Ref<TextInput>;
+		ref?: Ref<TextInputInstance>;
 	};
 
 export function TextField({

@@ -44,10 +44,9 @@ const PDF_OPEN_ERROR_MESSAGE =
 const BROWSER_OPENED = { type: "opened" } as WebBrowserResult;
 
 async function openPdf(mediaId = PDF.id) {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: `/wellbeing/${BREATHE.id}/pdf/${mediaId}`,
 	});
-	await router;
 	await screen.findByRole("header", { name: "Bem-Estar" });
 	return { router };
 }

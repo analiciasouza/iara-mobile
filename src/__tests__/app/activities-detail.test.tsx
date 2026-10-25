@@ -77,13 +77,10 @@ function activityUrl(activity: Pick<Activity, "id">) {
 	return `${ACTIVITIES_URL}/${activity.id}`;
 }
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openActivity(activity: Pick<Activity, "id">) {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: activityUrl(activity),
 	});
-	await router;
 	await screen.findByRole("header", { name: HEADER_TITLE });
 	return { router };
 }
@@ -96,8 +93,9 @@ async function openLoadedActivity(activity: Activity) {
 
 // Abre a lista e, dela, o detalhe: é o caminho comum, com a lista por baixo na pilha.
 async function openFromList(activity: Activity) {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: ACTIVITIES_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: ACTIVITIES_URL,
+	});
 	await fireEvent.press(
 		await screen.findByRole("link", {
 			name: new RegExp(`^${activity.title},`),

@@ -43,10 +43,9 @@ const VIDEO_OFFLINE_MESSAGE =
 	"O vídeo precisa de conexão com a internet. Conecte-se para assistir.";
 
 async function openVideo(mediaId = VIDEO.id, moduleId = BREATHE.id) {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: `/wellbeing/${moduleId}/video/${mediaId}`,
 	});
-	await router;
 	await screen.findByRole("header", { name: "Bem-Estar" });
 	return { router };
 }

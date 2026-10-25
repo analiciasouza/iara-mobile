@@ -72,11 +72,10 @@ function editUrl(lesson: Pick<Lesson, "id">) {
 	return `${lessonUrl(lesson)}/edit`;
 }
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openEdition(lesson: Pick<Lesson, "id">) {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: editUrl(lesson) });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: editUrl(lesson),
+	});
 	await screen.findAllByRole("header", { name: SCREEN_TITLE });
 	return { router };
 }
@@ -386,10 +385,9 @@ describe("edit lesson screen", () => {
 
 		it("goes back to the data of the lesson it was opened from", async () => {
 			acceptPatch(PHILOSOPHY, { class_group: "3º Médio C" });
-			const router = renderRouter(APP_DIRECTORY, {
+			const router = await renderRouter(APP_DIRECTORY, {
 				initialUrl: lessonUrl(PHILOSOPHY),
 			});
-			await router;
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Editar aula" }),
 			);
@@ -493,10 +491,9 @@ describe("edit lesson screen", () => {
 
 	describe("navigation", () => {
 		it("goes back to the data of the lesson from the back arrow, without saving", async () => {
-			const router = renderRouter(APP_DIRECTORY, {
+			const router = await renderRouter(APP_DIRECTORY, {
 				initialUrl: lessonUrl(PHILOSOPHY),
 			});
-			await router;
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Editar aula" }),
 			);

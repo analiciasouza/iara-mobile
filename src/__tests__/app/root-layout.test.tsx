@@ -193,8 +193,7 @@ describe("root layout", () => {
 		// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que
 		// é uma promise, entregaria o resultado dela, sem `getSegments`.
 		async function openApp(initialUrl?: string) {
-			const router = renderRouter(APP_DIRECTORY, { initialUrl });
-			await router;
+			const router = await renderRouter(APP_DIRECTORY, { initialUrl });
 			await screen.findAllByRole("header");
 			return { router };
 		}

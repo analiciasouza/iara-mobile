@@ -18,7 +18,10 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 
-jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
+jest.mock("expo-status-bar", () => ({
+	...jest.requireActual("expo-status-bar"),
+	StatusBar: jest.fn(() => null),
+}));
 
 const APP_DIRECTORY = "./src/app";
 const EMAIL = "ana@escola.br";
@@ -36,11 +39,8 @@ const UID = "MGIwZjNjMWU";
 const TOKEN = "d0k1-4f3a9c";
 const NEW_PASSWORD_URL = `/new-password?uid=${UID}&token=${TOKEN}`;
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é uma
-// promise, entregaria o resultado dela, sem `getPathname`.
 async function open(initialUrl: string) {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, { initialUrl });
 	await screen.findAllByRole("header");
 	return { router };
 }

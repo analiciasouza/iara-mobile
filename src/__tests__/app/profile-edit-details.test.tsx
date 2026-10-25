@@ -39,11 +39,8 @@ const TEACHER = {
 };
 const NEW_NAME = "Ana Souza";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function open(initialUrl: string, header: string) {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, { initialUrl });
 	await screen.findByRole("header", { name: header });
 	return { router };
 }

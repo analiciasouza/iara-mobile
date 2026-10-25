@@ -79,11 +79,10 @@ function lessonUrl(lesson: Pick<Lesson, "id">) {
 	return `/lesson-plans/lessons/${lesson.id}`;
 }
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openLesson(lesson: Pick<Lesson, "id">) {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: lessonUrl(lesson) });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: lessonUrl(lesson),
+	});
 	await screen.findByRole("header", { name: SCREEN_TITLE });
 	return { router };
 }
@@ -825,10 +824,9 @@ describe("lesson data screen", () => {
 		});
 
 		it("goes back to Minhas Aulas, where the lesson was opened", async () => {
-			const router = renderRouter(APP_DIRECTORY, {
+			const router = await renderRouter(APP_DIRECTORY, {
 				initialUrl: "/lesson-plans/lessons",
 			});
-			await router;
 			await fireEvent.press(
 				await screen.findByRole("link", { name: /^Filosofia,/ }),
 			);

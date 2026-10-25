@@ -88,7 +88,7 @@ export default function ForgotPasswordScreen() {
 						value={field.value}
 						onChangeText={field.onChange}
 						onBlur={field.onBlur}
-						onSubmitEditing={submit}
+						onSubmitEditing={() => submit()}
 						error={fieldState.error?.message}
 					/>
 				)}

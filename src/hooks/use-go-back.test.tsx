@@ -48,8 +48,7 @@ describe("useGoBack", () => {
 	});
 
 	it("goes back to the previous screen when there is one", async () => {
-		const router = renderRouter(ROUTES);
-		await router;
+		const router = await renderRouter(ROUTES);
 		await fireEvent.press(
 			screen.getByRole("button", { name: "Abrir detalhe" }),
 		);
@@ -61,8 +60,7 @@ describe("useGoBack", () => {
 	});
 
 	it("goes to the fallback when the screen was opened directly", async () => {
-		const router = renderRouter(ROUTES, { initialUrl: "/wellbeing" });
-		await router;
+		const router = await renderRouter(ROUTES, { initialUrl: "/wellbeing" });
 
 		await fireEvent.press(screen.getByRole("button", { name: "Voltar" }));
 

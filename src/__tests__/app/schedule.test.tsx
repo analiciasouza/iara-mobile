@@ -121,11 +121,10 @@ const LAST_FRIDAY_PHYSICS: Lesson = {
 
 const DEFAULT_LESSONS = [PHILOSOPHY, SOCIOLOGY, HISTORY, CANCELED_BIOLOGY];
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openSchedule() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: SCHEDULE_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: SCHEDULE_URL,
+	});
 	await screen.findByRole("header", { name: SCREEN_TITLE });
 	return { router };
 }

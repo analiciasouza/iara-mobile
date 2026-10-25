@@ -84,7 +84,7 @@ function NameForm({ initialName }: NameFormProps) {
 						value={field.value}
 						onChangeText={field.onChange}
 						onBlur={field.onBlur}
-						onSubmitEditing={submit}
+						onSubmitEditing={() => submit()}
 						error={fieldState.error?.message}
 					/>
 				)}

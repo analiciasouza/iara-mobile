@@ -81,11 +81,10 @@ const CREATED_LESSON: Lesson = {
 	ends_at: instantAt(TOMORROW, 10, 50),
 };
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openNewLesson() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: NEW_LESSON_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: NEW_LESSON_URL,
+	});
 	await screen.findByRole("header", { name: CONTENT_TITLE });
 	return { router };
 }
@@ -352,8 +351,9 @@ describe("new lesson screen", () => {
 
 		it("goes back from the created lesson to Minhas Aulas on the day that was selected, with the new lesson on it", async () => {
 			acceptPost();
-			const router = renderRouter(APP_DIRECTORY, { initialUrl: LESSONS_URL });
-			await router;
+			const router = await renderRouter(APP_DIRECTORY, {
+				initialUrl: LESSONS_URL,
+			});
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Data das aulas" }),
 			);
@@ -557,8 +557,9 @@ describe("new lesson screen", () => {
 
 	describe("navigation", () => {
 		it("goes back to Minhas Aulas from the back arrow, without creating anything", async () => {
-			const router = renderRouter(APP_DIRECTORY, { initialUrl: LESSONS_URL });
-			await router;
+			const router = await renderRouter(APP_DIRECTORY, {
+				initialUrl: LESSONS_URL,
+			});
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Nova aula" }),
 			);

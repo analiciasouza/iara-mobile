@@ -1,6 +1,6 @@
 import Pencil from "lucide-react-native/icons/pencil";
 import { useRef } from "react";
-import type { TextInput } from "react-native";
+import type { TextInputInstance } from "react-native";
 
 import { IconButton } from "@/components/ui/icon-button";
 import { TextField, type TextFieldProps } from "@/components/ui/text-field";
@@ -18,7 +18,7 @@ export function AnswerCard({
 	placeholder = DEFAULT_PLACEHOLDER,
 	...textFieldProps
 }: AnswerCardProps) {
-	const inputRef = useRef<TextInput>(null);
+	const inputRef = useRef<TextInputInstance>(null);
 
 	return (
 		<TextField

@@ -49,10 +49,9 @@ const PDF_ROW = `Material de apoio – PDF: ${PDF.caption}`;
 const NOT_FOUND_MESSAGE = "Este conteúdo não está mais disponível.";
 
 async function openModule(moduleId: string) {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: `/wellbeing/${moduleId}`,
 	});
-	await router;
 	await screen.findByRole("header", { name: "Bem-Estar" });
 	return { router };
 }

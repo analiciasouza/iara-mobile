@@ -88,11 +88,8 @@ describe("enable reminders screen", () => {
 		return api.requestsTo("POST", DEVICES_PATH).map(({ body }) => body);
 	}
 
-	// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-	// uma promise, entregaria o resultado dela, sem `getPathname`.
 	async function openApp(initialUrl?: string) {
-		const router = renderRouter(APP_DIRECTORY, { initialUrl });
-		await router;
+		const router = await renderRouter(APP_DIRECTORY, { initialUrl });
 		await screen.findAllByRole("header");
 		return { router };
 	}

@@ -91,11 +91,10 @@ const CREATED_ACTIVITY: Activity = {
 	starts_at: instantAt(TOMORROW, 15, 0),
 };
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openNewActivity() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: NEW_ACTIVITY_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: NEW_ACTIVITY_URL,
+	});
 	await screen.findByRole("header", { name: HEADER_TITLE });
 	return { router };
 }
@@ -368,10 +367,9 @@ describe("new activity screen", () => {
 
 		it("goes back from the created activity to Minhas Atividades, with the new activity on it", async () => {
 			acceptPost();
-			const router = renderRouter(APP_DIRECTORY, {
+			const router = await renderRouter(APP_DIRECTORY, {
 				initialUrl: ACTIVITIES_URL,
 			});
-			await router;
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Nova atividade" }),
 			);
@@ -552,10 +550,9 @@ describe("new activity screen", () => {
 
 	describe("navigation", () => {
 		it("goes back to Minhas Atividades from the back arrow, without creating anything", async () => {
-			const router = renderRouter(APP_DIRECTORY, {
+			const router = await renderRouter(APP_DIRECTORY, {
 				initialUrl: ACTIVITIES_URL,
 			});
-			await router;
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Nova atividade" }),
 			);

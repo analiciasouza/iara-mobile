@@ -69,11 +69,10 @@ const EXERCISES_LABEL =
 const PARENTS_MEETING_LABEL =
 	"Reunião de pais, Avulsa, Amanhã, 16:00, Não concluída";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openActivities() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: ACTIVITIES_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: ACTIVITIES_URL,
+	});
 	await screen.findByRole("header", { name: HEADER_TITLE });
 	return { router };
 }

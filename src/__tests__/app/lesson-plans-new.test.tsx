@@ -68,13 +68,10 @@ const CREATED_PLAN: LessonPlan = {
 
 type HostElement = ReturnType<typeof screen.getByRole>;
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openConversation() {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: "/lesson-plans/new",
 	});
-	await router;
 	await screen.findByRole("header", { name: SCREEN_TITLE });
 	return { router };
 }

@@ -69,13 +69,10 @@ const NO_LESSONS_TODAY_MESSAGE =
 	"Você não tem aulas hoje. Toque em “+” para criar uma aula.";
 const FORBIDDEN_MESSAGE = "Você não tem acesso às aulas.";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openLessons() {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: "/lesson-plans/lessons",
 	});
-	await router;
 	await screen.findByRole("header", { name: SCREEN_TITLE });
 	return { router };
 }

@@ -55,8 +55,7 @@ describe("schedule screen opened from the persisted cache", () => {
 		queryClient.clear();
 		onlineManager.setOnline(false);
 
-		const router = renderRouter("./src/app", { initialUrl: "/schedule" });
-		await router;
+		await renderRouter("./src/app", { initialUrl: "/schedule" });
 
 		expect(await screen.findByTestId("schedule-list")).toBeOnTheScreen();
 		expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();

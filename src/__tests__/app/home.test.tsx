@@ -125,11 +125,8 @@ async function openNotifications() {
 	await fireEvent.press(screen.getByRole("button", { name: "Notificações" }));
 }
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openHome() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: "/" });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, { initialUrl: "/" });
 	await screen.findByRole("header", { name: HOME_GREETING });
 	return { router };
 }

@@ -17,7 +17,10 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 
-jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
+jest.mock("expo-status-bar", () => ({
+	...jest.requireActual("expo-status-bar"),
+	StatusBar: jest.fn(() => null),
+}));
 
 const APP_DIRECTORY = "./src/app";
 // O Início não tem título de tela: quem o identifica é a saudação, com ou sem o nome.
@@ -52,11 +55,8 @@ function submitButton() {
 }
 
 async function openLogin(initialUrl = "/login") {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, { initialUrl });
 	await screen.findByRole("header", { name: "Bem-Vindo" });
-	// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-	// uma promise, entregaria o resultado dela, sem `getPathname` e `getSegments`.
 	return { router };
 }
 

@@ -67,11 +67,8 @@ describe("push notifications in the app", () => {
 		return api.requestsTo("POST", DEVICES_PATH).map(({ body }) => body);
 	}
 
-	// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-	// uma promise, entregaria o resultado dela, sem `getPathname`.
 	async function openApp() {
-		const router = renderRouter(APP_DIRECTORY);
-		await router;
+		const router = await renderRouter(APP_DIRECTORY);
 		await screen.findAllByRole("header");
 		return { router };
 	}

@@ -143,7 +143,7 @@ export default function ChangePasswordScreen() {
 								value={field.value}
 								onChangeText={field.onChange}
 								onBlur={field.onBlur}
-								onSubmitEditing={submit}
+								onSubmitEditing={() => submit()}
 								error={fieldState.error?.message}
 							/>
 						)}

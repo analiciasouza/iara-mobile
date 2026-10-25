@@ -31,11 +31,10 @@ const SIGN_OUT_CONFIRMATION_TITLE = "Deseja sair da sua conta?";
 const SIGN_OUT_FAILED_MESSAGE =
 	"Não foi possível sair da conta neste aparelho. Tente novamente.";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openSettings() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: SETTINGS_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: SETTINGS_URL,
+	});
 	await screen.findByRole("header", { name: "Informações" });
 	return { router };
 }
@@ -160,10 +159,9 @@ describe("settings screen", () => {
 		});
 
 		it("shows the notice that came back from a change", async () => {
-			const router = renderRouter(APP_DIRECTORY, {
+			await renderRouter(APP_DIRECTORY, {
 				initialUrl: `${SETTINGS_URL}?notice=password-changed`,
 			});
-			await router;
 
 			expect(await screen.findByRole("alert")).toHaveTextContent(
 				"Senha alterada.",
@@ -171,10 +169,9 @@ describe("settings screen", () => {
 		});
 
 		it("ignores a notice it does not know", async () => {
-			const router = renderRouter(APP_DIRECTORY, {
+			await renderRouter(APP_DIRECTORY, {
 				initialUrl: `${SETTINGS_URL}?notice=unknown`,
 			});
-			await router;
 			await screen.findByRole("header", { name: "Informações" });
 
 			expect(screen.queryByRole("alert")).toBeNull();

@@ -71,13 +71,10 @@ async function advanceTime(milliseconds: number) {
 	});
 }
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openPlan(planId: string) {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: `/lesson-plans/${planId}`,
 	});
-	await router;
 	// A sessão é lida do aparelho, e a resposta da API chega, sem o relógio andar.
 	await advanceTime(0);
 	await advanceTime(0);

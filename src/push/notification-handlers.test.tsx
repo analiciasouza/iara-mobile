@@ -129,8 +129,7 @@ describe("notification handlers", () => {
 		});
 
 		async function openApp(isSignedIn: boolean) {
-			const router = renderRouter(routesWithSession(isSignedIn));
-			await router;
+			const router = await renderRouter(routesWithSession(isSignedIn));
 			return { router };
 		}
 

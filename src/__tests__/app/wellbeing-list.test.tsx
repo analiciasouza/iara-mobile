@@ -59,11 +59,10 @@ const EMPTY_CATEGORY = {
 	name: "Qualidade de vida",
 };
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openWellbeing() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: "/wellbeing" });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: "/wellbeing",
+	});
 	await screen.findByRole("header", { name: "Bem-Estar" });
 	return { router };
 }

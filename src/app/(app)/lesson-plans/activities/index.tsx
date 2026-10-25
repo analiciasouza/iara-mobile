@@ -150,7 +150,7 @@ export default function ActivitiesScreen() {
 						ListEmptyComponent={
 							hasActivities ? (
 								<EmptyState message={EMPTY_FILTER_MESSAGE[filter]} />
-							) : null
+							) : undefined
 						}
 						renderItem={({ item: activity }) => (
 							<ActivityItem

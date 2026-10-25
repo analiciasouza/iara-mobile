@@ -79,8 +79,7 @@ describe("home screen opened from the persisted cache", () => {
 		queryClient.clear();
 		onlineManager.setOnline(false);
 
-		const router = renderRouter("./src/app", { initialUrl: "/" });
-		await router;
+		await renderRouter("./src/app", { initialUrl: "/" });
 
 		expect(
 			await screen.findByRole("header", { name: "Olá, Ana!" }),

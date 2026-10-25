@@ -60,11 +60,10 @@ const DELETE_FAILED_MESSAGE = "Não foi possível excluir o plano agora.";
 const LOADING_MORE_LABEL = "Carregando mais planos de aula";
 const LOAD_MORE_LABEL = "Carregar mais planos";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openLessonPlans() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: "/lesson-plans" });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: "/lesson-plans",
+	});
 	await screen.findByRole("header", { name: "Planos de Aula" });
 	return { router };
 }

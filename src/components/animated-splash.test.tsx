@@ -8,7 +8,10 @@ import {
 	SPLASH_DURATION_MS,
 } from "./animated-splash";
 
-jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
+jest.mock("expo-status-bar", () => ({
+	...jest.requireActual("expo-status-bar"),
+	StatusBar: jest.fn(() => null),
+}));
 
 // Margem de alguns quadros: o Reanimated encerra cada animação no primeiro quadro depois do prazo.
 const FRAME_MARGIN_MS = 100;
