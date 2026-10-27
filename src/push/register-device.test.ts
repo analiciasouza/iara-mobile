@@ -1,9 +1,14 @@
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
+import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
 import { bindApiAuth } from "@/api/client";
+import {
+	clearPushDeviceId,
+	readPushDeviceId,
+} from "@/auth/push-device-storage";
 import {
 	errorResponse,
 	type FakeApi,
@@ -26,6 +31,8 @@ import {
 // para cada teste escolher a configuração.
 jest.mock("expo-constants", () => ({
 	__esModule: true,
+	ExecutionEnvironment:
+		jest.requireActual("expo-constants").ExecutionEnvironment,
 	default: { expoConfig: null },
 }));
 
@@ -34,6 +41,8 @@ type ExpoConfig = NonNullable<typeof Constants.expoConfig>;
 const PROJECT_ID = "ae58dad7-180c-47f8-82cb-d74157d4a55f";
 const BASE_CONFIG: ExpoConfig = { name: "iara-mobile", slug: "iara-mobile" };
 const DEVICES_PATH = "/notifications/devices/";
+const DEVICE_ID = "7d2b8f0e-1c4a-4f7e-9a3b-5e6d7c8b9a01";
+const TIMESTAMP = "2026-10-24T12:00:00Z";
 
 function setEasProjectId(projectId: unknown) {
 	Constants.expoConfig = { ...BASE_CONFIG, extra: { eas: { projectId } } };
@@ -51,12 +60,23 @@ describe("register device", () => {
 		return api.requestsTo("POST", DEVICES_PATH).map(({ body }) => body);
 	}
 
-	beforeEach(() => {
+	beforeEach(async () => {
 		resetNotificationsMock();
+		await clearPushDeviceId();
 		setEasProjectId(PROJECT_ID);
 		runOn("ios");
 		api = installFakeApi();
-		api.on("POST", DEVICES_PATH, ({ body }) => ({ status: 201, body }));
+		// O backend devolve o registro inteiro, com o `id` que o logout usa.
+		api.on("POST", DEVICES_PATH, ({ body }) => ({
+			status: 201,
+			body: {
+				id: DEVICE_ID,
+				...(body as object),
+				is_active: true,
+				created_at: TIMESTAMP,
+				updated_at: TIMESTAMP,
+			},
+		}));
 		unbindAuth = bindApiAuth({
 			getAccessToken: () => "access-token",
 			onUnauthorized: async () => false,
@@ -93,6 +113,32 @@ describe("register device", () => {
 				{ expo_token: MOCK_EXPO_PUSH_TOKEN, platform: "IOS" },
 			]);
 			expect(Notifications.setNotificationChannelAsync).not.toHaveBeenCalled();
+		});
+
+		it("keeps the id of the registration, for the logout to remove the device", async () => {
+			setNotificationPermission("granted");
+
+			await registerDeviceIfPermitted();
+
+			await expect(readPushDeviceId()).resolves.toBe(DEVICE_ID);
+		});
+
+		it("keeps no id when the device is not registered", async () => {
+			setNotificationPermission("denied");
+
+			await registerDeviceIfPermitted();
+
+			await expect(readPushDeviceId()).resolves.toBeNull();
+		});
+
+		it("fails without throwing when the id cannot be kept", async () => {
+			setNotificationPermission("granted");
+			jest
+				.mocked(SecureStore.setItemAsync)
+				.mockRejectedValueOnce(new Error("secure store unavailable"));
+
+			await expect(registerDeviceIfPermitted()).resolves.toBe("failed");
+			await expect(readPushDeviceId()).resolves.toBeNull();
 		});
 
 		it("creates the default Android channel before registering an Android phone", async () => {
@@ -182,6 +228,7 @@ describe("register device", () => {
 			);
 
 			await expect(registerDeviceIfPermitted()).resolves.toBe("failed");
+			await expect(readPushDeviceId()).resolves.toBeNull();
 		});
 
 		it("does not throw without network", async () => {

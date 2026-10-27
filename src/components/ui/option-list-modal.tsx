@@ -64,7 +64,7 @@ export function OptionListModal<Value extends string | number>({
 							<Text className="font-sans text-input text-text">
 								{emptyMessage}
 							</Text>
-						) : null
+						) : undefined
 					}
 					renderItem={({ item: option }) => {
 						const isSelected = option.value === value;

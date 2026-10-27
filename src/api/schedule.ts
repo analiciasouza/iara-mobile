@@ -1,10 +1,17 @@
 import {
 	hashKey,
+	keepPreviousData,
+	type QueryClient,
+	queryOptions,
 	useMutation,
+	useQueries,
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
 
+import type { UtcWindow } from "@/lib/dates";
+
+import { newestCachedItem } from "./cached-item";
 import { apiRequest } from "./client";
 import { fetchAllPages } from "./pagination";
 import { queryKeys } from "./query-keys";
@@ -28,13 +35,19 @@ export type ActivityUpdate = {
 	changes: ActivityChanges;
 };
 
-// `GET /schedule/lessons/` só aceita `page` e `page_size`: os parâmetros `starts_after` e
-// `starts_before` da arquitetura (§7.2) não estão no schema (`TODO.md` 1.4). Por decisão da
-// usuária em 13 de outubro de 2026, o app busca todas as páginas e recorta o dia na tela, pelo
-// mock de `src/mocks/lessons.ts`. Quando o schema tiver a janela, esta função passa a recebê-la.
-export function fetchLessons(): Promise<Lesson[]> {
+/**
+ * Aulas que começam dentro da janela, com os dois limites incluídos, de todas as páginas. O
+ * backend devolve na ordem de início, da mais cedo para a mais tarde.
+ */
+export function fetchLessons(window: UtcWindow): Promise<Lesson[]> {
 	return fetchAllPages((page) =>
-		apiRequest("get", "/schedule/lessons/", { query: { page } }),
+		apiRequest("get", "/schedule/lessons/", {
+			query: {
+				page,
+				starts_after: window.startsAfter,
+				starts_before: window.startsBefore,
+			},
+		}),
 	);
 }
 
@@ -42,54 +55,87 @@ export function fetchLesson(id: string): Promise<Lesson> {
 	return apiRequest("get", "/schedule/lessons/{id}/", { pathParams: { id } });
 }
 
-// A resposta repete o corpo enviado, sem `id` (`TODO.md` 1.4): quem cria não tem como abrir a
-// aula criada, e por isso nada é devolvido.
-export async function createLesson(lesson: NewLesson): Promise<void> {
-	await apiRequest("post", "/schedule/lessons/", { body: lesson });
+/** Cria a aula e devolve a aula inteira, com `id`. */
+export function createLesson(lesson: NewLesson): Promise<Lesson> {
+	return apiRequest("post", "/schedule/lessons/", { body: lesson });
 }
 
-// A resposta só repete os campos alterados: a aula atualizada chega pela nova busca que a
-// invalidação dispara.
-export async function updateLesson({
-	id,
-	changes,
-}: LessonUpdate): Promise<void> {
-	await apiRequest("patch", "/schedule/lessons/{id}/", {
+/** Altera a aula e devolve a aula inteira, já atualizada. */
+export function updateLesson({ id, changes }: LessonUpdate): Promise<Lesson> {
+	return apiRequest("patch", "/schedule/lessons/{id}/", {
 		pathParams: { id },
 		body: changes,
 	});
 }
 
+type LessonsInWindowOptions = {
+	// Trocar de janela mantém as aulas da anterior até as da nova chegarem. Serve a quem não pode
+	// sumir com o conteúdo durante a busca, como o formulário que lista as aulas como opções.
+	keepPreviousWindow?: boolean;
+	enabled?: boolean;
+};
+
 /**
- * Todas as aulas. `select` recorta o que a tela mostra sem mudar o que fica em cache: é por ele
- * que o filtro do dia entra enquanto a API não filtra.
+ * Aulas da janela (§7.2 da arquitetura): a tela pede só o intervalo que mostra, nunca o histórico.
  */
-export function useLessons<Selected = Lesson[]>(
-	select?: (lessons: Lesson[]) => Selected,
+export function useLessonsInWindow(
+	window: UtcWindow,
+	{ keepPreviousWindow = false, enabled = true }: LessonsInWindowOptions = {},
 ) {
 	return useQuery({
-		queryKey: queryKeys.lessonsList,
-		queryFn: fetchLessons,
-		select,
+		queryKey: queryKeys.lessonsInWindow(window),
+		queryFn: () => fetchLessons(window),
+		placeholderData: keepPreviousWindow ? keepPreviousData : undefined,
+		enabled,
+	});
+}
+
+function lessonQueryOptions(queryClient: QueryClient, id: string) {
+	const cachedLesson = () =>
+		newestCachedItem<Lesson>(queryClient, queryKeys.lessonWindows, id);
+
+	return queryOptions({
+		queryKey: queryKeys.lesson(id),
+		queryFn: () => fetchLesson(id),
+		// Quem vem de Minhas Aulas, da Agenda ou do Início abre a aula na hora, e sem rede. A idade
+		// do dado é a da janela, para ele ser atualizado no prazo normal.
+		initialData: () => cachedLesson()?.item,
+		initialDataUpdatedAt: () => cachedLesson()?.updatedAt,
 	});
 }
 
 export function useLesson(id: string) {
 	const queryClient = useQueryClient();
 
-	return useQuery({
-		queryKey: queryKeys.lesson(id),
-		queryFn: () => fetchLesson(id),
-		// A listagem devolve a aula inteira (mesmo tipo do detalhe): quem vem da lista abre o
-		// detalhe na hora, e sem rede. A idade do dado é a da lista, para ele ser atualizado no
-		// prazo normal.
-		initialData: () =>
-			queryClient
-				.getQueryData<Lesson[]>(queryKeys.lessonsList)
-				?.find((lesson) => lesson.id === id),
-		initialDataUpdatedAt: () =>
-			queryClient.getQueryState(queryKeys.lessonsList)?.dataUpdatedAt,
+	return useQuery(lessonQueryOptions(queryClient, id));
+}
+
+/**
+ * Uma busca por aula, pelo id, na mesma chave do detalhe: é como quem só conhece o id da aula
+ * (a atividade vinculada) a encontra, qualquer que seja a data dela. Um resultado por id, na
+ * mesma ordem.
+ */
+export function useLessonsById(ids: readonly string[]) {
+	const queryClient = useQueryClient();
+
+	return useQueries({
+		queries: ids.map((id) => lessonQueryOptions(queryClient, id)),
 	});
+}
+
+// Os números de "Atividade do dia" mudam com aula e atividade criadas, alteradas ou excluídas.
+// A busca não segura a mutação: o Início só precisa estar certo quando a pessoa voltar a ele.
+function invalidateDailySummaries(queryClient: QueryClient): void {
+	void queryClient.invalidateQueries({ queryKey: queryKeys.dailySummaries });
+}
+
+// A resposta é a aula inteira: ela vira o detalhe em cache, sem nova busca, e as janelas, que
+// podem ganhar ou perder a aula, são buscadas de novo. A mutação só termina depois dessa busca:
+// quem volta para uma lista já a vê atualizada.
+function storeSavedLesson(queryClient: QueryClient, lesson: Lesson) {
+	queryClient.setQueryData(queryKeys.lesson(lesson.id), lesson);
+	invalidateDailySummaries(queryClient);
+	return queryClient.invalidateQueries({ queryKey: queryKeys.lessonWindows });
 }
 
 export function useCreateLesson() {
@@ -97,9 +143,7 @@ export function useCreateLesson() {
 
 	return useMutation({
 		mutationFn: createLesson,
-		// A mutação só termina depois da nova busca: quem volta para a lista já a vê atualizada.
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: queryKeys.lessonsAll }),
+		onSuccess: (lesson) => storeSavedLesson(queryClient, lesson),
 	});
 }
 
@@ -112,19 +156,26 @@ export function useUpdateLesson() {
 
 	return useMutation({
 		mutationFn: updateLesson,
-		// A chave é prefixo da lista e de todo detalhe: tudo o que mostra a aula é buscado de novo
-		// antes de a mutação terminar.
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: queryKeys.lessonsAll }),
+		onSuccess: (lesson) => storeSavedLesson(queryClient, lesson),
 	});
 }
 
-// `GET /schedule/activities/` só aceita `page` e `page_size`: o filtro "Com aula" / "Avulsas" do
-// design não existe na API (`TODO.md` 1.5). O app busca todas as páginas e filtra na tela, pelo
-// mock de `src/mocks/activities.ts`.
-export function fetchActivities(): Promise<Activity[]> {
+// Os três chips de Minhas Atividades: "Todas", "Com aula" e "Avulsas".
+export type ActivityFilter = "all" | "with-lesson" | "standalone";
+
+// `has_lesson` fora da query traz todas as atividades.
+const HAS_LESSON_BY_FILTER = {
+	all: undefined,
+	"with-lesson": true,
+	standalone: false,
+} as const satisfies Record<ActivityFilter, boolean | undefined>;
+
+/** Atividades do filtro, de todas as páginas, na ordem em que a API as devolve. */
+export function fetchActivities(filter: ActivityFilter): Promise<Activity[]> {
 	return fetchAllPages((page) =>
-		apiRequest("get", "/schedule/activities/", { query: { page } }),
+		apiRequest("get", "/schedule/activities/", {
+			query: { page, has_lesson: HAS_LESSON_BY_FILTER[filter] },
+		}),
 	);
 }
 
@@ -134,19 +185,17 @@ export function fetchActivity(id: string): Promise<Activity> {
 	});
 }
 
-// A resposta repete o corpo enviado, sem `id`: quem cria não tem como abrir a atividade criada,
-// e por isso nada é devolvido.
-export async function createActivity(activity: NewActivity): Promise<void> {
-	await apiRequest("post", "/schedule/activities/", { body: activity });
+/** Cria a atividade e devolve a atividade inteira, com `id`. */
+export function createActivity(activity: NewActivity): Promise<Activity> {
+	return apiRequest("post", "/schedule/activities/", { body: activity });
 }
 
-// A resposta só repete os campos alterados: a atividade atualizada chega pela nova busca que a
-// invalidação dispara.
-export async function updateActivity({
+/** Altera a atividade e devolve a atividade inteira, já atualizada. */
+export function updateActivity({
 	id,
 	changes,
-}: ActivityUpdate): Promise<void> {
-	await apiRequest("patch", "/schedule/activities/{id}/", {
+}: ActivityUpdate): Promise<Activity> {
+	return apiRequest("patch", "/schedule/activities/{id}/", {
 		pathParams: { id },
 		body: changes,
 	});
@@ -158,29 +207,40 @@ export async function deleteActivity(id: string): Promise<void> {
 	});
 }
 
-/** Todas as atividades, de todas as páginas, na ordem em que a API as devolve. */
-export function useActivities() {
+/**
+ * Atividades do filtro, de todas as páginas. Trocar de filtro mantém a lista anterior na tela até
+ * a nova chegar.
+ */
+export function useActivities(filter: ActivityFilter = "all") {
 	return useQuery({
-		queryKey: queryKeys.activitiesList,
-		queryFn: fetchActivities,
+		queryKey: queryKeys.activitiesList(filter),
+		queryFn: () => fetchActivities(filter),
+		placeholderData: keepPreviousData,
 	});
 }
 
 export function useActivity(id: string) {
 	const queryClient = useQueryClient();
+	const cachedActivity = () =>
+		newestCachedItem<Activity>(queryClient, queryKeys.activityLists, id);
 
 	return useQuery({
 		queryKey: queryKeys.activity(id),
 		queryFn: () => fetchActivity(id),
-		// A listagem devolve a atividade inteira (mesmo tipo do detalhe): quem vem da lista abre o
-		// detalhe na hora, e sem rede. A atividade que não está na lista é buscada pelo id.
-		initialData: () =>
-			queryClient
-				.getQueryData<Activity[]>(queryKeys.activitiesList)
-				?.find((activity) => activity.id === id),
-		initialDataUpdatedAt: () =>
-			queryClient.getQueryState(queryKeys.activitiesList)?.dataUpdatedAt,
+		// As listas devolvem a atividade inteira (mesmo tipo do detalhe): quem vem de uma delas abre
+		// o detalhe na hora, e sem rede. A atividade que não está em lista nenhuma é buscada pelo id.
+		initialData: () => cachedActivity()?.item,
+		initialDataUpdatedAt: () => cachedActivity()?.updatedAt,
 	});
+}
+
+// A resposta é a atividade inteira: ela vira o detalhe em cache, sem nova busca, e as listas, que
+// podem ganhar, perder ou mudar a atividade, são buscadas de novo. A mutação só termina depois
+// dessa busca: quem volta para a lista já a vê atualizada.
+function storeSavedActivity(queryClient: QueryClient, activity: Activity) {
+	queryClient.setQueryData(queryKeys.activity(activity.id), activity);
+	invalidateDailySummaries(queryClient);
+	return queryClient.invalidateQueries({ queryKey: queryKeys.activityLists });
 }
 
 export function useCreateActivity() {
@@ -188,24 +248,20 @@ export function useCreateActivity() {
 
 	return useMutation({
 		mutationFn: createActivity,
-		// A mutação só termina depois da nova busca: quem volta para a lista já a vê atualizada.
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: queryKeys.activitiesAll }),
+		onSuccess: (activity) => storeSavedActivity(queryClient, activity),
 	});
 }
 
 /**
- * Altera uma atividade. Serve a edição e também concluir e desfazer a conclusão (`is_done`).
+ * Altera uma atividade. Serve a edição, concluir e desfazer a conclusão (`is_done`) e ligar e
+ * desligar o lembrete (`reminder_enabled`).
  */
 export function useUpdateActivity() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		mutationFn: updateActivity,
-		// A chave é prefixo da lista e de todo detalhe: tudo o que mostra a atividade é buscado de
-		// novo antes de a mutação terminar.
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: queryKeys.activitiesAll }),
+		onSuccess: (activity) => storeSavedActivity(queryClient, activity),
 	});
 }
 
@@ -217,6 +273,7 @@ export function useDeleteActivity() {
 		// Tudo o que mostra atividades é buscado de novo, menos o detalhe da excluída: a tela dele
 		// está saindo, e a busca só traria um "não encontrado" para ela.
 		onSuccess: (_response, id) => {
+			invalidateDailySummaries(queryClient);
 			const deletedHash = hashKey(queryKeys.activity(id));
 			return queryClient.invalidateQueries({
 				queryKey: queryKeys.activitiesAll,

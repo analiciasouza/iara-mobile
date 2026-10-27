@@ -22,6 +22,7 @@ import {
 	type FakeApi,
 	type FakeApiResponse,
 	installFakeApi,
+	queryParamsOf,
 } from "@/test-support/fake-api";
 import { serveLessons } from "@/test-support/lesson-fixtures";
 import {
@@ -59,11 +60,10 @@ const DELETE_FAILED_MESSAGE = "Não foi possível excluir o plano agora.";
 const LOADING_MORE_LABEL = "Carregando mais planos de aula";
 const LOAD_MORE_LABEL = "Carregar mais planos";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openLessonPlans() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: "/lesson-plans" });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: "/lesson-plans",
+	});
 	await screen.findByRole("header", { name: "Planos de Aula" });
 	return { router };
 }
@@ -122,9 +122,33 @@ async function askToDelete(plan: LessonPlan) {
 
 describe("lesson plans list screen", () => {
 	let api: FakeApi;
+	// O que o backend de mentira tem para a lista filtrada.
+	let searchablePlans: LessonPlan[];
 
 	function listRequests(page = 1) {
 		return api.requestsTo("GET", lessonPlansPagePath(page));
+	}
+
+	// Requisições da lista com busca ou disciplina, com os parâmetros já decodificados.
+	function filteredListRequests() {
+		return api
+			.requestsToAnyQuery("GET", "/lesson-plans/")
+			.map(queryParamsOf)
+			.filter((params) => "search" in params || "subject" in params);
+	}
+
+	// Filtra como o backend: parte do título e disciplina inteira, sem diferenciar maiúsculas.
+	function serveFilteredList() {
+		api.onAnyQuery("GET", "/lesson-plans/", (request) => {
+			const { search = "", subject = "" } = queryParamsOf(request);
+			const matching = searchablePlans.filter(
+				(plan) =>
+					plan.title.toLowerCase().includes(search.toLowerCase()) &&
+					(subject === "" ||
+						plan.subject.toLowerCase() === subject.toLowerCase()),
+			);
+			return { status: 200, body: lessonPlansPage(matching) };
+		});
 	}
 
 	function deleteRequests(plan: LessonPlan) {
@@ -153,6 +177,8 @@ describe("lesson plans list screen", () => {
 	beforeEach(async () => {
 		api = installFakeApi();
 		serveLessonPlans(api);
+		searchablePlans = [COLD_WAR, ETHICS, VARGAS_ERA];
+		serveFilteredList();
 		api.on("GET", "/auth/me/", () => ({ status: 200, body: TEACHER }));
 		await saveTokenPair(TOKEN_PAIR);
 	});
@@ -227,7 +253,12 @@ describe("lesson plans list screen", () => {
 			expect(screen.getByText("Em Andamento 40%")).toBeOnTheScreen();
 			expect(card(VARGAS_ERA)).toBeOnTheScreen();
 			expect(screen.getByText("Erro ao Processar")).toBeOnTheScreen();
-			expect(screen.getAllByText("3 Arquivos")).toHaveLength(3);
+		});
+
+		it("does not show a number of files on the cards, left out of the MVP", async () => {
+			await openLoadedLessonPlans();
+
+			expect(screen.queryByText(/arquivo/i)).toBeNull();
 		});
 
 		it("shows a PENDING plan as Em Andamento too", async () => {
@@ -252,48 +283,149 @@ describe("lesson plans list screen", () => {
 		});
 	});
 
-	describe("subject filter (mocked)", () => {
-		it("keeps only the plans of the pressed subject, without a new request", async () => {
+	describe("subject filter", () => {
+		it("asks the API for the plans of the pressed subject", async () => {
 			await openLoadedLessonPlans();
 
 			await fireEvent.press(button("História (1)"));
 
+			expect(await screen.findByText(VARGAS_ERA.title)).toBeOnTheScreen();
+			await waitFor(() => expect(card(COLD_WAR)).toBeNull());
+			expect(card(ETHICS)).toBeNull();
 			expect(button("História (1)")).toBeSelected();
 			expect(button("Todos (3)")).not.toBeSelected();
-			expect(card(VARGAS_ERA)).toBeOnTheScreen();
-			expect(card(COLD_WAR)).toBeNull();
-			expect(card(ETHICS)).toBeNull();
-			expect(listRequests()).toHaveLength(1);
+			expect(filteredListRequests()).toEqual([
+				{ page: "1", subject: "História" },
+			]);
 		});
 
-		it("shows everything again when Todos is pressed", async () => {
+		it("keeps the chips and their counts while a subject is selected", async () => {
+			await openLoadedLessonPlans();
+
+			await fireEvent.press(button("História (1)"));
+			await waitFor(() => expect(card(COLD_WAR)).toBeNull());
+
+			expect(button("Todos (3)")).toBeOnTheScreen();
+			expect(button("Sociologia (1)")).toBeOnTheScreen();
+			expect(button("Filosofia (1)")).toBeOnTheScreen();
+		});
+
+		it("keeps the previous plans on the screen while the subject is on its way", async () => {
+			const subjectGate = deferred<FakeApiResponse>();
+			await openLoadedLessonPlans();
+			api.onAnyQuery("GET", "/lesson-plans/", () => subjectGate.promise);
+
+			await fireEvent.press(button("História (1)"));
+
+			expect(card(COLD_WAR)).toBeOnTheScreen();
+			expect(screen.queryByRole("progressbar")).toBeNull();
+			await act(async () =>
+				subjectGate.resolve({
+					status: 200,
+					body: lessonPlansPage([VARGAS_ERA]),
+				}),
+			);
+			await waitFor(() => expect(card(COLD_WAR)).toBeNull());
+			expect(card(VARGAS_ERA)).toBeOnTheScreen();
+		});
+
+		it("shows everything again when Todos is pressed, from the cache", async () => {
 			await openLoadedLessonPlans();
 			await fireEvent.press(button("História (1)"));
+			await waitFor(() => expect(card(COLD_WAR)).toBeNull());
 
 			await fireEvent.press(button("Todos (3)"));
 
 			expect(card(COLD_WAR)).toBeOnTheScreen();
 			expect(card(ETHICS)).toBeOnTheScreen();
 			expect(card(VARGAS_ERA)).toBeOnTheScreen();
+			expect(listRequests()).toHaveLength(1);
+		});
+
+		it("asks the next page of the subject with the subject", async () => {
+			api.onAnyQuery("GET", "/lesson-plans/", (request) =>
+				queryParamsOf(request).page === "1"
+					? {
+							status: 200,
+							body: lessonPlansPage([VARGAS_ERA], { count: 2, nextPage: 2 }),
+						}
+					: {
+							status: 200,
+							body: lessonPlansPage([BRAZIL_EMPIRE], { count: 2 }),
+						},
+			);
+			await openLoadedLessonPlans();
+			await fireEvent.press(button("História (1)"));
+			await waitFor(() => expect(card(COLD_WAR)).toBeNull());
+
+			await fireEvent(list(), "endReached");
+
+			expect(await screen.findByText(BRAZIL_EMPIRE.title)).toBeOnTheScreen();
+			expect(filteredListRequests()).toEqual([
+				{ page: "1", subject: "História" },
+				{ page: "2", subject: "História" },
+			]);
 		});
 	});
 
-	describe("search (mocked)", () => {
+	describe("search", () => {
 		async function openSearch() {
 			await fireEvent.press(button("Buscar plano de aula"));
 			return screen.findByPlaceholderText("Digite o título do plano");
 		}
 
-		it("filters the plans by the typed title, without a new request", async () => {
+		it("asks the API for the typed title once the typing pauses", async () => {
+			await openLoadedLessonPlans();
+			const searchField = await openSearch();
+
+			await fireEvent.changeText(searchField, "g");
+			await fireEvent.changeText(searchField, "gue");
+			await fireEvent.changeText(searchField, "guerra");
+
+			await waitFor(() => expect(card(ETHICS)).toBeNull());
+			expect(card(COLD_WAR)).toBeOnTheScreen();
+			expect(card(VARGAS_ERA)).toBeNull();
+			expect(filteredListRequests()).toEqual([{ page: "1", search: "guerra" }]);
+		});
+
+		it("does not ask the API while the typing has not paused", async () => {
 			await openLoadedLessonPlans();
 			const searchField = await openSearch();
 
 			await fireEvent.changeText(searchField, "guerra");
 
-			expect(card(COLD_WAR)).toBeOnTheScreen();
-			expect(card(ETHICS)).toBeNull();
-			expect(card(VARGAS_ERA)).toBeNull();
-			expect(listRequests()).toHaveLength(1);
+			expect(filteredListRequests()).toHaveLength(0);
+			expect(card(ETHICS)).toBeOnTheScreen();
+		});
+
+		it("sends the search without the spaces around it, and nothing for blank text", async () => {
+			await openLoadedLessonPlans();
+			const searchField = await openSearch();
+
+			await fireEvent.changeText(searchField, "   ");
+			await fireEvent.changeText(searchField, "  guerra ");
+
+			await waitFor(() => expect(card(ETHICS)).toBeNull());
+			expect(filteredListRequests()).toEqual([{ page: "1", search: "guerra" }]);
+		});
+
+		it("combines the search with the selected subject", async () => {
+			searchablePlans = [COLD_WAR, ETHICS, VARGAS_ERA, BRAZIL_EMPIRE];
+			serveLessonPlans(api, searchablePlans);
+			await openLoadedLessonPlans();
+			await fireEvent.press(button("História (2)"));
+			await waitFor(() => expect(card(COLD_WAR)).toBeNull());
+			const searchField = await openSearch();
+
+			await fireEvent.changeText(searchField, "reinado");
+
+			await waitFor(() => expect(card(VARGAS_ERA)).toBeNull());
+			expect(card(BRAZIL_EMPIRE)).toBeOnTheScreen();
+			expect(filteredListRequests()).toContainEqual({
+				page: "1",
+				search: "reinado",
+				subject: "História",
+			});
 		});
 
 		it("says that nothing was found, keeping the filters on the screen", async () => {
@@ -302,14 +434,18 @@ describe("lesson plans list screen", () => {
 
 			await fireEvent.changeText(searchField, "química");
 
-			expect(screen.getByText(NO_PLANS_IN_FILTER_MESSAGE)).toBeOnTheScreen();
+			expect(
+				await screen.findByText(NO_PLANS_IN_FILTER_MESSAGE),
+			).toBeOnTheScreen();
 			expect(button("Todos (3)")).toBeOnTheScreen();
+			expect(button("Sociologia (1)")).toBeOnTheScreen();
 		});
 
-		it("shows every plan again when the search is closed", async () => {
+		it("shows every plan again at once when the search is closed", async () => {
 			await openLoadedLessonPlans();
 			const searchField = await openSearch();
 			await fireEvent.changeText(searchField, "guerra");
+			await waitFor(() => expect(card(ETHICS)).toBeNull());
 
 			await fireEvent.press(button("Fechar busca"));
 
@@ -317,6 +453,25 @@ describe("lesson plans list screen", () => {
 			expect(
 				screen.queryByPlaceholderText("Digite o título do plano"),
 			).toBeNull();
+			expect(listRequests()).toHaveLength(1);
+		});
+
+		it("explains when the search fails, with a way to try again", async () => {
+			await openLoadedLessonPlans();
+			api.onAnyQuery("GET", "/lesson-plans/", () =>
+				errorResponse(403, "FORBIDDEN", FORBIDDEN_MESSAGE),
+			);
+			const searchField = await openSearch();
+
+			await fireEvent.changeText(searchField, "guerra");
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				FORBIDDEN_MESSAGE,
+			);
+			serveFilteredList();
+			await fireEvent.press(button("Tentar novamente"));
+			await waitFor(() => expect(card(COLD_WAR)).toBeOnTheScreen());
+			expect(card(ETHICS)).toBeNull();
 		});
 	});
 
@@ -437,6 +592,25 @@ describe("lesson plans list screen", () => {
 		});
 	});
 
+	describe("pull to refresh with a subject selected", () => {
+		it("asks the API again for the subject and for the chips", async () => {
+			await openLoadedLessonPlans();
+			await fireEvent.press(button("História (1)"));
+			await waitFor(() => expect(card(COLD_WAR)).toBeNull());
+			searchablePlans = [COLD_WAR, VARGAS_ERA, BRAZIL_EMPIRE];
+			serveLessonPlans(api, searchablePlans);
+
+			await fireEvent(list(), "refresh");
+
+			expect(await screen.findByText(BRAZIL_EMPIRE.title)).toBeOnTheScreen();
+			expect(
+				await screen.findByRole("button", { name: "História (2)" }),
+			).toBeSelected();
+			expect(listRequests()).toHaveLength(2);
+			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
+		});
+	});
+
 	describe("pagination", () => {
 		it("loads only the first page until the end of the list is reached", async () => {
 			serveTwoPages();
@@ -543,6 +717,10 @@ describe("lesson plans list screen", () => {
 		});
 
 		it("opens the detail of the plan from Ver plano, keeping the tab selected", async () => {
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: COLD_WAR,
+			}));
 			const { router } = await openLoadedLessonPlans();
 			await openMenuOf(COLD_WAR);
 
@@ -640,11 +818,13 @@ describe("lesson plans list screen", () => {
 
 		it("goes back to Todos when the last plan of the selected subject is deleted", async () => {
 			api.on("DELETE", lessonPlanPath(VARGAS_ERA.id), () => {
-				serveLessonPlans(api, [COLD_WAR, ETHICS]);
+				searchablePlans = [COLD_WAR, ETHICS];
+				serveLessonPlans(api, searchablePlans);
 				return { status: 204 };
 			});
 			await openLoadedLessonPlans();
 			await fireEvent.press(button("História (1)"));
+			await waitFor(() => expect(card(COLD_WAR)).toBeNull());
 			await askToDelete(VARGAS_ERA);
 
 			await fireEvent.press(button("Excluir"));

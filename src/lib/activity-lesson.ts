@@ -1,4 +1,4 @@
-import type { Lesson } from "@/api/schedule";
+import type { Activity, Lesson } from "@/api/schedule";
 
 import { findLesson, lessonSummary } from "./lesson-options";
 
@@ -26,4 +26,14 @@ export function activityLessonText(
 	}
 	const lesson = findLesson(lessons, lessonId);
 	return lesson ? lessonSummary(lesson) : UNAVAILABLE_LESSON_TEXT;
+}
+
+/** Ids das aulas vinculadas às atividades, sem repetição, na ordem em que aparecem. */
+export function linkedLessonIds(
+	activities: readonly Pick<Activity, "lesson">[],
+): string[] {
+	const ids = activities.flatMap(({ lesson }) =>
+		lesson === null ? [] : [lesson],
+	);
+	return [...new Set(ids)];
 }

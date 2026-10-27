@@ -15,11 +15,8 @@ const ABOUT_URL = "/profile/about";
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 const SCREEN_TITLE = "Sobre o Aplicativo";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openAbout() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: ABOUT_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, { initialUrl: ABOUT_URL });
 	await screen.findByRole("header", { name: SCREEN_TITLE });
 	return { router };
 }

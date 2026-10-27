@@ -41,6 +41,8 @@ export const COVER_IMAGE: WellbeingMedia = {
 	file: `${MEDIA_HOST}/respire.jpg`,
 	caption: "Mãos em posição de meditação",
 	position: 1,
+	size_bytes: null,
+	page_count: null,
 	created_at: TIMESTAMP,
 	updated_at: TIMESTAMP,
 };
@@ -61,6 +63,8 @@ export const PDF: WellbeingMedia = {
 	file: `${MEDIA_HOST}/guia.pdf`,
 	caption: "Guia de Hábitos Saudáveis",
 	position: 3,
+	size_bytes: 2_400_000,
+	page_count: 8,
 };
 
 export const EXTRA_IMAGE: WellbeingMedia = {
@@ -113,12 +117,20 @@ export function pagePath(resource: "categories" | "modules", page = 1): string {
 	return `/wellbeing/${resource}/?page=${page}`;
 }
 
+/** Página da lista de módulos de uma categoria, na ordem em que o app monta a query. */
+export function categoryPagePath(categoryId: string, page = 1): string {
+	return `/wellbeing/modules/?page=${page}&category=${categoryId}`;
+}
+
 type WellbeingData = {
 	categories?: WellbeingCategory[];
 	modules?: WellbeingModule[];
 };
 
-/** Faz o backend de mentira responder às listas (em uma página só) e ao detalhe de cada módulo. */
+/**
+ * Faz o backend de mentira responder às listas (em uma página só), à lista de cada categoria
+ * (das categorias dadas e das dos módulos) e ao detalhe de cada módulo.
+ */
 export function serveWellbeing(
 	api: FakeApi,
 	{
@@ -134,6 +146,23 @@ export function serveWellbeing(
 		status: 200,
 		body: { count: modules.length, next: null, results: modules },
 	}));
+	const categoryIds = new Set([
+		...categories.map(({ id }) => id),
+		...modules.map(({ category }) => category),
+	]);
+	for (const categoryId of categoryIds) {
+		const categoryModules = modules.filter(
+			({ category }) => category === categoryId,
+		);
+		api.on("GET", categoryPagePath(categoryId), () => ({
+			status: 200,
+			body: {
+				count: categoryModules.length,
+				next: null,
+				results: categoryModules,
+			},
+		}));
+	}
 	for (const module of modules) {
 		api.on("GET", modulePath(module.id), () => ({ status: 200, body: module }));
 	}

@@ -6,6 +6,7 @@ import { View } from "react-native";
 import { z } from "zod";
 
 import { useCurrentUser } from "@/api/auth";
+import { useCreateLessonPlan } from "@/api/lesson-plans";
 import { AnswerCard } from "@/components/answer-card";
 import { ChatBubble } from "@/components/chat-bubble";
 import { CurvedHeader } from "@/components/curved-header";
@@ -14,16 +15,14 @@ import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { FormAlert } from "@/components/ui/form-alert";
 import { OfflineNotice } from "@/components/ui/offline-notice";
-import { SelectField } from "@/components/ui/select-field";
 import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { formApiErrors } from "@/lib/form-api-errors";
-import { mockedClassOptions, useCreateLessonPlan } from "@/mocks/lesson-plans";
 
 // O `zod` só confere o preenchimento, para dar retorno rápido: a regra é do backend.
 const answersSchema = z.object({
 	subject: z.string().trim().min(1, "Informe a disciplina"),
-	grade: z.string().min(1, "Escolha uma turma na lista"),
+	grade: z.string().trim().min(1, "Informe a turma e o ano"),
 	title: z.string().trim().min(1, "Informe o título da aula"),
 	topic: z
 		.string()
@@ -34,6 +33,9 @@ const answersSchema = z.object({
 type AnswersForm = z.infer<typeof answersSchema>;
 
 const ANSWER_FIELDS = ["subject", "grade", "title", "topic"] as const;
+
+// Mesmo limite de `grade` no schema da API (`maxLength`); quem valida continua sendo o backend.
+const GRADE_MAX_LENGTH = 50;
 
 const SCREEN_TITLE = "Criar Plano com IARA";
 const GREETING_INVITATION =
@@ -84,8 +86,6 @@ export default function NewLessonPlanScreen() {
 
 	const sendAnswers = handleSubmit((answers) => {
 		setFormError(null);
-		// TODO: envio simulado (`TODO.md` 5.14). `duration_minutes` e `notes`, obrigatórios no
-		// `POST /lesson-plans/`, não são perguntados pelo design e não saem daqui (`TODO.md` 1.3).
 		createPlan.mutate(answers, {
 			onSuccess: (plan) => setCreatedPlanId(plan.id),
 			onError: showFailure,
@@ -127,15 +127,12 @@ export default function NewLessonPlanScreen() {
 						control={control}
 						name="grade"
 						render={({ field, fieldState }) => (
-							<SelectField
+							<AnswerCard
 								label="Turma & ano"
-								placeholder="Selecione a turma"
-								options={mockedClassOptions().map((className) => ({
-									label: className,
-									value: className,
-								}))}
-								value={field.value || null}
-								onChange={field.onChange}
+								value={field.value}
+								onChangeText={field.onChange}
+								onBlur={field.onBlur}
+								maxLength={GRADE_MAX_LENGTH}
 								error={fieldState.error?.message}
 							/>
 						)}

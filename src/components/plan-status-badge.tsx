@@ -3,8 +3,8 @@ import { Chip, type ChipTone } from "@/components/ui/chip";
 
 type PlanStatusBadgeProps = {
 	status: LessonPlanStatus;
-	// Percentual ao lado do rótulo ("Concluído 100%"). A API não o informa (`TODO.md` 1.3): quem
-	// tem o valor de exemplo é a tela. Sem ele, o chip mostra só o rótulo.
+	// Percentual ao lado do rótulo ("Concluído 100%"). A API não o informa: a tela o recebe de
+	// `src/lib/lesson-plan-progress.ts`. Sem ele, o chip mostra só o rótulo.
 	progressPercent?: number | null;
 };
 

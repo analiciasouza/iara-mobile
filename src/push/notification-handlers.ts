@@ -1,7 +1,8 @@
-import * as Notifications from "expo-notifications";
+import type { NotificationResponse } from "expo-notifications";
 import { type Href, useRouter } from "expo-router";
 import { useEffect } from "react";
 
+import { notifications } from "./notifications-module";
 import { registerDeviceIfPermitted } from "./register-device";
 
 const ACTIVITIES_LIST_ROUTE = "/lesson-plans/activities";
@@ -16,7 +17,10 @@ const UUID_PATTERN =
  * é descartado em silêncio.
  */
 export function showNotificationsWhileAppIsOpen(): void {
-	Notifications.setNotificationHandler({
+	if (!notifications) {
+		return;
+	}
+	notifications.setNotificationHandler({
 		handleNotification: async () => ({
 			shouldShowBanner: true,
 			shouldShowList: true,
@@ -30,9 +34,7 @@ export function showNotificationsWhileAppIsOpen(): void {
  * Tela que o toque na notificação abre. O `data` do push não faz parte do OpenAPI: o formato é
  * conferido aqui, em tempo de execução.
  */
-export function routeForNotification(
-	response: Notifications.NotificationResponse,
-): Href {
+export function routeForNotification(response: NotificationResponse): Href {
 	const activityId = response.notification.request.content.data?.activity_id;
 	if (typeof activityId !== "string" || !UUID_PATTERN.test(activityId)) {
 		return ACTIVITIES_LIST_ROUTE;
@@ -52,27 +54,31 @@ export function usePushNotifications(isSignedIn: boolean): void {
 	const router = useRouter();
 
 	useEffect(() => {
-		if (!isSignedIn) {
+		// Cópia local: o TypeScript não mantém o `null` descartado de um import dentro de closures.
+		const expoNotifications = notifications;
+		if (!isSignedIn || !expoNotifications) {
 			return;
 		}
 		// Também na sessão restaurada, não só no login: o token muda em reinstalação e troca de
 		// aparelho, e a permissão pode ter sido concedida depois, nos ajustes do sistema.
 		registerDeviceIfPermitted();
 
-		const openNotification = (response: Notifications.NotificationResponse) => {
+		const openNotification = (response: NotificationResponse) => {
 			// Esquecida depois de usada: senão, o próximo login abriria de novo a mesma atividade.
-			Notifications.clearLastNotificationResponse();
+			expoNotifications.clearLastNotificationResponse();
 			router.push(routeForNotification(response));
 		};
 
 		// O toque que abriu o app fechado chega antes de este efeito existir: o sistema o guarda.
-		const launchResponse = Notifications.getLastNotificationResponse();
+		const launchResponse = expoNotifications.getLastNotificationResponse();
 		if (launchResponse) {
 			openNotification(launchResponse);
 		}
 
 		const subscription =
-			Notifications.addNotificationResponseReceivedListener(openNotification);
+			expoNotifications.addNotificationResponseReceivedListener(
+				openNotification,
+			);
 		return () => subscription.remove();
 	}, [isSignedIn, router]);
 }

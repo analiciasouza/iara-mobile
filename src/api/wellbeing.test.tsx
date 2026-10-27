@@ -19,6 +19,7 @@ import {
 	BALANCE,
 	BODY_AND_MIND,
 	BREATHE,
+	categoryPagePath,
 	MENTAL_HEALTH,
 	modulePath,
 	pagePath,
@@ -137,6 +138,46 @@ describe("wellbeing api", () => {
 			await expect(fetchWellbeingModules()).resolves.toEqual([BREATHE]);
 		});
 
+		it("asks only for the modules of the category when one is given", async () => {
+			serveWellbeing(api);
+
+			await expect(fetchWellbeingModules(BALANCE.id)).resolves.toEqual([
+				BODY_AND_MIND,
+			]);
+			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
+				1,
+			);
+			expect(api.requestsTo("GET", pagePath("modules"))).toHaveLength(0);
+		});
+
+		it("follows every page of a category", async () => {
+			api.on("GET", categoryPagePath(MENTAL_HEALTH.id, 1), () => ({
+				status: 200,
+				body: {
+					count: 2,
+					next: `http://192.168.0.10:8000/api/v1${categoryPagePath(MENTAL_HEALTH.id, 2)}`,
+					results: [BREATHE],
+				},
+			}));
+			api.on("GET", categoryPagePath(MENTAL_HEALTH.id, 2), () => ({
+				status: 200,
+				body: { count: 2, next: null, results: [SLEEP_WELL] },
+			}));
+
+			await expect(fetchWellbeingModules(MENTAL_HEALTH.id)).resolves.toEqual([
+				BREATHE,
+				SLEEP_WELL,
+			]);
+		});
+
+		it("sends no category for all the modules", async () => {
+			serveWellbeing(api);
+
+			await fetchWellbeingModules(null);
+
+			expect(api.requestsTo("GET", pagePath("modules"))).toHaveLength(1);
+		});
+
 		it("is empty when the backend has no published module", async () => {
 			serveWellbeing(api, { modules: [] });
 
@@ -211,7 +252,7 @@ describe("wellbeing api", () => {
 			]);
 		});
 
-		it("caches the modules under the modules key", async () => {
+		it("caches all the modules under the key without category", async () => {
 			serveWellbeing(api);
 
 			const { result } = await renderHook(() => useWellbeingModules(), {
@@ -219,11 +260,53 @@ describe("wellbeing api", () => {
 			});
 
 			await waitFor(() => expect(result.current.isSuccess).toBe(true));
-			expect(queryClient.getQueryData(queryKeys.wellbeingModules)).toEqual([
-				BREATHE,
-				BODY_AND_MIND,
-				SLEEP_WELL,
-			]);
+			expect(
+				queryClient.getQueryData(queryKeys.wellbeingModulesList(null)),
+			).toEqual([BREATHE, BODY_AND_MIND, SLEEP_WELL]);
+		});
+
+		it("caches the modules of a category under its own key", async () => {
+			serveWellbeing(api);
+
+			const { result } = await renderHook(
+				() => useWellbeingModules(BALANCE.id),
+				{ wrapper: providerOf(queryClient) },
+			);
+
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			expect(result.current.data).toEqual([BODY_AND_MIND]);
+			expect(
+				queryClient.getQueryData(queryKeys.wellbeingModulesList(BALANCE.id)),
+			).toEqual([BODY_AND_MIND]);
+			expect(
+				queryClient.getQueryData(queryKeys.wellbeingModulesList(null)),
+			).toBeUndefined();
+		});
+
+		it("keeps the previous category while the next one loads", async () => {
+			serveWellbeing(api);
+			const categoryGate = deferred<FakeApiResponse>();
+			api.on("GET", categoryPagePath(BALANCE.id), () => categoryGate.promise);
+			const { result, rerender } = await renderHook(
+				({ categoryId }: { categoryId: string | null }) =>
+					useWellbeingModules(categoryId),
+				{
+					wrapper: providerOf(queryClient),
+					initialProps: { categoryId: null },
+				},
+			);
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+			await rerender({ categoryId: BALANCE.id });
+
+			expect(result.current.isPlaceholderData).toBe(true);
+			expect(result.current.data).toEqual([BREATHE, BODY_AND_MIND, SLEEP_WELL]);
+			categoryGate.resolve({
+				status: 200,
+				body: { count: 1, next: null, results: [BODY_AND_MIND] },
+			});
+			await waitFor(() => expect(result.current.data).toEqual([BODY_AND_MIND]));
+			expect(result.current.isPlaceholderData).toBe(false);
 		});
 
 		it("exposes the error of a failed list", async () => {
@@ -264,7 +347,7 @@ describe("wellbeing api", () => {
 			queryClient.setQueryDefaults(queryKeys.wellbeingModules, {
 				staleTime: Number.POSITIVE_INFINITY,
 			});
-			queryClient.setQueryData(queryKeys.wellbeingModules, [
+			queryClient.setQueryData(queryKeys.wellbeingModulesList(null), [
 				BREATHE,
 				BODY_AND_MIND,
 			]);
@@ -285,7 +368,7 @@ describe("wellbeing api", () => {
 			// A resposta fica retida: sem isso, sob carga, a busca termina antes da primeira asserção.
 			const moduleGate = deferred<FakeApiResponse>();
 			api.on("GET", modulePath(SLEEP_WELL.id), () => moduleGate.promise);
-			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE]);
+			queryClient.setQueryData(queryKeys.wellbeingModulesList(null), [BREATHE]);
 
 			const { result } = await renderHook(
 				() => useWellbeingModule(SLEEP_WELL.id),
@@ -297,15 +380,62 @@ describe("wellbeing api", () => {
 			await waitFor(() => expect(result.current.data).toEqual(SLEEP_WELL));
 		});
 
+		it("opens the module from the list of a category too", async () => {
+			serveWellbeing(api);
+			queryClient.setQueryDefaults(queryKeys.wellbeingModules, {
+				staleTime: Number.POSITIVE_INFINITY,
+			});
+			queryClient.setQueryData(queryKeys.wellbeingModulesList(BALANCE.id), [
+				BODY_AND_MIND,
+			]);
+
+			const { result } = await renderHook(
+				() => useWellbeingModule(BODY_AND_MIND.id),
+				{ wrapper: providerOf(queryClient) },
+			);
+
+			expect(result.current.data).toEqual(BODY_AND_MIND);
+			expect(api.requestsTo("GET", modulePath(BODY_AND_MIND.id))).toHaveLength(
+				0,
+			);
+		});
+
+		it("opens the module from the newest list that has it", async () => {
+			const renamed = { ...BODY_AND_MIND, title: "Corpo e mente em paz" };
+			serveWellbeing(api);
+			queryClient.setQueryDefaults(queryKeys.wellbeingModules, {
+				staleTime: Number.POSITIVE_INFINITY,
+			});
+			queryClient.setQueryData(
+				queryKeys.wellbeingModulesList(null),
+				[BREATHE, BODY_AND_MIND],
+				{ updatedAt: Date.now() - 1000 },
+			);
+			queryClient.setQueryData(queryKeys.wellbeingModulesList(BALANCE.id), [
+				renamed,
+			]);
+
+			const { result } = await renderHook(
+				() => useWellbeingModule(BODY_AND_MIND.id),
+				{ wrapper: providerOf(queryClient) },
+			);
+
+			expect(result.current.data).toEqual(renamed);
+		});
+
 		it("refreshes a module taken from a list that is already old", async () => {
 			const updated = { ...BREATHE, title: "Respire fundo" };
 			serveWellbeing(api, { modules: [updated] });
 			// A resposta fica retida, para o dado da lista ser observado antes da nova busca terminar.
 			const moduleGate = deferred<FakeApiResponse>();
 			api.on("GET", modulePath(BREATHE.id), () => moduleGate.promise);
-			queryClient.setQueryData(queryKeys.wellbeingModules, [BREATHE], {
-				updatedAt: Date.now() - 60 * 60 * 1000,
-			});
+			queryClient.setQueryData(
+				queryKeys.wellbeingModulesList(null),
+				[BREATHE],
+				{
+					updatedAt: Date.now() - 60 * 60 * 1000,
+				},
+			);
 
 			const { result } = await renderHook(
 				() => useWellbeingModule(BREATHE.id),
@@ -350,7 +480,7 @@ describe("wellbeing api", () => {
 			expect(savedKeys).toEqual(
 				expect.arrayContaining([
 					JSON.stringify(queryKeys.wellbeingCategories),
-					JSON.stringify(queryKeys.wellbeingModules),
+					JSON.stringify(queryKeys.wellbeingModulesList(null)),
 					JSON.stringify(queryKeys.wellbeingModule(SLEEP_WELL.id)),
 				]),
 			);

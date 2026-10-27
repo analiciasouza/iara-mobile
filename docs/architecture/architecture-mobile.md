@@ -41,11 +41,11 @@ O projeto já está scaffoldado. Esta é a stack em uso:
 
 | Item | Escolha |
 |---|---|
-| Runtime | **Expo SDK 57** · React Native 0.86 · React 19.2 |
+| Runtime | **Expo SDK 58** · React Native 0.88 · React 19.3 |
 | Navegação | **Expo Router** — file-based em `src/app/`, com `typedRoutes` ligado |
 | Estilo | **NativeWind 4** + Tailwind 3 |
 | Componentes | `@expo/ui`, `expo-symbols`, `expo-image`, `expo-glass-effect` |
-| Vídeo | `expo-video` (`~57.0.5`, com o plugin `expo-video` no `app.json`) — player do Bem-Estar (§7.3), aprovado em 10 de outubro de 2026 |
+| Vídeo | `expo-video` (`~58.0.12`, com o plugin `expo-video` no `app.json`) — player do Bem-Estar (§7.3), aprovado em 10 de outubro de 2026 |
 | Lint e formato | **Biome** — tabs, aspas duplas |
 | Gerenciador | **bun** |
 | Compilador | React Compiler ligado (`experiments.reactCompiler`) |
@@ -77,13 +77,15 @@ iara-mobile/
 │   │   ├── _layout.tsx               # providers + auth gate
 │   │   ├── (auth)/
 │   │   │   ├── login.tsx
-│   │   │   ├── forgot-password.tsx   # mockado — sem endpoint
-│   │   │   ├── email-sent.tsx        # mockado — sem endpoint
-│   │   │   └── new-password.tsx      # mockado — sem endpoint
+│   │   │   ├── forgot-password.tsx   # pede o link de nova senha
+│   │   │   ├── email-sent.tsx        # reenvia o link
+│   │   │   └── new-password.tsx      # aberta pelo link do e-mail (uid + token)
 │   │   └── (app)/
 │   │       ├── _layout.tsx           # tabs — cinco abas
-│   │       ├── index.tsx             # Início (home)
-│   │       ├── enable-reminders.tsx  # permissão de notificações
+│   │       ├── (home)/               # pilha da aba Início
+│   │       │   ├── _layout.tsx
+│   │       │   ├── index.tsx         # Início (home)
+│   │       │   └── enable-reminders.tsx  # permissão de notificações
 │   │       ├── lesson-plans/
 │   │       │   ├── index.tsx
 │   │       │   ├── new.tsx           # conversa com a IARA
@@ -113,6 +115,8 @@ iara-mobile/
 │   │       └── profile/
 │   │           ├── index.tsx         # Meu Perfil e Histórico
 │   │           ├── settings.tsx      # Configurações, versão e "Sair"
+│   │           ├── change-password.tsx # Alterar Senha
+│   │           ├── edit-details.tsx  # Alterar Meus Dados (só o nome)
 │   │           └── about.tsx         # Sobre o Aplicativo
 │   │
 │   ├── api/
@@ -120,10 +124,14 @@ iara-mobile/
 │   │   ├── types.gen.ts              # GERADO do OpenAPI — não editar
 │   │   ├── query-keys.ts
 │   │   ├── pagination.ts             # busca todas as páginas de uma listagem
+│   │   ├── cached-item.ts            # item mais novo entre as listas em cache (aulas, atividades, bem-estar)
 │   │   ├── auth.ts                   # login, refresh, usuário atual e logout
 │   │   ├── lesson-plans.ts
 │   │   ├── schedule.ts
 │   │   ├── wellbeing.ts
+│   │   ├── reports.ts                # resumo de "Atividade do dia"
+│   │   ├── notifications.ts          # lista do sino
+│   │   ├── password.ts               # recuperação e troca de senha
 │   │   └── push-devices.ts
 │   ├── auth/
 │   │   ├── auth-context.tsx
@@ -142,7 +150,9 @@ iara-mobile/
 │   │   ├── use-go-back.ts            # seta de voltar, com destino quando não há tela anterior
 │   │   ├── use-lesson-plan-polling.ts # polling do status do plano (§7.1)
 │   │   ├── use-can-write.ts          # se as ações de escrita ficam habilitadas (§8)
-│   │   └── use-lesson-plan-deletion.ts # exclusão de plano a partir de uma lista
+│   │   ├── use-lesson-plan-deletion.ts # exclusão de plano a partir de uma lista
+│   │   ├── use-video-duration.ts     # duração lida do arquivo por um player sem tela
+│   │   └── use-debounced-value.ts    # valor só depois de uma pausa (busca digitada)
 │   ├── constants/
 │   │   └── theme.ts
 │   ├── lib/
@@ -150,16 +160,16 @@ iara-mobile/
 │   │   ├── query-client.ts
 │   │   ├── wellbeing-media.ts        # capa e mídias de um módulo
 │   │   ├── markdown.ts               # leitor de markdown básico do `body`
+│   │   ├── file-size.ts              # tamanho de arquivo em pt-BR, base 1000 ("2,4 MB")
+│   │   ├── video-duration.ts         # duração utilizável e texto ("5 min", "45 s")
 │   │   ├── app-version.ts            # versão do app, da configuração do Expo
-│   │   └── person-name.ts            # primeiro nome e iniciais
+│   │   ├── person-name.ts            # primeiro nome e iniciais
+│   │   ├── lesson-plan-progress.ts   # percentual do chip de status, fixo por status
+│   │   ├── lessons.ts                # turma e sala, tema do card e total de aulas programadas
+│   │   └── settings-notice.ts        # aviso de sucesso de Configurações (parâmetro `notice`)
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
-│   │   ├── wellbeing-media.ts        # duração do vídeo, páginas e tamanho do PDF
-│   │   ├── lesson-plans.ts           # geração do plano e dados da lista sem campo na API
-│   │   ├── lessons.ts                # recorte por janela, tema do card, `title` da aula e total da semana
-│   │   ├── activities.ts             # filtro por tipo e lembrete
-│   │   ├── home.ts                   # contadores de "Atividade do dia"
-│   │   ├── notifications.ts          # notificações do sino
-│   │   ├── profile.ts                # Histórico, "Alterar Senha" e "Alterar Meus Dados"
+│   │   ├── lesson-plans.ts           # turmas da conversa e chips de disciplina com contagem
+│   │   ├── profile.ts                # Histórico: ordem, busca e tipo dos planos
 │   │   └── about.ts                  # nomes de "Sobre o Aplicativo"
 │   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
@@ -172,7 +182,7 @@ iara-mobile/
 └── package.json
 ```
 
-> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) eram proposta; `lessons/`, `activities/`, `profile/settings` e `profile/about` foram criados com esses nomes nas fases 6, 7 e 9 (13, 15 e 16 de outubro de 2026), e `enable-reminders` segue como proposta. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026. Na mesma data foram criadas as rotas de bem-estar: o detalhe passou de `wellbeing/[id].tsx` para `wellbeing/[id]/index.tsx`, e `video/[mediaId].tsx` e `pdf/[mediaId].tsx` são novas, por causa da decisão da §7.3. A árvore mostra só parte dos arquivos de `hooks/`, `lib/` e `mocks/`; o estado completo de `src/` está no `TODO.md` 5.4. Telas marcadas "mockado" existem no design, mas a API ainda não as atende: ficam com dado de exemplo até o backend entregar (ver `TODO.md` §1).
+> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) eram proposta; `lessons/`, `activities/`, `profile/settings` e `profile/about` foram criados com esses nomes nas fases 6, 7 e 9 (13, 15 e 16 de outubro de 2026), e `enable-reminders` foi criada na Fase 10, em 22 de outubro de 2026, dentro do grupo `(home)/`, junto com o Início, que saiu de `(app)/index.tsx` (`TODO.md` 5.20); a URL `/enable-reminders` não mudou. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026, com dado de exemplo, e passaram a chamar a API na Fase 11, em 24 de outubro de 2026 (commit `5988fca`), quando também foram criadas `profile/change-password` e `profile/edit-details`, que o design não desenhou. Na mesma data foram criadas as rotas de bem-estar: o detalhe passou de `wellbeing/[id].tsx` para `wellbeing/[id]/index.tsx`, e `video/[mediaId].tsx` e `pdf/[mediaId].tsx` são novas, por causa da decisão da §7.3. A árvore mostra só parte dos arquivos de `hooks/`, `lib/` e `mocks/`; o estado completo de `src/` está no `TODO.md` 5.4. O que o design mostra e a API ainda não atende fica com dado de exemplo em `mocks/` até o backend entregar (ver `TODO.md` §1); desde 24 de outubro de 2026 nenhuma tela inteira é mockada.
 
 **`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
 
@@ -209,6 +219,8 @@ flowchart TB
     wbgD --> wbgP["wellbeing/[id]/pdf/[mediaId]<br/>preview + open PDF"]
     prf --> set["profile/settings"]
     set --> abt["profile/about"]
+    set --> pwd["profile/change-password"]
+    set --> det["profile/edit-details"]
 
     classDef t fill:#eef2ff,stroke:#4f46e5,color:#312e81
     class hom,pln,sch,wbg,prf t
@@ -347,7 +359,7 @@ sequenceDiagram
 
 ### 7.1 Geração de plano de aula
 
-A geração é assíncrona no backend: o `POST` devolve `202` imediatamente e o app acompanha o status por polling.
+A geração é assíncrona no backend: o `POST` devolve `202` imediatamente, com o `LessonPlan` inteiro em `PENDING` (e `content` nulo), e o app acompanha o status por polling. O app envia só `title`, `subject`, `grade` e `topic` e grava o plano devolvido no cache do detalhe (`queryKeys.lessonPlan(id)`), para a tela abrir sem estado de carregando (`useCreateLessonPlan` em `src/api/lesson-plans.ts`, desde 24 de outubro de 2026, commit `0fbffcf`).
 
 ```mermaid
 sequenceDiagram
@@ -356,9 +368,9 @@ sequenceDiagram
     participant A as App
     participant API as Backend
 
-    U->>A: fills subject, grade, topic
+    U->>A: fills title, subject, grade, topic
     A->>API: POST /lesson-plans/
-    API-->>A: 202 { id, status: PENDING }
+    API-->>A: 202 LessonPlan (status PENDING, content null)
     A->>U: navigate to lesson-plans/[id]
 
     loop every 3s while PENDING or PROCESSING
@@ -405,8 +417,8 @@ export function useLessonPlan(id: string) {
 
 ```ts
 useQuery({
-	queryKey: queryKeys.lessons(startsAfter, startsBefore),
-	queryFn: () => api.schedule.lessons({ startsAfter, startsBefore }),
+	queryKey: queryKeys.lessonsInWindow(window),
+	queryFn: () => fetchLessons(window),
 })
 ```
 
@@ -415,6 +427,8 @@ useQuery({
 - **É a tela que precisa funcionar offline.** É o uso diário, e rede de escola é irregular.
 
 > **Estado em 13 de outubro de 2026.** O schema de `GET /schedule/lessons/` ainda não tem `starts_after` e `starts_before`. Até ter, o app busca todas as páginas de aulas (`fetchLessons` em `src/api/schedule.ts`, chave `lessonsList`) e recorta o dia no app (`src/mocks/lessons.ts`). A regra da janela continua valendo e volta a ser aplicada quando o schema trouxer os parâmetros (`TODO.md` 1.4 e 5.33).
+>
+> **Estado em 24 de outubro de 2026 (commit `86b3dde`).** A janela é enviada à API: `useLessonsInWindow(window)` em `src/api/schedule.ts` busca todas as páginas de `GET /schedule/lessons/?starts_after=&starts_before=` (`fetchLessons(window)`), com a chave `lessonsInWindow(window)`, e confia na ordem de início do backend. Minhas Aulas pede o dia selecionado, a Agenda a semana exibida, o Início o dia de hoje, e "Vincular a uma aula" de 30 dias antes a 60 dias depois da data da atividade. `fetchLessons` sem janela, a chave `lessonsList` e o recorte em `src/mocks/lessons.ts` saíram (`TODO.md` 1.4 e 5.49).
 
 **Toda data que chega é UTC.** A conversão para o fuso local acontece **em `src/lib/dates.ts`, e só ali**:
 
@@ -509,25 +523,32 @@ export const queryKeys = {
 
 Chave inline duplicada é cache que não invalida — e isso aparece como "criei a aula e ela não apareceu na lista".
 
-> O bloco acima é a proposta inicial. As chaves atuais estão em `src/api/query-keys.ts`, que é a referência. Estado em 16 de outubro de 2026:
+> O bloco acima é a proposta inicial. As chaves atuais estão em `src/api/query-keys.ts`, que é a referência. Estado em 24 de outubro de 2026:
 >
 > | Chave | Valor | Uso |
 > |---|---|---|
-> | `me` | `["me"]` | Usuário logado (`GET /auth/me/`) |
-> | `lessonsAll` | `["lessons"]` | Prefixo de toda chave de aula; é o que as mutações de aula invalidam |
-> | `lessons(startsAfter, startsBefore)` | `["lessons", startsAfter, startsBefore]` | Aulas de uma janela. Declarada, mas sem uso enquanto a listagem não aceita a janela (`TODO.md` 1.4) |
-> | `lessonsList` | `["lessons", "list"]` | Todas as aulas, sem janela; usada por Minhas Aulas, Atividades e Agenda |
-> | `lesson(id)` | `["lessons", "detail", id]` | Detalhe da aula |
-> | `activitiesAll` | `["activities"]` | Prefixo de toda chave de atividade; é o que as mutações de atividade invalidam |
-> | `activitiesList` | `["activities", "list"]` | Todas as atividades, de todas as páginas; o filtro "Com aula" / "Avulsas" é feito no app (`TODO.md` 1.5) |
+> | `me` | `["me"]` | Usuário logado (`GET /auth/me/`). "Alterar Meus Dados" grava nela a resposta do `PATCH /auth/me/` (`useUpdateCurrentUser`), sem nova busca |
+> | `lessonsAll` | `["lessons"]` | Prefixo de toda chave de aula. Desde o commit `f32e726`, criar e editar aula não invalidam mais por ele: a resposta vira o detalhe em cache, e só `lessonWindows` é invalidado |
+> | `lessonWindows` | `["lessons", "window"]` | Prefixo das listas de aulas por janela; é por ele que o detalhe procura a aula já carregada em qualquer janela |
+> | `lessonsInWindow(window)` | `["lessons", "window", startsAfter, startsBefore]` | Aulas de uma janela (`useLessonsInWindow`, §7.2): o dia de Minhas Aulas, a semana da Agenda, o dia do Início e as opções de "Vincular a uma aula". Desde 24 de outubro de 2026 (commit `86b3dde`), no lugar de `lessons(...)` e `lessonsList`, que saíram |
+> | `lesson(id)` | `["lessons", "detail", id]` | Detalhe da aula; o segmento `"detail"` o separa das janelas |
+> | `activitiesAll` | `["activities"]` | Prefixo de toda chave de atividade; é o que a exclusão invalida, menos o detalhe da atividade excluída |
+> | `activityLists` | `["activities", "list"]` | Prefixo das listas de atividades; é por ele que o detalhe procura a atividade já carregada em qualquer filtro, e o que criar e editar invalidam (a resposta vira o detalhe em cache). Desde 24 de outubro de 2026 (commit `f32e726`) |
+> | `activitiesList(filter)` | `["activities", "list", filter]` | Atividades de um filtro, de todas as páginas: `"all"`, `"with-lesson"` ou `"standalone"`, enviado à API como `?has_lesson=` (ausente, `true` ou `false`). Desde 24 de outubro de 2026 (commit `f32e726`), no lugar de `activitiesList` sem filtro, que era `["activities", "list"]`; a lista não lê mais essa entrada do cache persistido (`TODO.md` 1.5 e 5.51) |
 > | `activity(id)` | `["activities", "detail", id]` | Detalhe da atividade |
 > | `lessonPlans` | `["lesson-plans"]` | Prefixo das chaves de plano |
-> | `lessonPlansList` | `["lesson-plans", "list"]` | Lista paginada de "Meus Planos de Aula", uma busca só que acumula as páginas pedidas |
+> | `lessonPlansList` | `["lesson-plans", "list"]` | Lista paginada de "Meus Planos de Aula", uma busca só que acumula as páginas pedidas; é também o prefixo das listas filtradas, e criar e tentar de novo invalidam por ele as duas |
+> | `lessonPlansListWith({ search, subject })` | `["lesson-plans", "list", search ?? null, subject ?? null]`; sem filtro, `["lesson-plans", "list"]` | Lista de "Meus Planos de Aula" com busca por título e filtro por disciplina feitos pela API (`?search=` e `?subject=`), uma chave por combinação. Desde 24 de outubro de 2026 (commit `0fbffcf`) |
 > | `lessonPlansAll` | `["lesson-plans", "all"]` | Todos os planos, para o vínculo da aula e o título do plano vinculado |
 > | `lessonPlan(id)` | `["lesson-plans", id]` | Detalhe do plano |
 > | `wellbeingCategories` | `["wellbeing", "categories"]` | Categorias de bem-estar |
-> | `wellbeingModules` | `["wellbeing", "modules"]` | Módulos de bem-estar |
-> | `wellbeingModule(id)` | `["wellbeing", "modules", id]` | Detalhe do módulo |
+> | `wellbeingModules` | `["wellbeing", "modules"]` | Prefixo de toda chave de módulo de bem-estar (listas e detalhe) |
+> | `wellbeingModuleLists` | `["wellbeing", "modules", "list"]` | Prefixo das listas de módulos; é por ele que o detalhe procura o módulo já carregado em qualquer categoria (`newestCachedItem`, em `src/api/cached-item.ts`, que fica com a lista buscada por último). Desde 24 de outubro de 2026 (commit `dcf943e`) |
+> | `wellbeingModulesList(categoryId)` | `["wellbeing", "modules", "list", categoryId]` | Módulos de uma categoria, de todas as páginas, com `?category=`; `null` é "Todos", sem o parâmetro. A lista anterior fica na tela até a nova chegar (`keepPreviousData`). Desde 24 de outubro de 2026 (commit `dcf943e`), no lugar de `wellbeingModules` como chave da lista inteira (`TODO.md` 1.6 e 5.53) |
+> | `wellbeingModule(id)` | `["wellbeing", "modules", "detail", id]` | Detalhe do módulo; o segmento `"detail"` o separa das listas. Era `["wellbeing", "modules", id]` até 24 de outubro de 2026 (commit `dcf943e`) |
+> | `dailySummaries` | `["reports", "daily-summary"]` | Prefixo dos resumos de "Atividade do dia". É invalidado, sem segurar a mutação, por `useCreateLessonPlan` e `useDeleteLessonPlan` (`src/api/lesson-plans.ts`; "Tentar novamente" não) e por `useCreateLesson`, `useUpdateLesson`, `useCreateActivity`, `useUpdateActivity` e `useDeleteActivity` (`src/api/schedule.ts`). Desde 24 de outubro de 2026 (commit `5988fca`) |
+> | `dailySummary(window)` | `["reports", "daily-summary", startsAfter, startsBefore]` | Resumo de uma janela (`useDailySummary`, `GET /reports/daily-summary/`); o Início pede a de hoje |
+> | `notifications` | `["notifications"]` | Lista do sino (`useNotifications`, `useInfiniteQuery` de `GET /notifications/`), uma busca só que acumula as páginas pedidas; buscada só com o sino aberto |
 >
 > As chaves de detalhe começam pelo prefixo da lista, para a invalidação da lista alcançar os dois.
 

@@ -5,10 +5,9 @@ import { relativeDayLabel, shortTimeRange } from "@/lib/dates";
 
 type LessonCardProps = {
 	subject: string;
-	// Turma e sala ("3º Médio B • Sala 14"); vazio não é desenhado.
-	location: string;
-	// Tema da aula, o chip do card. A API não tem o campo (`TODO.md` 1.4): a tela o recebe do
-	// mock. `null` é o card sem chip.
+	// Turma e sala ("3º Médio B • Sala 14", de `classGroupAndRoom`); vazio não é desenhado.
+	classGroupAndRoom: string;
+	// Tema da aula, o chip do card: a tela o calcula com `lessonTopic`. `null` é o card sem chip.
 	topic: string | null;
 	// Instantes UTC da API: o card os mostra no fuso local, por `src/lib/dates.ts`.
 	startsAt: string;
@@ -25,7 +24,7 @@ const CANCELED_LABEL = "Cancelada";
 /** Card de "Minhas Aulas": disciplina, turma, tema, dia e horário; abre os dados da aula. */
 export function LessonCard({
 	subject,
-	location,
+	classGroupAndRoom,
 	topic,
 	startsAt,
 	endsAt,
@@ -36,7 +35,7 @@ export function LessonCard({
 	const timeRange = shortTimeRange(startsAt, endsAt);
 	const announcedParts = [
 		subject,
-		location,
+		classGroupAndRoom,
 		topic,
 		isCanceled ? CANCELED_LABEL : null,
 		dayLabel,
@@ -56,8 +55,10 @@ export function LessonCard({
 					<Text className="font-sans-semibold text-text text-title">
 						{subject}
 					</Text>
-					{location ? (
-						<Text className="font-sans text-caption text-text">{location}</Text>
+					{classGroupAndRoom ? (
+						<Text className="font-sans text-caption text-text">
+							{classGroupAndRoom}
+						</Text>
 					) : null}
 				</View>
 				<View className="shrink items-end gap-one">

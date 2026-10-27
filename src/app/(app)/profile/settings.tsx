@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import Info from "lucide-react-native/icons/info";
 import KeyRound from "lucide-react-native/icons/key-round";
 import LogOut from "lucide-react-native/icons/log-out";
@@ -18,9 +18,9 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { useGoBack } from "@/hooks/use-go-back";
 import { appVersion } from "@/lib/app-version";
 import {
-	UNAVAILABLE_FEATURE_MESSAGE,
-	UNAVAILABLE_FEATURE_TITLE,
-} from "@/mocks/profile";
+	SETTINGS_NOTICE_PARAM,
+	settingsNoticeMessage,
+} from "@/lib/settings-notice";
 
 const SCREEN_TITLE = "Configurações";
 const SIGN_OUT_CONFIRMATION_TITLE = "Deseja sair da sua conta?";
@@ -31,15 +31,15 @@ export default function SettingsScreen() {
 	const router = useRouter();
 	const goBack = useGoBack("/profile");
 	const { signOut } = useAuth();
-	const [isUnavailableNoticeOpen, setIsUnavailableNoticeOpen] = useState(false);
+	// Vem de "Alterar Senha" ou de "Alterar Meus Dados", depois de a alteração ser concluída.
+	const params = useLocalSearchParams<{
+		[SETTINGS_NOTICE_PARAM]?: string;
+	}>();
+	const successMessage = settingsNoticeMessage(params[SETTINGS_NOTICE_PARAM]);
 	const [isSignOutConfirmationOpen, setIsSignOutConfirmationOpen] =
 		useState(false);
 	const [isSigningOut, setIsSigningOut] = useState(false);
 	const [signOutError, setSignOutError] = useState<string | null>(null);
-
-	// TODO: não há endpoint para trocar a senha nem os dados do usuário logado (`TODO.md` 1.1):
-	// as duas linhas só avisam que a função ainda não está disponível, sem chamar a rede.
-	const showUnavailableNotice = () => setIsUnavailableNoticeOpen(true);
 
 	const closeSignOutConfirmation = () => {
 		// Com a saída a caminho, fechar o modal esconderia o andamento.
@@ -64,20 +64,23 @@ export default function SettingsScreen() {
 	return (
 		<Screen header={<CurvedHeader title={SCREEN_TITLE} onBackPress={goBack} />}>
 			<View className="gap-four py-four">
+				{successMessage ? (
+					<FormAlert tone="success" message={successMessage} />
+				) : null}
 				{signOutError ? <FormAlert message={signOutError} /> : null}
 				<View className="gap-two">
 					<SectionTitle title="Configurações" />
 					<SettingsRow
 						icon={KeyRound}
 						label="Alterar Senha"
-						accessibilityRole="button"
-						onPress={showUnavailableNotice}
+						accessibilityRole="link"
+						onPress={() => router.push("/profile/change-password")}
 					/>
 					<SettingsRow
 						icon={UserRoundCog}
 						label="Alterar Meus Dados"
-						accessibilityRole="button"
-						onPress={showUnavailableNotice}
+						accessibilityRole="link"
+						onPress={() => router.push("/profile/edit-details")}
 					/>
 				</View>
 				<View className="gap-two">
@@ -97,16 +100,6 @@ export default function SettingsScreen() {
 					onPress={() => setIsSignOutConfirmationOpen(true)}
 				/>
 			</View>
-			<ConfirmModal
-				visible={isUnavailableNoticeOpen}
-				title={UNAVAILABLE_FEATURE_TITLE}
-				message={UNAVAILABLE_FEATURE_MESSAGE}
-				primaryAction={{
-					label: "Entendi",
-					onPress: () => setIsUnavailableNoticeOpen(false),
-				}}
-				onRequestClose={() => setIsUnavailableNoticeOpen(false)}
-			/>
 			{/* TODO: o design não desenhou a confirmação de saída; o texto e o modal são provisórios. */}
 			<ConfirmModal
 				visible={isSignOutConfirmationOpen}

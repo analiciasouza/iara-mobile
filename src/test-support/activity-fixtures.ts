@@ -17,6 +17,7 @@ export const READING: Activity = {
 		"Ler o capítulo 4 do livro e responder às questões da página 45.",
 	starts_at: instantAt(0, 10, 0),
 	is_done: false,
+	reminder_enabled: true,
 	created_at: TIMESTAMP,
 	updated_at: TIMESTAMP,
 };
@@ -48,6 +49,17 @@ export function activitiesPagePath(page = 1): string {
 	return `${ACTIVITIES_PATH}?page=${page}`;
 }
 
+/**
+ * Página da lista filtrada por "Com aula" (`hasLesson` verdadeiro) ou "Avulsas" (falso), como o
+ * app pede à API.
+ */
+export function filteredActivitiesPagePath(
+	hasLesson: boolean,
+	page = 1,
+): string {
+	return `${activitiesPagePath(page)}&has_lesson=${hasLesson}`;
+}
+
 export function activityPath(activityId: string): string {
 	return `${ACTIVITIES_PATH}${activityId}/`;
 }
@@ -70,8 +82,8 @@ export function activitiesPage(
 }
 
 /**
- * Faz o backend de mentira responder à lista de atividades, em uma página só, e ao detalhe de
- * cada uma delas.
+ * Faz o backend de mentira responder à lista de atividades, em uma página só, sem filtro e com
+ * cada filtro de `has_lesson`, e ao detalhe de cada uma delas.
  */
 export function serveActivities(
 	api: FakeApi,
@@ -81,6 +93,14 @@ export function serveActivities(
 		status: 200,
 		body: activitiesPage(activities),
 	}));
+	for (const hasLesson of [true, false]) {
+		api.on("GET", filteredActivitiesPagePath(hasLesson), () => ({
+			status: 200,
+			body: activitiesPage(
+				activities.filter(({ lesson }) => (lesson !== null) === hasLesson),
+			),
+		}));
+	}
 	for (const activity of activities) {
 		api.on("GET", activityPath(activity.id), () => ({
 			status: 200,

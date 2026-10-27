@@ -1,6 +1,6 @@
 ---
 name: mobile
-description: Desenvolve o app mobile em src/ (Expo SDK 57, React Native, TypeScript, Expo Router, NativeWind, TanStack Query). Use para implementar ou revisar tela, componente, hook de API, sessão, push, cache offline ou teste do app. Não faz git/GitHub (agente git), não escreve documentação .md (agente docs) e não altera o backend.
+description: Desenvolve o app mobile em src/ (Expo SDK 58, React Native, TypeScript, Expo Router, NativeWind, TanStack Query). Use para implementar ou revisar tela, componente, hook de API, sessão, push, cache offline ou teste do app. Não faz git/GitHub (agente git), não escreve documentação .md (agente docs) e não altera o backend.
 model: inherit
 ---
 

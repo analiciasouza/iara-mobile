@@ -1,12 +1,18 @@
 import Constants from "expo-constants";
 import * as Device from "expo-device";
-import * as Notifications from "expo-notifications";
+import type { PermissionStatus } from "expo-notifications";
 import { Platform } from "react-native";
 
 import {
 	type PushDevicePlatform,
 	registerPushDevice,
 } from "@/api/push-devices";
+import { savePushDeviceId } from "@/auth/push-device-storage";
+
+import {
+	type NotificationsModule,
+	notifications,
+} from "./notifications-module";
 
 export type DeviceRegistrationOutcome =
 	| "registered"
@@ -20,9 +26,12 @@ const ANDROID_CHANNEL_ID = "default";
 // Nome do canal nas configurações de notificação do Android.
 const ANDROID_CHANNEL_NAME = "Lembretes";
 
-/** Status da permissão de notificação, sem pedir nada à pessoa. */
-export async function readNotificationPermission(): Promise<Notifications.PermissionStatus> {
-	const { status } = await Notifications.getPermissionsAsync();
+/** Status da permissão de notificação, sem pedir nada à pessoa; `null` onde não há push (Expo Go). */
+export async function readNotificationPermission(): Promise<PermissionStatus | null> {
+	if (!notifications) {
+		return null;
+	}
+	const { status } = await notifications.getPermissionsAsync();
 	return status;
 }
 
@@ -37,13 +46,15 @@ function pushDevicePlatform(): PushDevicePlatform | null {
 }
 
 // No Android 13 ou mais novo, o token e o diálogo de permissão dependem de existir um canal.
-async function ensureAndroidChannel(): Promise<void> {
+async function ensureAndroidChannel(
+	expoNotifications: NotificationsModule,
+): Promise<void> {
 	if (Platform.OS !== "android") {
 		return;
 	}
-	await Notifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
+	await expoNotifications.setNotificationChannelAsync(ANDROID_CHANNEL_ID, {
 		name: ANDROID_CHANNEL_NAME,
-		importance: Notifications.AndroidImportance.DEFAULT,
+		importance: expoNotifications.AndroidImportance.DEFAULT,
 	});
 }
 
@@ -60,28 +71,30 @@ function easProjectId(): string | null {
 export async function registerDeviceIfPermitted(): Promise<DeviceRegistrationOutcome> {
 	try {
 		const platform = pushDevicePlatform();
-		// Simulador e web não recebem push: não há token a registrar.
-		if (!Device.isDevice || !platform) {
+		// Simulador, web e Expo Go não recebem push: não há token a registrar.
+		if (!notifications || !Device.isDevice || !platform) {
 			return "unsupported-device";
 		}
 		// A permissão é conferida antes do canal: no Android 13, criar o canal sem permissão abriria
 		// o diálogo do sistema fora da tela "Ativar lembretes".
 		const permission = await readNotificationPermission();
-		if (permission !== Notifications.PermissionStatus.GRANTED) {
+		if (permission !== notifications.PermissionStatus.GRANTED) {
 			return "not-permitted";
 		}
 		const projectId = easProjectId();
 		if (!projectId) {
 			return "failed";
 		}
-		await ensureAndroidChannel();
-		const { data: expoToken } = await Notifications.getExpoPushTokenAsync({
+		await ensureAndroidChannel(notifications);
+		const { data: expoToken } = await notifications.getExpoPushTokenAsync({
 			projectId,
 		});
-		await registerPushDevice({ expo_token: expoToken, platform });
-		// TODO: guardar o id do registro com `savePushDeviceId` (`src/auth/push-device-storage.ts`),
-		// para o logout remover o aparelho. O backend devolve o `PushDevice` com `id`, mas o schema
-		// declara `PushDeviceCreate`, sem `id`, na resposta 201 (`TODO.md` 1.8).
+		const device = await registerPushDevice({
+			expo_token: expoToken,
+			platform,
+		});
+		// Sem o id guardado, o logout não tem como remover o aparelho no backend.
+		await savePushDeviceId(device.id);
 		return "registered";
 	} catch {
 		// Sem rede, sem serviço de push ou com erro do backend o registro fica para a próxima
@@ -95,10 +108,13 @@ export async function registerDeviceIfPermitted(): Promise<DeviceRegistrationOut
  * aparelho se ela for concedida. Não lança: a tela volta ao Início em qualquer resultado.
  */
 export async function requestPermissionAndRegister(): Promise<DeviceRegistrationOutcome> {
+	if (!notifications) {
+		return "unsupported-device";
+	}
 	try {
-		await ensureAndroidChannel();
-		const { status } = await Notifications.requestPermissionsAsync();
-		if (status !== Notifications.PermissionStatus.GRANTED) {
+		await ensureAndroidChannel(notifications);
+		const { status } = await notifications.requestPermissionsAsync();
+		if (status !== notifications.PermissionStatus.GRANTED) {
 			return "not-permitted";
 		}
 	} catch {

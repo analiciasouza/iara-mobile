@@ -28,8 +28,8 @@ export type LessonPlanPolling = UseQueryResult<LessonPlan> & {
  * detalhe, e por isso para quando a tela é fechada; com o app minimizado ele fica suspenso,
  * pelo `focusManager` ligado ao `AppState` em `src/lib/query-client.ts`.
  *
- * Quem busca o plano é recebido por parâmetro: hoje é o mock de `src/mocks/lesson-plans.ts` e,
- * com a API integrada, passa a ser `GET /lesson-plans/{id}/`, sem mudar mais nada.
+ * Quem busca o plano é recebido por parâmetro: no app, é o `GET /lesson-plans/{id}/` de
+ * `useLessonPlan`, em `src/api/lesson-plans.ts`; nos testes, uma função falsa.
  */
 export function useLessonPlanPolling(
 	id: string,

@@ -29,6 +29,8 @@ import {
 // registro não pediria o token.
 jest.mock("expo-constants", () => ({
 	__esModule: true,
+	ExecutionEnvironment:
+		jest.requireActual("expo-constants").ExecutionEnvironment,
 	default: {
 		expoConfig: { extra: { eas: { projectId: "eas-project-id" } } },
 	},
@@ -127,8 +129,7 @@ describe("notification handlers", () => {
 		});
 
 		async function openApp(isSignedIn: boolean) {
-			const router = renderRouter(routesWithSession(isSignedIn));
-			await router;
+			const router = await renderRouter(routesWithSession(isSignedIn));
 			return { router };
 		}
 

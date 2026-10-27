@@ -14,7 +14,7 @@ function renderCard(props: CardProps = {}) {
 	return render(
 		<LessonCard
 			subject={PHILOSOPHY.subject}
-			location={PHILOSOPHY.location}
+			classGroupAndRoom="3º Médio B • Sala 14"
 			topic="Ética e Cidadania"
 			startsAt={PHILOSOPHY.starts_at}
 			endsAt={PHILOSOPHY.ends_at}
@@ -97,7 +97,7 @@ describe("LessonCard", () => {
 	});
 
 	it("does not draw an empty class line", async () => {
-		await renderCard({ location: "", topic: null });
+		await renderCard({ classGroupAndRoom: "", topic: null });
 
 		expect(card()).toHaveProp(
 			"accessibilityLabel",

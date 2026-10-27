@@ -3,7 +3,9 @@ import { ApiError, apiRequest } from "@/api/client";
 import { type FakeApi, installFakeApi } from "./fake-api";
 import {
 	BALANCE,
+	BODY_AND_MIND,
 	BREATHE,
+	categoryPagePath,
 	MENTAL_HEALTH,
 	modulePath,
 	pagePath,
@@ -22,6 +24,37 @@ describe("wellbeing fixtures", () => {
 		expect(pagePath("modules")).toBe("/wellbeing/modules/?page=1");
 		expect(pagePath("categories", 2)).toBe("/wellbeing/categories/?page=2");
 		expect(modulePath(BREATHE.id)).toBe(`/wellbeing/modules/${BREATHE.id}/`);
+		expect(categoryPagePath(BALANCE.id, 2)).toBe(
+			`/wellbeing/modules/?page=2&category=${BALANCE.id}`,
+		);
+	});
+
+	it("serves the modules of each category", async () => {
+		serveWellbeing(api);
+
+		const balance = await apiRequest("get", "/wellbeing/modules/", {
+			query: { page: 1, category: BALANCE.id },
+		});
+		const mentalHealth = await apiRequest("get", "/wellbeing/modules/", {
+			query: { page: 1, category: MENTAL_HEALTH.id },
+		});
+
+		expect(balance).toMatchObject({
+			count: 1,
+			next: null,
+			results: [BODY_AND_MIND],
+		});
+		expect(mentalHealth.results).toEqual([BREATHE, SLEEP_WELL]);
+	});
+
+	it("serves an empty list for a category without modules", async () => {
+		serveWellbeing(api, { modules: [BREATHE] });
+
+		const balance = await apiRequest("get", "/wellbeing/modules/", {
+			query: { page: 1, category: BALANCE.id },
+		});
+
+		expect(balance).toMatchObject({ count: 0, results: [] });
 	});
 
 	it("serves the default categories and modules in a single page", async () => {

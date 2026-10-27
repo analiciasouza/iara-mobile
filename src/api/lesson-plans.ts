@@ -1,5 +1,5 @@
 import {
-	type InfiniteData,
+	keepPreviousData,
 	type QueryClient,
 	useInfiniteQuery,
 	useMutation,
@@ -7,23 +7,85 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 
+import {
+	type LessonPlanPolling,
+	useLessonPlanPolling,
+} from "@/hooks/use-lesson-plan-polling";
+
 import { apiRequest } from "./client";
 import { fetchAllPages } from "./pagination";
 import { queryKeys } from "./query-keys";
-import type { components } from "./types.gen";
+import type { components, operations } from "./types.gen";
 
 export type LessonPlan = components["schemas"]["LessonPlan"];
 export type LessonPlanStatus = components["schemas"]["StatusEnum"];
 export type LessonPlanPage = components["schemas"]["PaginatedLessonPlanList"];
+export type PlanContent = components["schemas"]["PlanContent"];
+export type PlanStep = components["schemas"]["PlanStep"];
+
+// As quatro respostas da conversa. `duration_minutes` e `notes` também são aceitos no `POST`, mas
+// são opcionais, o design não os pergunta e o backend aplica o padrão (50 e "").
+export type LessonPlanAnswers = Pick<
+	components["schemas"]["LessonPlanCreate"],
+	"title" | "subject" | "grade" | "topic"
+>;
+
+// Busca por parte do título e disciplina inteira, as duas sem diferenciar maiúsculas, feitas pelo
+// backend. Texto vazio vale como filtro ausente.
+export type LessonPlanListFilters = Pick<
+	NonNullable<operations["lesson_plans_list"]["parameters"]["query"]>,
+	"search" | "subject"
+>;
 
 const FIRST_PAGE = 1;
 
-export function fetchLessonPlansPage(page: number): Promise<LessonPlanPage> {
-	return apiRequest("get", "/lesson-plans/", { query: { page } });
+// Sem os filtros vazios: `?search=` vazio pediria ao backend uma busca que não filtra nada, e a
+// chave de cache seria diferente da lista sem filtro.
+function activeFilters({
+	search,
+	subject,
+}: LessonPlanListFilters): LessonPlanListFilters {
+	const trimmedSearch = search?.trim();
+	return {
+		search: trimmedSearch ? trimmedSearch : undefined,
+		subject: subject ? subject : undefined,
+	};
+}
+
+export function fetchLessonPlansPage(
+	page: number,
+	filters: LessonPlanListFilters = {},
+): Promise<LessonPlanPage> {
+	return apiRequest("get", "/lesson-plans/", {
+		query: { page, ...activeFilters(filters) },
+	});
 }
 
 export function fetchAllLessonPlans(): Promise<LessonPlan[]> {
-	return fetchAllPages(fetchLessonPlansPage);
+	return fetchAllPages((page) => fetchLessonPlansPage(page));
+}
+
+export function fetchLessonPlan(id: string): Promise<LessonPlan> {
+	return apiRequest("get", "/lesson-plans/{id}/", { pathParams: { id } });
+}
+
+/** Pede a geração: o backend aceita (`202`) e devolve o plano em `PENDING`, sem esperar o modelo. */
+export function createLessonPlan({
+	title,
+	subject,
+	grade,
+	topic,
+}: LessonPlanAnswers): Promise<LessonPlan> {
+	// Só os quatro campos da conversa, mesmo que quem chama traga mais.
+	return apiRequest("post", "/lesson-plans/", {
+		body: { title, subject, grade, topic },
+	});
+}
+
+export function retryLessonPlan(id: string): Promise<LessonPlan> {
+	return apiRequest("post", "/lesson-plans/{id}/retry/", {
+		pathParams: { id },
+	});
 }
 
 export async function deleteLessonPlan(id: string): Promise<void> {
@@ -32,13 +94,17 @@ export async function deleteLessonPlan(id: string): Promise<void> {
 
 /**
  * Lista de planos, uma página por vez: a seguinte só é pedida quando a tela chama
- * `fetchNextPage`. O tamanho da página é o padrão do backend.
+ * `fetchNextPage`. O tamanho da página é o padrão do backend. Com busca ou disciplina, quem
+ * filtra é o backend; ao trocar o filtro, a lista anterior continua na tela até a nova chegar.
  */
-export function useLessonPlans() {
+export function useLessonPlans(filters: LessonPlanListFilters = {}) {
+	const appliedFilters = activeFilters(filters);
+
 	return useInfiniteQuery({
-		queryKey: queryKeys.lessonPlansList,
-		queryFn: ({ pageParam }) => fetchLessonPlansPage(pageParam),
+		queryKey: queryKeys.lessonPlansListWith(appliedFilters),
+		queryFn: ({ pageParam }) => fetchLessonPlansPage(pageParam, appliedFilters),
 		initialPageParam: FIRST_PAGE,
+		placeholderData: keepPreviousData,
 		// Página vazia encerra a lista mesmo com `next` preenchido: sem isso, uma resposta fora do
 		// contrato prenderia a tela pedindo páginas sem fim.
 		getNextPageParam: (lastPage, _pages, lastPageNumber) =>
@@ -50,8 +116,8 @@ export function useLessonPlans() {
 
 /**
  * Todos os planos, de todas as páginas. É a lista de quem vincula um plano a uma aula: a lista
- * suspensa precisa de todas as opções, e o título do plano vinculado sai daqui porque o detalhe
- * do plano ainda não é lido da API (`TODO.md` 5.14).
+ * suspensa precisa de todas as opções, e o título do plano vinculado sai dela, sem uma busca de
+ * detalhe por aula.
  */
 export function useAllLessonPlans() {
 	return useQuery({
@@ -60,15 +126,51 @@ export function useAllLessonPlans() {
 	});
 }
 
-/** Plano que já está em alguma página da lista em cache, para quem abre o detalhe a partir dela. */
-export function findCachedLessonPlan(
-	queryClient: QueryClient,
-	id: string,
-): LessonPlan | undefined {
-	return queryClient
-		.getQueryData<InfiniteData<LessonPlanPage>>(queryKeys.lessonPlansList)
-		?.pages.flatMap((page) => page.results)
-		.find((plan) => plan.id === id);
+// As listas (com e sem filtro, e a completa) mostram o status de cada plano: um plano criado ou
+// reenviado precisa aparecer nelas. O detalhe fica de fora, porque a mutação já o grava.
+function invalidateLessonPlanLists(queryClient: QueryClient): void {
+	void queryClient.invalidateQueries({ queryKey: queryKeys.lessonPlansList });
+	void queryClient.invalidateQueries({ queryKey: queryKeys.lessonPlansAll });
+}
+
+// O contador "Planos" de "Atividade do dia" conta os planos criados hoje: criar e excluir o mudam.
+function invalidateDailySummaries(queryClient: QueryClient): void {
+	void queryClient.invalidateQueries({ queryKey: queryKeys.dailySummaries });
+}
+
+/** Envio de "Gerar Plano de Aula". O `POST` nunca é repetido sozinho (limite diário). */
+export function useCreateLessonPlan() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: createLessonPlan,
+		// O detalhe abre com o plano já em cache, sem passar pelo estado de carregando. As listas
+		// são atualizadas sem segurar o envio: a tela segue para o acompanhamento assim que o
+		// `202` chega.
+		onSuccess: (plan) => {
+			queryClient.setQueryData(queryKeys.lessonPlan(plan.id), plan);
+			invalidateLessonPlanLists(queryClient);
+			invalidateDailySummaries(queryClient);
+		},
+	});
+}
+
+/** Detalhe do plano, com o acompanhamento da geração por `GET /lesson-plans/{id}/` (§7.1). */
+export function useLessonPlan(id: string): LessonPlanPolling {
+	return useLessonPlanPolling(id, fetchLessonPlan);
+}
+
+/** "Tentar novamente" de um plano que falhou: a geração recomeça em `PENDING`. */
+export function useRetryLessonPlan() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: retryLessonPlan,
+		onSuccess: (plan) => {
+			queryClient.setQueryData(queryKeys.lessonPlan(plan.id), plan);
+			invalidateLessonPlanLists(queryClient);
+		},
+	});
 }
 
 export function useDeleteLessonPlan() {
@@ -78,7 +180,9 @@ export function useDeleteLessonPlan() {
 		mutationFn: deleteLessonPlan,
 		// A chave da lista é prefixo das páginas e dos detalhes: tudo o que mostra o plano
 		// excluído é buscado de novo.
-		onSuccess: () =>
-			queryClient.invalidateQueries({ queryKey: queryKeys.lessonPlans }),
+		onSuccess: () => {
+			invalidateDailySummaries(queryClient);
+			return queryClient.invalidateQueries({ queryKey: queryKeys.lessonPlans });
+		},
 	});
 }

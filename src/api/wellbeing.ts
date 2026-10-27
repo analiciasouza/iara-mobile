@@ -1,5 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	keepPreviousData,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 
+import { newestCachedItem } from "./cached-item";
 import { apiRequest } from "./client";
 import { fetchAllPages } from "./pagination";
 import { queryKeys } from "./query-keys";
@@ -10,18 +15,22 @@ export type WellbeingModule = components["schemas"]["WellbeingModule"];
 export type WellbeingMedia = components["schemas"]["WellbeingMedia"];
 export type WellbeingMediaKind = components["schemas"]["KindEnum"];
 
-// A listagem de módulos não aceita filtro por categoria (`TODO.md` 1.6). Por decisão da usuária
-// em 10 de outubro de 2026, o app busca todas as páginas e filtra na tela. Quando o backend
-// aceitar o filtro, a busca volta a ser de uma página por vez.
+// As duas listagens são buscadas em todas as páginas: a tela mostra as categorias e os módulos
+// da categoria de uma vez, sem carregar mais ao rolar.
 export function fetchWellbeingCategories(): Promise<WellbeingCategory[]> {
 	return fetchAllPages((page) =>
 		apiRequest("get", "/wellbeing/categories/", { query: { page } }),
 	);
 }
 
-export function fetchWellbeingModules(): Promise<WellbeingModule[]> {
+/** Módulos da categoria, de todas as páginas; sem categoria (`null`), todos os módulos. */
+export function fetchWellbeingModules(
+	categoryId: string | null = null,
+): Promise<WellbeingModule[]> {
 	return fetchAllPages((page) =>
-		apiRequest("get", "/wellbeing/modules/", { query: { page } }),
+		apiRequest("get", "/wellbeing/modules/", {
+			query: { page, category: categoryId ?? undefined },
+		}),
 	);
 }
 
@@ -36,27 +45,34 @@ export function useWellbeingCategories() {
 	});
 }
 
-export function useWellbeingModules() {
+/**
+ * Módulos da categoria (`null` para "Todos"). Ao trocar de categoria, a lista anterior fica na
+ * tela até a nova chegar.
+ */
+export function useWellbeingModules(categoryId: string | null = null) {
 	return useQuery({
-		queryKey: queryKeys.wellbeingModules,
-		queryFn: fetchWellbeingModules,
+		queryKey: queryKeys.wellbeingModulesList(categoryId),
+		queryFn: () => fetchWellbeingModules(categoryId),
+		placeholderData: keepPreviousData,
 	});
 }
 
 export function useWellbeingModule(id: string) {
 	const queryClient = useQueryClient();
+	const cachedModule = () =>
+		newestCachedItem<WellbeingModule>(
+			queryClient,
+			queryKeys.wellbeingModuleLists,
+			id,
+		);
 
 	return useQuery({
 		queryKey: queryKeys.wellbeingModule(id),
 		queryFn: () => fetchWellbeingModule(id),
-		// A listagem devolve o módulo inteiro (mesmo tipo do detalhe): quem já viu a lista abre o
+		// A listagem devolve o módulo inteiro (mesmo tipo do detalhe): quem já viu uma lista abre o
 		// detalhe na hora, e sem rede. A idade do dado é a da lista, para ele ser atualizado no
 		// prazo normal.
-		initialData: () =>
-			queryClient
-				.getQueryData<WellbeingModule[]>(queryKeys.wellbeingModules)
-				?.find((module) => module.id === id),
-		initialDataUpdatedAt: () =>
-			queryClient.getQueryState(queryKeys.wellbeingModules)?.dataUpdatedAt,
+		initialData: () => cachedModule()?.item,
+		initialDataUpdatedAt: () => cachedModule()?.updatedAt,
 	});
 }

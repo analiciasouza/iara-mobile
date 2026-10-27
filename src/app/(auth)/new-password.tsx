@@ -1,39 +1,41 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "expo-router";
-import Circle from "lucide-react-native/icons/circle";
-import CircleCheck from "lucide-react-native/icons/circle-check";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Text, View } from "react-native";
 import { z } from "zod";
 
+import { useConfirmPasswordReset } from "@/api/password";
 import { AuthScreen } from "@/components/auth-screen";
+import { PasswordRuleChecklist } from "@/components/password-rule-checklist";
 import { Button } from "@/components/ui/button";
+import { FormAlert } from "@/components/ui/form-alert";
 import { TextField } from "@/components/ui/text-field";
 import { TextLink } from "@/components/ui/text-link";
-import { Colors, TextStyles } from "@/constants/theme";
-import { meetsEveryPasswordRule, PASSWORD_RULES } from "@/lib/password-rules";
-import { useSetNewPassword } from "@/mocks/password-recovery";
+import { useGoBack } from "@/hooks/use-go-back";
+import { formApiErrors } from "@/lib/form-api-errors";
+import {
+	newPasswordSchema,
+	PASSWORDS_DIFFER_MESSAGE,
+} from "@/lib/form-schemas";
 
-const newPasswordSchema = z
+const newPasswordFormSchema = z
 	.object({
-		password: z
-			.string()
-			.min(1, "Informe a nova senha")
-			.refine(
-				meetsEveryPasswordRule,
-				"A senha precisa atender a todos os requisitos da lista",
-			),
+		password: newPasswordSchema,
 		passwordConfirmation: z.string().min(1, "Confirme a nova senha"),
 	})
 	.refine(
 		({ password, passwordConfirmation }) => password === passwordConfirmation,
-		{
-			path: ["passwordConfirmation"],
-			message: "As senhas não são iguais. Digite a mesma senha nos dois campos",
-		},
+		{ path: ["passwordConfirmation"], message: PASSWORDS_DIFFER_MESSAGE },
 	);
 
-type NewPasswordForm = z.infer<typeof newPasswordSchema>;
+type NewPasswordForm = z.infer<typeof newPasswordFormSchema>;
+
+// Só a senha tem campo na tela. O link inválido ou vencido (`token`) e o `uid` vão para o alerta.
+const API_NEW_PASSWORD_FIELD = "new_password";
+const API_FIELDS = [API_NEW_PASSWORD_FIELD] as const;
+
+const LOGIN_ROUTE = "/login";
 
 // Senha não é palavra: maiúscula automática e corretor alterariam o que foi digitado. O design
 // não mostra o olho nestes dois campos, por isso não são `PasswordField`.
@@ -46,32 +48,57 @@ const NEW_PASSWORD_INPUT_PROPS = {
 	textContentType: "newPassword",
 } as const;
 
-const RULE_ICON_SIZE = TextStyles.caption.lineHeight;
-
+/**
+ * Aberta pelo link do e-mail (`iara://new-password?uid=...&token=...`), que serve também à
+ * primeira senha do professor convidado.
+ */
 export default function NewPasswordScreen() {
 	const router = useRouter();
-	const setNewPassword = useSetNewPassword();
-	const { control, handleSubmit } = useForm<NewPasswordForm>({
-		resolver: zodResolver(newPasswordSchema),
+	// Quem abre pelo link do e-mail não tem tela anterior: o voltar leva ao login.
+	const goBack = useGoBack(LOGIN_ROUTE);
+	const { uid, token } = useLocalSearchParams<{
+		uid?: string;
+		token?: string;
+	}>();
+	const confirmReset = useConfirmPasswordReset();
+	const [formError, setFormError] = useState<string | null>(null);
+	const { control, handleSubmit, setError } = useForm<NewPasswordForm>({
+		resolver: zodResolver(newPasswordFormSchema),
 		defaultValues: { password: "", passwordConfirmation: "" },
 	});
 	const typedPassword = useWatch({ control, name: "password" });
 
+	// Sem o `uid` e o `token` do link não há como definir a senha: a pessoa pede um link novo.
+	if (!uid || !token) {
+		return <Redirect href="/forgot-password" />;
+	}
+
+	const showFailure = (error: unknown) => {
+		const { fieldErrors, formMessage } = formApiErrors(error, API_FIELDS);
+		const passwordMessage = fieldErrors[API_NEW_PASSWORD_FIELD];
+		if (passwordMessage) {
+			setError("password", { message: passwordMessage });
+		}
+		setFormError(formMessage);
+	};
+
 	const submit = handleSubmit(({ password }) => {
-		setNewPassword.mutate(
-			{ password },
+		setFormError(null);
+		confirmReset.mutate(
+			{ uid, token, new_password: password },
 			{
 				onSuccess: () =>
 					router.dismissTo({
-						pathname: "/login",
+						pathname: LOGIN_ROUTE,
 						params: { passwordChanged: "true" },
 					}),
+				onError: showFailure,
 			},
 		);
 	});
 
 	return (
-		<AuthScreen onBackPress={router.back}>
+		<AuthScreen onBackPress={goBack}>
 			<Text
 				accessibilityRole="header"
 				className="font-sans-semibold text-title text-text"
@@ -105,35 +132,17 @@ export default function NewPasswordScreen() {
 							value={field.value}
 							onChangeText={field.onChange}
 							onBlur={field.onBlur}
-							onSubmitEditing={submit}
+							onSubmitEditing={() => submit()}
 							error={fieldState.error?.message}
 						/>
 					)}
 				/>
 			</View>
-			<View className="gap-one">
-				{PASSWORD_RULES.map((rule) => {
-					const isMet = rule.isMet(typedPassword);
-					const RuleIcon = isMet ? CircleCheck : Circle;
-					return (
-						<View
-							key={rule.id}
-							accessible
-							// A situação vai no texto lido, não só no ícone.
-							accessibilityLabel={`${rule.label}: ${isMet ? "atendido" : "pendente"}`}
-							className="flex-row items-center gap-two"
-						>
-							<RuleIcon size={RULE_ICON_SIZE} color={Colors.link} />
-							<Text className="font-sans text-caption text-text">
-								{rule.label}
-							</Text>
-						</View>
-					);
-				})}
-			</View>
+			<PasswordRuleChecklist password={typedPassword} />
+			{formError ? <FormAlert message={formError} /> : null}
 			<Button
 				label="Criar nova senha"
-				loading={setNewPassword.isPending}
+				loading={confirmReset.isPending}
 				onPress={submit}
 			/>
 			<TextLink
@@ -141,7 +150,7 @@ export default function NewPasswordScreen() {
 				tone="error"
 				role="button"
 				centered
-				onPress={() => router.dismissTo("/login")}
+				onPress={() => router.dismissTo(LOGIN_ROUTE)}
 			/>
 		</AuthScreen>
 	);

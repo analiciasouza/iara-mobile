@@ -18,6 +18,7 @@ import {
 	HISTORY,
 	PHILOSOPHY,
 	SOCIOLOGY,
+	weekWindow,
 } from "@/test-support/lesson-fixtures";
 import { COLD_WAR, ETHICS } from "@/test-support/lesson-plan-fixtures";
 
@@ -43,10 +44,10 @@ describe("schedule screen opened from the persisted cache", () => {
 		installFakeApi();
 		await saveTokenPair(TOKEN_PAIR);
 		// O que uma visita anterior, com rede, deixou gravado no aparelho.
-		queryClient.setQueryData(queryKeys.lessonsList, [
+		queryClient.setQueryData(queryKeys.lessonsInWindow(weekWindow()), [
 			PHILOSOPHY,
-			SOCIOLOGY,
 			HISTORY,
+			SOCIOLOGY,
 		]);
 		queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
 		await persistQueryClientSave({ queryClient, ...queryPersistOptions });
@@ -54,8 +55,7 @@ describe("schedule screen opened from the persisted cache", () => {
 		queryClient.clear();
 		onlineManager.setOnline(false);
 
-		const router = renderRouter("./src/app", { initialUrl: "/schedule" });
-		await router;
+		await renderRouter("./src/app", { initialUrl: "/schedule" });
 
 		expect(await screen.findByTestId("schedule-list")).toBeOnTheScreen();
 		expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();

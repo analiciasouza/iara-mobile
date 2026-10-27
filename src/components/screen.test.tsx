@@ -175,10 +175,16 @@ describe("Screen", () => {
 				<SafeAreaProvider initialMetrics={DEVICE_METRICS}>
 					<Tabs
 						screenOptions={{ headerShown: false }}
-						tabBar={({ state, navigation }) => (
-							<TabBar state={state} navigation={navigation} />
+						tabBar={({ state, emitter, navigateToTab }) => (
+							<TabBar
+								state={state}
+								emitter={emitter}
+								navigateToTab={navigateToTab}
+							/>
 						)}
-					/>
+					>
+						<Tabs.Screen name="(home)" />
+					</Tabs>
 				</SafeAreaProvider>
 			);
 		}

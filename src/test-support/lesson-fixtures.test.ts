@@ -1,22 +1,41 @@
 import { apiRequest } from "@/api/client";
-import { localShortDate, shortTime, toLocal } from "@/lib/dates";
+import { localShortDate, shortTime, toLocal, toUtcWindow } from "@/lib/dates";
 
-import { type FakeApi, installFakeApi } from "./fake-api";
+import { FAKE_API_BASE_URL, type FakeApi, installFakeApi } from "./fake-api";
 import {
 	CANCELED_BIOLOGY,
+	dayWindow,
 	freezeDateAt,
 	HISTORY,
 	instantAt,
 	LESSONS_PATH,
+	lessonListRequests,
 	lessonPath,
 	lessonsPage,
 	lessonsPagePath,
 	localDay,
 	NOW,
 	PHILOSOPHY,
+	requestedLessonWindows,
 	SOCIOLOGY,
 	serveLessons,
+	weekWindow,
 } from "./lesson-fixtures";
+
+const WINDOW = {
+	startsAfter: "2026-09-14T03:00:00.000Z",
+	startsBefore: "2026-09-15T02:59:59.999Z",
+};
+
+function lessonsIn(window: { startsAfter: string; startsBefore: string }) {
+	return apiRequest("get", "/schedule/lessons/", {
+		query: {
+			page: 1,
+			starts_after: window.startsAfter,
+			starts_before: window.startsBefore,
+		},
+	});
+}
 
 describe("lesson fixtures", () => {
 	let api: FakeApi;
@@ -31,11 +50,25 @@ describe("lesson fixtures", () => {
 
 	it("builds the paths the app requests", () => {
 		expect(LESSONS_PATH).toBe("/schedule/lessons/");
-		expect(lessonsPagePath()).toBe("/schedule/lessons/?page=1");
-		expect(lessonsPagePath(2)).toBe("/schedule/lessons/?page=2");
+		expect(lessonsPagePath(WINDOW)).toBe(
+			"/schedule/lessons/?page=1&starts_after=2026-09-14T03%3A00%3A00.000Z&starts_before=2026-09-15T02%3A59%3A59.999Z",
+		);
+		expect(lessonsPagePath(WINDOW, 2)).toMatch(
+			/^\/schedule\/lessons\/\?page=2&/,
+		);
 		expect(lessonPath(PHILOSOPHY.id)).toBe(
 			`/schedule/lessons/${PHILOSOPHY.id}/`,
 		);
+	});
+
+	it("builds the window of a whole local day", () => {
+		expect(dayWindow()).toEqual(toUtcWindow(localDay(), localDay()));
+		expect(dayWindow(1)).toEqual(toUtcWindow(localDay(1), localDay(1)));
+	});
+
+	it("builds the window of a whole week, from Monday to Sunday", () => {
+		expect(weekWindow()).toEqual(toUtcWindow(localDay(), localDay(6)));
+		expect(weekWindow(-1)).toEqual(toUtcWindow(localDay(-7), localDay(-1)));
 	});
 
 	it("builds instants that read as the given wall clock in the time zone of the machine", () => {
@@ -95,32 +128,53 @@ describe("lesson fixtures", () => {
 		);
 	});
 
-	it("serves the default lessons in a single page and each one by id", async () => {
+	it("serves the default lessons of the window in a single page, by start, and each one by id", async () => {
 		serveLessons(api);
 
-		const page = await apiRequest("get", "/schedule/lessons/", {
-			query: { page: 1 },
-		});
+		const today = await lessonsIn(dayWindow());
+		const twoDays = await lessonsIn(toUtcWindow(localDay(), localDay(1)));
 		const lesson = await apiRequest("get", "/schedule/lessons/{id}/", {
 			pathParams: { id: SOCIOLOGY.id },
 		});
 
-		expect(page.results).toEqual([
+		expect(today.results).toEqual([PHILOSOPHY, HISTORY, CANCELED_BIOLOGY]);
+		expect(twoDays.results).toEqual([
 			PHILOSOPHY,
-			SOCIOLOGY,
 			HISTORY,
 			CANCELED_BIOLOGY,
+			SOCIOLOGY,
 		]);
 		expect(lesson).toEqual(SOCIOLOGY);
 	});
 
-	it("serves the given lessons", async () => {
-		serveLessons(api, [HISTORY]);
+	it("serves the given lessons, with both limits of the window included", async () => {
+		serveLessons(api, [HISTORY, SOCIOLOGY]);
 
-		const page = await apiRequest("get", "/schedule/lessons/", {
-			query: { page: 1 },
+		const page = await lessonsIn({
+			startsAfter: HISTORY.starts_at,
+			startsBefore: HISTORY.starts_at,
 		});
 
 		expect(page.results).toEqual([HISTORY]);
+	});
+
+	it("refuses the list without the window, as the backend does", async () => {
+		serveLessons(api);
+
+		const response = await fetch(
+			`${FAKE_API_BASE_URL}/schedule/lessons/?page=1`,
+		);
+
+		expect(response.status).toBe(400);
+	});
+
+	it("tells the window of each list request", async () => {
+		serveLessons(api);
+
+		await lessonsIn(dayWindow());
+		await lessonsIn(dayWindow(1));
+
+		expect(lessonListRequests(api)).toHaveLength(2);
+		expect(requestedLessonWindows(api)).toEqual([dayWindow(), dayWindow(1)]);
 	});
 });

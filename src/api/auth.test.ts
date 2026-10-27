@@ -1,5 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react-native";
+import {
+	act,
+	cleanup,
+	renderHook,
+	waitFor,
+} from "@testing-library/react-native";
 import { createElement, type ReactNode } from "react";
 
 import {
@@ -12,7 +17,9 @@ import {
 	refreshTokenPair,
 	requestTokenPair,
 	revokeRefreshToken,
+	updateCurrentUser,
 	useCurrentUser,
+	useUpdateCurrentUser,
 } from "./auth";
 import { ApiError, bindApiAuth } from "./client";
 import { queryKeys } from "./query-keys";
@@ -27,6 +34,7 @@ const TEACHER = {
 	role: "TEACHER",
 	is_active: true,
 	memberships: [],
+	photo: null,
 };
 
 describe("auth api", () => {
@@ -163,6 +171,90 @@ describe("auth api", () => {
 
 			expect(result.current.data).toEqual(TEACHER);
 			expect(api.requestsTo("GET", "/auth/me/")).toHaveLength(0);
+		});
+	});
+
+	describe("updateCurrentUser", () => {
+		it("sends only the name, as JSON with the session, and returns the updated profile", async () => {
+			const renamed = { ...TEACHER, name: "Ana Souza" };
+			api.on("PATCH", "/auth/me/", () => ({ status: 200, body: renamed }));
+
+			const user = await updateCurrentUser({ name: "Ana Souza" });
+
+			const [request] = api.requestsTo("PATCH", "/auth/me/");
+			expect(user).toEqual(renamed);
+			expect(request.body).toEqual({ name: "Ana Souza" });
+			expect(request.authorization).toBe(`Bearer ${TOKEN_PAIR.access}`);
+		});
+
+		it("rejects with the fields the backend refused", async () => {
+			api.on("PATCH", "/auth/me/", () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					name: ["Este campo não pode ser em branco."],
+				}),
+			);
+
+			await expect(updateCurrentUser({ name: "x" })).rejects.toMatchObject({
+				code: "VALIDATION",
+				details: { name: ["Este campo não pode ser em branco."] },
+			});
+		});
+	});
+
+	describe("useUpdateCurrentUser", () => {
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				queries: { gcTime: Number.POSITIVE_INFINITY },
+				mutations: { gcTime: Number.POSITIVE_INFINITY },
+			},
+		});
+
+		function wrapper({ children }: { children: ReactNode }) {
+			return createElement(
+				QueryClientProvider,
+				{ client: queryClient },
+				children,
+			);
+		}
+
+		afterEach(async () => {
+			await cleanup();
+			queryClient.clear();
+		});
+
+		it("puts the profile from the response in the me cache, without another request", async () => {
+			const renamed = { ...TEACHER, name: "Ana Souza" };
+			queryClient.setQueryData(queryKeys.me, TEACHER);
+			api.on("PATCH", "/auth/me/", () => ({ status: 200, body: renamed }));
+			const { result } = await renderHook(() => useUpdateCurrentUser(), {
+				wrapper,
+			});
+
+			await act(() => result.current.mutateAsync({ name: "Ana Souza" }));
+
+			expect(queryClient.getQueryData(queryKeys.me)).toEqual(renamed);
+			expect(api.requestsTo("GET", "/auth/me/")).toHaveLength(0);
+		});
+
+		it("keeps the cached user when the change fails", async () => {
+			queryClient.setQueryData(queryKeys.me, TEACHER);
+			api.failNetwork("PATCH", "/auth/me/");
+			const { result } = await renderHook(() => useUpdateCurrentUser(), {
+				wrapper,
+			});
+
+			await act(async () => {
+				await result.current
+					.mutateAsync({ name: "Ana Souza" })
+					.catch(() => undefined);
+			});
+
+			await waitFor(() =>
+				expect(result.current.error).toMatchObject({
+					code: "NETWORK_UNAVAILABLE",
+				}),
+			);
+			expect(queryClient.getQueryData(queryKeys.me)).toEqual(TEACHER);
 		});
 	});
 

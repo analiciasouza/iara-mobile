@@ -3,7 +3,7 @@ import { Stack } from "expo-router";
 // Quem abre uma tela de segundo nível direto por um link recebe a Agenda por baixo dela na
 // pilha: o voltar cai na Agenda, e não fora da aba.
 export const unstable_settings = {
-	initialRouteName: "index",
+	anchor: "index",
 };
 
 // Cada aba tem a própria pilha: as telas de segundo nível entram nela, mantêm a aba ativa

@@ -57,11 +57,8 @@ function selectedTabLabels() {
 		.map((tab) => tab.props.accessibilityLabel);
 }
 
-// Com a Testing Library 14 o `renderRouter` devolve uma promise, e é nela que o Expo Router
-// pendura `getPathname` e `getSegments`: por isso o retorno é guardado antes do `await`.
 async function openApp(initialUrl?: string) {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, { initialUrl });
 	// A primeira tela só aparece depois de a sessão ser lida do aparelho.
 	await screen.findAllByRole("header");
 	return { pathname: router.getPathname(), segments: router.getSegments() };
@@ -114,8 +111,7 @@ describe("app navigation", () => {
 	it.each(SECOND_LEVEL_TABS)(
 		"opens the $label screen when its tab is pressed",
 		async ({ label, header, pathname, segments }) => {
-			const router = renderRouter(APP_DIRECTORY);
-			await router;
+			const router = await renderRouter(APP_DIRECTORY);
 			await screen.findAllByRole("tab");
 
 			await fireEvent.press(screen.getByRole("tab", { name: label }));
@@ -128,8 +124,9 @@ describe("app navigation", () => {
 	);
 
 	it("goes back to Início when its tab is pressed from another tab", async () => {
-		const router = renderRouter(APP_DIRECTORY, { initialUrl: "/profile" });
-		await router;
+		const router = await renderRouter(APP_DIRECTORY, {
+			initialUrl: "/profile",
+		});
 		await screen.findAllByRole("tab");
 
 		await fireEvent.press(screen.getByRole("tab", { name: "Início" }));

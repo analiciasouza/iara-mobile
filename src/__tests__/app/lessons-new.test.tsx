@@ -22,9 +22,11 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
+	dayWindow,
 	freezeDateAt,
 	instantAt,
 	LESSONS_PATH,
+	lessonPath,
 	lessonsPagePath,
 	localDay,
 	PHILOSOPHY,
@@ -52,6 +54,7 @@ const TEACHER = {
 };
 const NEW_LESSON_URL = "/lesson-plans/lessons/new";
 const LESSONS_URL = "/lesson-plans/lessons";
+const CREATED_LESSON_URL = `${LESSONS_URL}/ee000000-0000-4000-8000-000000000009`;
 const HEADER_TITLE = "Minhas Aulas";
 const CONTENT_TITLE = "Nova aula";
 const SUBJECT_LABEL = "Nome da disciplina";
@@ -69,18 +72,19 @@ const CREATED_LESSON: Lesson = {
 	...SOCIOLOGY,
 	id: "ee000000-0000-4000-8000-000000000009",
 	lesson_plan: null,
+	// Sem `title` no envio, a API dá à aula o nome da disciplina. O formulário não tem sala.
 	title: "Geografia",
 	subject: "Geografia",
-	location: "1º Médio A • Sala 2",
+	class_group: "1º Médio A",
+	location: "",
 	starts_at: instantAt(TOMORROW, 10, 0),
 	ends_at: instantAt(TOMORROW, 10, 50),
 };
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openNewLesson() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: NEW_LESSON_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: NEW_LESSON_URL,
+	});
 	await screen.findByRole("header", { name: CONTENT_TITLE });
 	return { router };
 }
@@ -111,7 +115,7 @@ async function fillLesson() {
 	);
 	await fireEvent.changeText(
 		screen.getByLabelText(CLASS_LABEL),
-		CREATED_LESSON.location,
+		CREATED_LESSON.class_group,
 	);
 	await pick(DATE_LABEL, localDay(TOMORROW));
 	await pick(START_LABEL, new Date(2026, 0, 1, 10, 0));
@@ -130,12 +134,12 @@ describe("new lesson screen", () => {
 		return api.requestsTo("POST", LESSONS_PATH);
 	}
 
-	// O backend de mentira cria a aula e passa a devolvê-la na lista. Como o de verdade, a
-	// resposta repete o corpo enviado, sem `id`.
+	// O backend de mentira cria a aula, devolve a aula inteira, com `id`, e passa a devolvê-la
+	// na lista.
 	function acceptPost() {
-		api.on("POST", LESSONS_PATH, ({ body }) => {
+		api.on("POST", LESSONS_PATH, () => {
 			serveLessons(api, [PHILOSOPHY, SOCIOLOGY, CREATED_LESSON]);
-			return { status: 201, body };
+			return { status: 201, body: CREATED_LESSON };
 		});
 	}
 
@@ -292,7 +296,7 @@ describe("new lesson screen", () => {
 	});
 
 	describe("create", () => {
-		it("posts the lesson in UTC, with the class in location and the title derived from the subject", async () => {
+		it("posts the lesson in UTC, with the class in class_group, without title and room", async () => {
 			acceptPost();
 			await openLoadedForm();
 
@@ -300,9 +304,8 @@ describe("new lesson screen", () => {
 
 			await waitFor(() => expect(postRequests()).toHaveLength(1));
 			expect(postRequests()[0].body).toEqual({
-				title: "Geografia",
 				subject: "Geografia",
-				location: "1º Médio A • Sala 2",
+				class_group: "1º Médio A",
 				starts_at: CREATED_LESSON.starts_at,
 				ends_at: CREATED_LESSON.ends_at,
 				lesson_plan_id: null,
@@ -325,22 +328,32 @@ describe("new lesson screen", () => {
 			});
 		});
 
-		it("goes to Minhas Aulas when the screen was opened straight from a link", async () => {
+		it("opens the data of the created lesson, from the answer of the API, without asking for it again", async () => {
 			acceptPost();
 			const { router } = await openLoadedForm();
 
 			await sendLesson();
 
-			await waitFor(() => expect(router.getPathname()).toBe(LESSONS_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_LESSON_URL),
+			);
 			expect(
-				await screen.findByRole("header", { name: "Minhas aulas hoje" }),
+				await screen.findByRole("header", { name: "Dados da Aula" }),
 			).toBeOnTheScreen();
+			expect(
+				screen.getByLabelText("Nome da disciplina: Geografia"),
+			).toBeOnTheScreen();
+			expect(screen.getByLabelText("Turma: 1º Médio A")).toBeOnTheScreen();
+			expect(api.requestsTo("GET", lessonPath(CREATED_LESSON.id))).toHaveLength(
+				0,
+			);
 		});
 
-		it("goes back to Minhas Aulas on the day that was selected, with the new lesson on it", async () => {
+		it("goes back from the created lesson to Minhas Aulas on the day that was selected, with the new lesson on it", async () => {
 			acceptPost();
-			const router = renderRouter(APP_DIRECTORY, { initialUrl: LESSONS_URL });
-			await router;
+			const router = await renderRouter(APP_DIRECTORY, {
+				initialUrl: LESSONS_URL,
+			});
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Data das aulas" }),
 			);
@@ -349,6 +362,14 @@ describe("new lesson screen", () => {
 			await screen.findByRole("button", { name: SUBMIT_LABEL });
 
 			await sendLesson();
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_LESSON_URL),
+			);
+
+			// O formulário saiu da pilha: voltar da aula criada leva direto a Minhas Aulas.
+			await fireEvent.press(
+				await screen.findByRole("button", { name: "Voltar" }),
+			);
 
 			await waitFor(() => expect(router.getPathname()).toBe(LESSONS_URL));
 			expect(
@@ -358,10 +379,12 @@ describe("new lesson screen", () => {
 			).toBeOnTheScreen();
 			expect(
 				await screen.findByRole("link", {
-					name: "Geografia, 1º Médio A • Sala 2, Amanhã, 15 de setembro, 10:00 - 10:50",
+					name: "Geografia, 1º Médio A, Amanhã, 15 de setembro, 10:00 - 10:50",
 				}),
 			).toBeOnTheScreen();
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(2);
+			expect(
+				api.requestsTo("GET", lessonsPagePath(dayWindow(TOMORROW))),
+			).toHaveLength(2);
 		});
 
 		it("shows progress on the button and does not send twice", async () => {
@@ -377,9 +400,13 @@ describe("new lesson screen", () => {
 			expect(postRequests()).toHaveLength(1);
 			expect(router.getPathname()).toBe(NEW_LESSON_URL);
 
-			await act(async () => postGate.resolve({ status: 201, body: {} }));
+			await act(async () =>
+				postGate.resolve({ status: 201, body: CREATED_LESSON }),
+			);
 
-			await waitFor(() => expect(router.getPathname()).toBe(LESSONS_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_LESSON_URL),
+			);
 		});
 	});
 
@@ -388,7 +415,7 @@ describe("new lesson screen", () => {
 			api.on("POST", LESSONS_PATH, () =>
 				errorResponse(400, "VALIDATION", "Dados inválidos.", {
 					starts_at: ["Já existe uma aula neste horário."],
-					location: ["Turma não encontrada."],
+					class_group: ["Turma não encontrada."],
 				}),
 			);
 			const { router } = await openLoadedForm();
@@ -398,7 +425,10 @@ describe("new lesson screen", () => {
 			expect(
 				await screen.findByText("Já existe uma aula neste horário."),
 			).toBeOnTheScreen();
-			expect(screen.getByText("Turma não encontrada.")).toBeOnTheScreen();
+			expect(screen.getByLabelText(CLASS_LABEL)).toHaveProp(
+				"accessibilityHint",
+				"Turma não encontrada.",
+			);
 			expect(button(START_LABEL)).toHaveProp(
 				"accessibilityHint",
 				"Já existe uma aula neste horário.",
@@ -409,10 +439,10 @@ describe("new lesson screen", () => {
 			);
 		});
 
-		it("shows in the form alert a refusal of the derived title, which has no field", async () => {
+		it("shows in the form alert a refusal of a field the form does not have", async () => {
 			api.on("POST", LESSONS_PATH, () =>
 				errorResponse(400, "VALIDATION", "Dados inválidos.", {
-					title: ["O título é longo demais."],
+					title: ["Informe o título ou a disciplina."],
 				}),
 			);
 			await openLoadedForm();
@@ -420,7 +450,9 @@ describe("new lesson screen", () => {
 			await sendLesson();
 
 			expect(
-				await screen.findByRole("alert", { name: "O título é longo demais." }),
+				await screen.findByRole("alert", {
+					name: "Informe o título ou a disciplina.",
+				}),
 			).toBeOnTheScreen();
 		});
 
@@ -435,7 +467,7 @@ describe("new lesson screen", () => {
 			).toBeOnTheScreen();
 			expect(router.getPathname()).toBe(NEW_LESSON_URL);
 			expect(screen.getByLabelText(CLASS_LABEL)).toHaveDisplayValue(
-				"1º Médio A • Sala 2",
+				"1º Médio A",
 			);
 			expect(button(DATE_LABEL)).toHaveAccessibilityValue({
 				text: "15/09/2026",
@@ -444,7 +476,9 @@ describe("new lesson screen", () => {
 			acceptPost();
 			await fireEvent.press(button(SUBMIT_LABEL));
 
-			await waitFor(() => expect(router.getPathname()).toBe(LESSONS_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_LESSON_URL),
+			);
 			expect(postRequests()).toHaveLength(2);
 		});
 
@@ -489,7 +523,7 @@ describe("new lesson screen", () => {
 				CREATED_LESSON.subject,
 			);
 			expect(screen.getByLabelText(CLASS_LABEL)).toHaveDisplayValue(
-				CREATED_LESSON.location,
+				CREATED_LESSON.class_group,
 			);
 		});
 
@@ -504,7 +538,9 @@ describe("new lesson screen", () => {
 			expect(button(SUBMIT_LABEL)).toBeEnabled();
 			await fireEvent.press(button(SUBMIT_LABEL));
 
-			await waitFor(() => expect(router.getPathname()).toBe(LESSONS_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_LESSON_URL),
+			);
 			expect(postRequests()).toHaveLength(1);
 		});
 
@@ -521,8 +557,9 @@ describe("new lesson screen", () => {
 
 	describe("navigation", () => {
 		it("goes back to Minhas Aulas from the back arrow, without creating anything", async () => {
-			const router = renderRouter(APP_DIRECTORY, { initialUrl: LESSONS_URL });
-			await router;
+			const router = await renderRouter(APP_DIRECTORY, {
+				initialUrl: LESSONS_URL,
+			});
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Nova aula" }),
 			);

@@ -8,7 +8,10 @@ import { Sizes } from "@/constants/theme";
 
 import { AuthScreen } from "./auth-screen";
 
-jest.mock("expo-status-bar", () => ({ StatusBar: jest.fn(() => null) }));
+jest.mock("expo-status-bar", () => ({
+	...jest.requireActual("expo-status-bar"),
+	StatusBar: jest.fn(() => null),
+}));
 
 const DEVICE_METRICS = {
 	frame: { x: 0, y: 0, width: 390, height: 844 },

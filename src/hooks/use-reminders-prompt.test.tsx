@@ -34,8 +34,7 @@ const ROUTES = {
 };
 
 async function openHome() {
-	const router = renderRouter(ROUTES);
-	await router;
+	const router = await renderRouter(ROUTES);
 	// Deixa a leitura da permissão e do AsyncStorage terminar.
 	await act(async () => {});
 	return { router };

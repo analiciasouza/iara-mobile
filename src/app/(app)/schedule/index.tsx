@@ -5,7 +5,7 @@ import { useState } from "react";
 import { SectionList, Text, View } from "react-native";
 
 import { useAllLessonPlans } from "@/api/lesson-plans";
-import type { Lesson } from "@/api/schedule";
+import { type Lesson, useLessonsInWindow } from "@/api/schedule";
 import { CurvedHeader } from "@/components/curved-header";
 import { LessonCard } from "@/components/lesson-card";
 import { QueryStateView } from "@/components/query-state-view";
@@ -18,7 +18,10 @@ import { WeekLessonsSummary } from "@/components/week-lessons-summary";
 import { WeekStrip } from "@/components/week-strip";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
-import { useQueryScreenState } from "@/hooks/use-query-screen-state";
+import {
+	useQueryScreenState,
+	withoutOfflinePlaceholder,
+} from "@/hooks/use-query-screen-state";
 import {
 	addLocalDays,
 	addLocalWeeks,
@@ -32,10 +35,10 @@ import {
 	toUtcWindow,
 } from "@/lib/dates";
 import {
-	mockedLessonTopic,
-	mockedScheduledLessonCount,
-	useLessonsInWindow,
-} from "@/mocks/lessons";
+	classGroupAndRoom,
+	lessonTopic,
+	scheduledLessonCount,
+} from "@/lib/lessons";
 
 const SCHEDULE_LIST_TEST_ID = "schedule-list";
 
@@ -67,18 +70,32 @@ export default function ScheduleScreen() {
 	);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 	const weekEnd = localWeekEnd(weekStart);
-	const isCurrentWeek = isSameLocalDay(weekStart, localWeekStart(today));
+	const currentWeekStart = localWeekStart(today);
+	const isCurrentWeek = isSameLocalDay(weekStart, currentWeekStart);
 
-	// TODO: as janelas ainda não vão para a API (`TODO.md` 1.4): as duas leituras são recortes do
-	// mock sobre a mesma lista de aulas em cache, e trocar de semana não faz nova requisição.
-	const weekQuery = useLessonsInWindow(toUtcWindow(weekStart, weekEnd));
-	// "Compromissos de hoje" é sempre o dia de hoje, qualquer que seja a semana exibida.
-	const todayQuery = useLessonsInWindow(toUtcWindow(today, today));
+	// A API recebe a semana exibida, de segunda a domingo; o resumo e "Próximas aulas" são
+	// recortados dela. Ao trocar de semana, a anterior fica na tela até a nova chegar.
+	const weekQuery = useLessonsInWindow(toUtcWindow(weekStart, weekEnd), {
+		keepPreviousWindow: true,
+	});
+	// "Compromissos de hoje" é sempre o dia de hoje, qualquer que seja a semana exibida: ele é
+	// recortado da semana de hoje, que é a mesma busca (e o mesmo cache) enquanto ela for a exibida.
+	const currentWeekQuery = useLessonsInWindow(
+		toUtcWindow(currentWeekStart, localWeekEnd(currentWeekStart)),
+	);
 	// Os planos dão o tema de cada card (o título do plano vinculado).
 	const plansQuery = useAllLessonPlans();
-	const state = useQueryScreenState([weekQuery, todayQuery, plansQuery]);
+	const state = useQueryScreenState([
+		withoutOfflinePlaceholder(weekQuery, isOnline),
+		currentWeekQuery,
+		plansQuery,
+	]);
 
 	const weekLessons = weekQuery.data ?? [];
+	const todayWindow = toUtcWindow(today, today);
+	const todayLessons = (currentWeekQuery.data ?? []).filter((lesson) =>
+		isWithinUtcWindow(lesson.starts_at, todayWindow),
+	);
 	const plans = plansQuery.data ?? [];
 	// "Próximas aulas" é o resto da semana exibida: na de hoje, de amanhã até domingo; nas
 	// outras, a semana inteira.
@@ -92,7 +109,7 @@ export default function ScheduleScreen() {
 			title: TODAY_SECTION_TITLE,
 			subtitle: localLongDate(today),
 			emptyMessage: NO_LESSONS_TODAY_MESSAGE,
-			data: todayQuery.data ?? [],
+			data: todayLessons,
 		},
 		{
 			key: "upcoming",
@@ -113,7 +130,11 @@ export default function ScheduleScreen() {
 			return;
 		}
 		setIsRefreshing(true);
-		Promise.all([weekQuery.refetch(), plansQuery.refetch()]).finally(() =>
+		// Na semana atual as duas buscas de aulas são uma só: pedir as duas a faria duas vezes.
+		const lessonRefetches = isCurrentWeek
+			? [weekQuery.refetch()]
+			: [weekQuery.refetch(), currentWeekQuery.refetch()];
+		Promise.all([...lessonRefetches, plansQuery.refetch()]).finally(() =>
 			setIsRefreshing(false),
 		);
 	};
@@ -149,7 +170,7 @@ export default function ScheduleScreen() {
 						ListHeaderComponent={
 							<View className="gap-four">
 								<WeekLessonsSummary
-									lessonCount={mockedScheduledLessonCount(weekLessons)}
+									lessonCount={scheduledLessonCount(weekLessons)}
 									// Minhas Aulas abre no dia de hoje, o padrão daquela tela (decisão de 15 de
 									// outubro de 2026).
 									onDetailsPress={() => router.push(LESSONS_ROUTE)}
@@ -198,8 +219,8 @@ export default function ScheduleScreen() {
 						renderItem={({ item: lesson }) => (
 							<LessonCard
 								subject={lesson.subject}
-								location={lesson.location}
-								topic={mockedLessonTopic(lesson, plans)}
+								classGroupAndRoom={classGroupAndRoom(lesson)}
+								topic={lessonTopic(lesson, plans)}
 								startsAt={lesson.starts_at}
 								endsAt={lesson.ends_at}
 								isCanceled={lesson.is_canceled}

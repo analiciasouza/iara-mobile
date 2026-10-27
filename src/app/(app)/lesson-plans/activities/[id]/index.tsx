@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { LucideIcon } from "lucide-react-native";
+import Bell from "lucide-react-native/icons/bell";
 import BellDot from "lucide-react-native/icons/bell-dot";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Clock from "lucide-react-native/icons/clock";
@@ -12,7 +13,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import {
 	useActivity,
 	useDeleteActivity,
-	useLessons,
+	useLessonsById,
 	useUpdateActivity,
 } from "@/api/schedule";
 import { CurvedHeader } from "@/components/curved-header";
@@ -27,10 +28,13 @@ import { Colors, Sizes, TextStyles } from "@/constants/theme";
 import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
-import { activityLessonText, activityTypeLabel } from "@/lib/activity-lesson";
+import {
+	activityLessonText,
+	activityTypeLabel,
+	linkedLessonIds,
+} from "@/lib/activity-lesson";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { relativeShortDateTime } from "@/lib/dates";
-import { useEnableActivityReminder } from "@/mocks/activities";
 
 const HEADER_TITLE = "Atividades";
 const ACTIVITIES_ROUTE = "/lesson-plans/activities";
@@ -41,9 +45,30 @@ const DONE_MESSAGE = "Atividade marcada como concluída.";
 const NOT_DONE_MESSAGE = "Atividade marcada como não concluída.";
 const DELETE_TITLE = "Excluir esta atividade?";
 const DELETE_MESSAGE = "Essa ação não pode ser desfeita.";
-const REMINDER_TITLE = "Lembrete ativado!";
-const REMINDER_MESSAGE =
-	"Esta atividade possui horário definido e receberá um lembrete no dia e hora programados.";
+// A ação diz o estado do lembrete quando ele está ligado e o que ela faz quando está desligado.
+const REMINDER_ON_LABEL = "Lembrete";
+const REMINDER_OFF_LABEL = "Ativar lembrete";
+
+type ReminderNotice = {
+	title: string;
+	message?: string;
+	icon: LucideIcon;
+};
+
+const REMINDER_ENABLED_NOTICE: ReminderNotice = {
+	title: "Lembrete ativado!",
+	message:
+		"Esta atividade possui horário definido e receberá um lembrete no dia e hora programados.",
+	icon: BellDot,
+};
+
+// TODO: o design só mostra o aviso de lembrete ativado. O título do desativado é da usuária (24 de
+// outubro de 2026); sem texto e com o sino vazado da ação desligada é escolha provisória, a
+// confirmar.
+const REMINDER_DISABLED_NOTICE: ReminderNotice = {
+	title: "Lembrete desativado",
+	icon: Bell,
+};
 
 // O ícone acompanha a altura de linha do texto ao lado, e não o tamanho padrão de ícone.
 const CLOCK_ICON_SIZE = TextStyles.caption.lineHeight;
@@ -58,25 +83,32 @@ export default function ActivityScreen() {
 	const router = useRouter();
 	const goBack = useGoBack(ACTIVITIES_ROUTE);
 	const activityQuery = useActivity(id);
-	// As aulas dão a disciplina e a turma da aula vinculada.
-	const lessonsQuery = useLessons();
+	const activity = activityQuery.data;
+	// A aula vinculada, buscada pelo id, dá a disciplina e a turma.
+	const lessonQueries = useLessonsById(
+		linkedLessonIds(activity ? [activity] : []),
+	);
 	const updateActivity = useUpdateActivity();
 	const deleteActivity = useDeleteActivity();
-	// TODO: o lembrete é mock (`TODO.md` 1.5): só abre o aviso, sem chamar a API.
-	const enableReminder = useEnableActivityReminder();
-	const state = useQueryScreenState([activityQuery, lessonsQuery]);
+	// Mutação própria do lembrete: o progresso dele não aparece nas opções de status.
+	const updateReminder = useUpdateActivity();
+	const state = useQueryScreenState([activityQuery, ...lessonQueries]);
 	const [feedback, setFeedback] = useState<ActionFeedback | null>(null);
 	const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] =
 		useState(false);
 	const [isReminderNoticeOpen, setIsReminderNoticeOpen] = useState(false);
+	// O último aviso continua no modal enquanto ele fecha.
+	const [reminderNotice, setReminderNotice] = useState(REMINDER_ENABLED_NOTICE);
 	// O estado que está sendo enviado: só a opção dele mostra o progresso.
 	const [sendingDone, setSendingDone] = useState<boolean | null>(null);
 
-	const activity = activityQuery.data;
-	const lessons = lessonsQuery.data ?? [];
-	const isBusy = updateActivity.isPending || deleteActivity.isPending;
-	// Concluir, desfazer, excluir e ativar o lembrete gravam (o lembrete, quando sair do mock):
-	// sem rede, ficam desabilitados. Editar só abre outra tela, e continua liberado.
+	const lessons = lessonQueries.flatMap(({ data }) => (data ? [data] : []));
+	const isBusy =
+		updateActivity.isPending ||
+		deleteActivity.isPending ||
+		updateReminder.isPending;
+	// Concluir, desfazer, excluir e ligar ou desligar o lembrete gravam: sem rede, ficam
+	// desabilitados. Editar só abre outra tela, e continua liberado.
 	const canWrite = useCanWrite();
 	const isWriteDisabled = isBusy || !canWrite;
 
@@ -117,10 +149,24 @@ export default function ActivityScreen() {
 		}
 	};
 
-	const showReminder = () => {
-		enableReminder.mutate(id, {
-			onSuccess: () => setIsReminderNoticeOpen(true),
-		});
+	// A ação mostra o lembrete que a API devolve: se a gravação falha, ela continua como estava.
+	const toggleReminder = (reminderEnabled: boolean) => {
+		setFeedback(null);
+		updateReminder.mutate(
+			{ id, changes: { reminder_enabled: reminderEnabled } },
+			{
+				onSuccess: () => {
+					setReminderNotice(
+						reminderEnabled
+							? REMINDER_ENABLED_NOTICE
+							: REMINDER_DISABLED_NOTICE,
+					);
+					setIsReminderNoticeOpen(true);
+				},
+				onError: (error) =>
+					setFeedback({ tone: "error", message: apiErrorMessage(error) }),
+			},
+		);
 	};
 
 	return (
@@ -224,10 +270,16 @@ export default function ActivityScreen() {
 									onPress={() => setIsDeleteConfirmationOpen(true)}
 								/>
 								<ActionButton
-									icon={BellDot}
-									label="Lembrete"
+									icon={Bell}
+									label={
+										activity.reminder_enabled
+											? REMINDER_ON_LABEL
+											: REMINDER_OFF_LABEL
+									}
+									checked={activity.reminder_enabled}
+									busy={updateReminder.isPending}
 									disabled={isWriteDisabled}
-									onPress={showReminder}
+									onPress={() => toggleReminder(!activity.reminder_enabled)}
 								/>
 							</View>
 						</>
@@ -256,9 +308,9 @@ export default function ActivityScreen() {
 			/>
 			<ConfirmModal
 				visible={isReminderNoticeOpen}
-				title={REMINDER_TITLE}
-				message={REMINDER_MESSAGE}
-				icon={BellDot}
+				title={reminderNotice.title}
+				message={reminderNotice.message}
+				icon={reminderNotice.icon}
 				primaryAction={{
 					label: "Entendi",
 					onPress: () => setIsReminderNoticeOpen(false),
@@ -319,6 +371,10 @@ type ActionButtonProps = {
 	icon: LucideIcon;
 	label: string;
 	disabled: boolean;
+	// Ação de ligar e desligar: vira um interruptor, com o ícone cheio quando ligada.
+	checked?: boolean;
+	// A gravação desta ação está a caminho: o ícone dá lugar ao progresso.
+	busy?: boolean;
 	onPress: () => void;
 };
 
@@ -326,18 +382,30 @@ function ActionButton({
 	icon: Icon,
 	label,
 	disabled,
+	checked,
+	busy = false,
 	onPress,
 }: ActionButtonProps) {
+	const isToggle = checked !== undefined;
+
 	return (
 		<Pressable
-			accessibilityRole="button"
+			accessibilityRole={isToggle ? "switch" : "button"}
 			accessibilityLabel={label}
-			accessibilityState={{ disabled }}
+			accessibilityState={{ disabled, checked, busy }}
 			disabled={disabled}
 			onPress={onPress}
 			className="min-h-touch min-w-touch items-center justify-center gap-half px-two"
 		>
-			<Icon size={Sizes.icon} color={Colors.text} />
+			{busy ? (
+				<ActivityIndicator color={Colors.text} />
+			) : (
+				<Icon
+					size={Sizes.icon}
+					color={Colors.text}
+					fill={checked ? Colors.text : "none"}
+				/>
+			)}
 			<Text className="font-sans text-caption text-text">{label}</Text>
 		</Pressable>
 	);

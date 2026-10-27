@@ -10,6 +10,8 @@ type HomeHeaderProps = {
 	// Vazio enquanto o usuário não chegou: a saudação fica sem o nome.
 	firstName: string;
 	initials: string;
+	// URL da foto do usuário; `null` sem foto, e o avatar mostra as iniciais.
+	photoUrl: string | null;
 	onNotificationsPress: () => void;
 	// O bloco de "Atividade do dia", com os contadores ou o estado deles.
 	children: ReactNode;
@@ -31,6 +33,7 @@ function greetingOf(firstName: string): string {
 export function HomeHeader({
 	firstName,
 	initials,
+	photoUrl,
 	onNotificationsPress,
 	children,
 }: HomeHeaderProps) {
@@ -38,7 +41,7 @@ export function HomeHeader({
 		<CurvedHeader>
 			<View className="gap-three pb-two">
 				<View className="flex-row items-center gap-three">
-					<Avatar initials={initials} />
+					<Avatar initials={initials} photoUrl={photoUrl} />
 					<Text
 						accessibilityRole="header"
 						className="flex-1 font-sans-semibold text-on-primary text-title"

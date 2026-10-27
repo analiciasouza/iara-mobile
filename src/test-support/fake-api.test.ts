@@ -4,6 +4,7 @@ import {
 	FAKE_API_BASE_URL,
 	type FakeApi,
 	installFakeApi,
+	queryParamsOf,
 } from "./fake-api";
 
 const LESSON_PLANS = { count: 0, results: [] };
@@ -125,5 +126,66 @@ describe("fake api (test support)", () => {
 
 		await expect(request).resolves.toBe(204);
 		expect(answeredBeforeRelease).toBe(false);
+	});
+
+	describe("routes with any query", () => {
+		it("answers every query of the path, and hands the query to the handler", async () => {
+			api.onAnyQuery("GET", "/schedule/lessons/", (request) => ({
+				status: 200,
+				body: queryParamsOf(request),
+			}));
+
+			const response = await fetch(
+				`${FAKE_API_BASE_URL}/schedule/lessons/?page=1&starts_after=2026-09-14T03%3A00%3A00.000Z`,
+			);
+			const other = await fetch(`${FAKE_API_BASE_URL}/schedule/lessons/`);
+
+			expect(JSON.parse(await response.text())).toEqual({
+				page: "1",
+				starts_after: "2026-09-14T03:00:00.000Z",
+			});
+			expect(JSON.parse(await other.text())).toEqual({});
+		});
+
+		it("lets the exact route win over the path with any query", async () => {
+			api.onAnyQuery("GET", "/schedule/lessons/", () => ({ status: 200 }));
+			api.on("GET", "/schedule/lessons/?page=2", () => ({ status: 500 }));
+
+			const exact = await fetch(
+				`${FAKE_API_BASE_URL}/schedule/lessons/?page=2`,
+			);
+			const anyOther = await fetch(
+				`${FAKE_API_BASE_URL}/schedule/lessons/?page=1`,
+			);
+
+			expect(exact.status).toBe(500);
+			expect(anyOther.status).toBe(200);
+		});
+
+		it("records the requests of a path whatever their query", async () => {
+			api.onAnyQuery("GET", "/schedule/lessons/", () => ({ status: 200 }));
+			api.on("GET", "/schedule/lessons/x/", () => ({ status: 200 }));
+
+			await fetch(`${FAKE_API_BASE_URL}/schedule/lessons/?page=1`);
+			await fetch(`${FAKE_API_BASE_URL}/schedule/lessons/?page=2`);
+			await fetch(`${FAKE_API_BASE_URL}/schedule/lessons/x/`);
+
+			expect(
+				api
+					.requestsToAnyQuery("GET", "/schedule/lessons/")
+					.map(({ path }) => path),
+			).toEqual(["/schedule/lessons/?page=1", "/schedule/lessons/?page=2"]);
+		});
+
+		it("reads a parameter without value as empty text", () => {
+			expect(
+				queryParamsOf({
+					method: "GET",
+					path: "/schedule/lessons/?page=&flag",
+					authorization: undefined,
+					body: undefined,
+				}),
+			).toEqual({ page: "", flag: "" });
+		});
 	});
 });

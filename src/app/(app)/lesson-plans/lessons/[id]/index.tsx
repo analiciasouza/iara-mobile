@@ -28,6 +28,7 @@ import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { localShortDate, shortTime, toLocal } from "@/lib/dates";
 import { lessonPlanOptions, lessonPlanTitle } from "@/lib/lesson-plan-options";
+import { classGroupAndRoom } from "@/lib/lessons";
 
 const SCREEN_TITLE = "Dados da Aula";
 // No design o cabeçalho muda de nome enquanto a confirmação do cancelamento está aberta.
@@ -174,8 +175,10 @@ export default function LessonScreen() {
 									label="Nome da disciplina"
 									value={lesson.subject}
 								/>
-								{/* TODO: a turma é lida de `location`, onde o formulário a grava (`TODO.md` 1.4). */}
-								<ReadOnlyField label="Turma" value={lesson.location} />
+								<ReadOnlyField
+									label="Turma"
+									value={classGroupAndRoom(lesson)}
+								/>
 								<ReadOnlyField
 									label="Data da aula"
 									value={localShortDate(toLocal(lesson.starts_at))}

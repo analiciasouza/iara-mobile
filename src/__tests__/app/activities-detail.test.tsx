@@ -33,7 +33,8 @@ import {
 import {
 	freezeDateAt,
 	HISTORY,
-	lessonsPagePath,
+	lessonListRequests,
+	lessonPath,
 	PHILOSOPHY,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
@@ -57,6 +58,9 @@ const DONE_MESSAGE = "Atividade marcada como concluída.";
 const NOT_DONE_MESSAGE = "Atividade marcada como não concluída.";
 const DELETE_TITLE = "Excluir esta atividade?";
 const DELETE_MESSAGE = "Essa ação não pode ser desfeita.";
+const REMINDER_ON_LABEL = "Lembrete";
+const REMINDER_OFF_LABEL = "Ativar lembrete";
+const REMINDER_DISABLED_TITLE = "Lembrete desativado";
 const REMINDER_TITLE = "Lembrete ativado!";
 const REMINDER_MESSAGE =
 	"Esta atividade possui horário definido e receberá um lembrete no dia e hora programados.";
@@ -73,13 +77,10 @@ function activityUrl(activity: Pick<Activity, "id">) {
 	return `${ACTIVITIES_URL}/${activity.id}`;
 }
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openActivity(activity: Pick<Activity, "id">) {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: activityUrl(activity),
 	});
-	await router;
 	await screen.findByRole("header", { name: HEADER_TITLE });
 	return { router };
 }
@@ -92,8 +93,9 @@ async function openLoadedActivity(activity: Activity) {
 
 // Abre a lista e, dela, o detalhe: é o caminho comum, com a lista por baixo na pilha.
 async function openFromList(activity: Activity) {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: ACTIVITIES_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: ACTIVITIES_URL,
+	});
 	await fireEvent.press(
 		await screen.findByRole("link", {
 			name: new RegExp(`^${activity.title},`),
@@ -105,6 +107,10 @@ async function openFromList(activity: Activity) {
 
 function button(name: string) {
 	return screen.getByRole("button", { name });
+}
+
+function reminderSwitch(name: string) {
+	return screen.getByRole("switch", { name });
 }
 
 function statusOption(name: string) {
@@ -159,8 +165,10 @@ describe("activity detail screen", () => {
 	// O backend de mentira aceita a alteração e passa a devolver a atividade já alterada.
 	function acceptPatch(activity: Activity, changed: Partial<Activity>) {
 		api.on("PATCH", activityPath(activity.id), () => {
-			serveActivities(api, [{ ...activity, ...changed }]);
-			return { status: 200, body: {} };
+			// A API devolve o objeto inteiro, já alterado.
+			const updated = { ...activity, ...changed };
+			serveActivities(api, [updated]);
+			return { status: 200, body: updated };
 		});
 	}
 
@@ -237,7 +245,7 @@ describe("activity detail screen", () => {
 			expect(statusOption(NOT_DONE_OPTION)).toBeChecked();
 			expect(button("Editar")).toBeEnabled();
 			expect(button("Excluir")).toBeEnabled();
-			expect(button("Lembrete")).toBeEnabled();
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeEnabled();
 		});
 
 		it("marks a done activity as Concluída", async () => {
@@ -254,12 +262,21 @@ describe("activity detail screen", () => {
 			expect(screen.getByText("Amanhã, 16:00")).toBeOnTheScreen();
 		});
 
-		it("says the lesson is unavailable when it is not among the loaded lessons", async () => {
-			serveLessons(api, [PHILOSOPHY]);
+		it("asks the API for the linked lesson by id, and never for a list of lessons", async () => {
 			await openLoadedActivity(READING);
 
-			expect(screen.getByText("Aula indisponível")).toBeOnTheScreen();
-			expect(screen.getByText("Com aula")).toBeOnTheScreen();
+			expect(
+				screen.getByText("História – 2º Médio A • Sala 3"),
+			).toBeOnTheScreen();
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(1);
+			expect(lessonListRequests(api)).toHaveLength(0);
+		});
+
+		it("asks for no lesson for an activity without lesson", async () => {
+			await openLoadedActivity(PARENTS_MEETING);
+
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(0);
+			expect(api.requestsTo("GET", lessonPath(PHILOSOPHY.id))).toHaveLength(0);
 		});
 
 		it("opens straight from the list, without asking the API for the activity", async () => {
@@ -318,9 +335,9 @@ describe("activity detail screen", () => {
 			expect(statusOption(NOT_DONE_OPTION)).toBeDisabled();
 			expect(button("Editar")).toBeDisabled();
 			expect(button("Excluir")).toBeDisabled();
-			expect(button("Lembrete")).toBeDisabled();
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeDisabled();
 
-			await act(async () => patchGate.resolve({ status: 200, body: {} }));
+			await act(async () => patchGate.resolve({ status: 200, body: READING }));
 
 			await waitFor(() => expect(statusOption(DONE_OPTION)).not.toBeBusy());
 			expect(button("Excluir")).toBeEnabled();
@@ -485,41 +502,180 @@ describe("activity detail screen", () => {
 	});
 
 	describe("reminder", () => {
-		function networkCalls() {
-			return (globalThis.fetch as jest.Mock).mock.calls.length;
+		const READING_WITHOUT_REMINDER = { ...READING, reminder_enabled: false };
+
+		function holdReminderPatch() {
+			const gate = deferred<FakeApiResponse>();
+			api.on("PATCH", activityPath(READING.id), () => gate.promise);
+			return gate;
 		}
 
-		it("shows the notice of the design without calling the API", async () => {
-			await openLoadedActivity(READING);
-			const callsBefore = networkCalls();
+		function rejectReminderPatch(response: FakeApiResponse) {
+			api.on("PATCH", activityPath(READING.id), () => response);
+		}
 
-			await fireEvent.press(button("Lembrete"));
+		it("shows the reminder on as Lembrete, checked", async () => {
+			await openLoadedActivity(READING);
+
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeChecked();
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeEnabled();
+			expect(
+				screen.queryByRole("switch", { name: REMINDER_OFF_LABEL }),
+			).toBeNull();
+		});
+
+		it("shows the reminder off as Ativar lembrete, not checked", async () => {
+			serveActivities(api, [READING_WITHOUT_REMINDER]);
+			await openLoadedActivity(READING_WITHOUT_REMINDER);
+
+			expect(reminderSwitch(REMINDER_OFF_LABEL)).not.toBeChecked();
+			expect(
+				screen.queryByRole("switch", { name: REMINDER_ON_LABEL }),
+			).toBeNull();
+		});
+
+		it("turns the reminder off through the API and says it was turned off", async () => {
+			acceptPatch(READING, { reminder_enabled: false });
+			await openLoadedActivity(READING);
+
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+
+			expect(
+				await screen.findByRole("header", { name: REMINDER_DISABLED_TITLE }),
+			).toBeOnTheScreen();
+			expect(screen.queryByText(REMINDER_MESSAGE)).toBeNull();
+			expect(patchRequests(READING).map(({ body }) => body)).toEqual([
+				{ reminder_enabled: false },
+			]);
+			expect(reminderSwitch(REMINDER_OFF_LABEL)).not.toBeChecked();
+		});
+
+		it("turns the reminder on through the API and shows the notice of the design", async () => {
+			serveActivities(api, [READING_WITHOUT_REMINDER]);
+			acceptPatch(READING_WITHOUT_REMINDER, { reminder_enabled: true });
+			await openLoadedActivity(READING_WITHOUT_REMINDER);
+
+			await fireEvent.press(reminderSwitch(REMINDER_OFF_LABEL));
 
 			expect(
 				await screen.findByRole("header", { name: REMINDER_TITLE }),
 			).toBeOnTheScreen();
 			expect(screen.getByText(REMINDER_MESSAGE)).toBeOnTheScreen();
-			expect(networkCalls()).toBe(callsBefore);
+			expect(patchRequests(READING).map(({ body }) => body)).toEqual([
+				{ reminder_enabled: true },
+			]);
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeChecked();
+		});
+
+		it("shows progress on the reminder and holds the other actions while sending", async () => {
+			const patchGate = holdReminderPatch();
+			await openLoadedActivity(READING);
+
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+
+			await waitFor(() => expect(reminderSwitch(REMINDER_ON_LABEL)).toBeBusy());
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeDisabled();
+			expect(button("Excluir")).toBeDisabled();
+			expect(statusOption(DONE_OPTION)).toBeDisabled();
+			expect(statusOption(DONE_OPTION)).not.toBeBusy();
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+			expect(patchRequests(READING)).toHaveLength(1);
+
+			await act(async () =>
+				patchGate.resolve({
+					status: 200,
+					body: { ...READING, reminder_enabled: false },
+				}),
+			);
+
+			await waitFor(() =>
+				expect(reminderSwitch(REMINDER_OFF_LABEL)).not.toBeBusy(),
+			);
+			expect(reminderSwitch(REMINDER_OFF_LABEL)).toBeEnabled();
+		});
+
+		it("keeps the reminder as it was and says why when the API refuses", async () => {
+			rejectReminderPatch(
+				errorResponse(500, "INTERNAL_ERROR", UPDATE_FAILED_MESSAGE),
+			);
+			await openLoadedActivity(READING);
+
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				UPDATE_FAILED_MESSAGE,
+			);
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeChecked();
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeEnabled();
+			expect(
+				screen.queryByRole("header", { name: REMINDER_DISABLED_TITLE }),
+			).toBeNull();
+		});
+
+		it("shows the VALIDATION message of the backend, which has no field on this screen", async () => {
+			rejectReminderPatch(
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					reminder_enabled: ["A atividade não tem horário para o lembrete."],
+				}),
+			);
+			await openLoadedActivity(READING);
+
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				"Dados inválidos.",
+			);
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeChecked();
+		});
+
+		it("says the activity was not found when it no longer exists", async () => {
+			rejectReminderPatch(errorResponse(404, "NOT_FOUND", NOT_FOUND_MESSAGE));
+			await openLoadedActivity(READING);
+
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				NOT_FOUND_MESSAGE,
+			);
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeChecked();
+		});
+
+		it("says there is no connection when the network fails, keeping the reminder", async () => {
+			api.failNetwork("PATCH", activityPath(READING.id));
+			await openLoadedActivity(READING);
+
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				NETWORK_MESSAGE,
+			);
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeChecked();
 		});
 
 		it("closes the notice on Entendi", async () => {
+			acceptPatch(READING, { reminder_enabled: false });
 			await openLoadedActivity(READING);
-			await fireEvent.press(button("Lembrete"));
-			await screen.findByRole("header", { name: REMINDER_TITLE });
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+			await screen.findByRole("header", { name: REMINDER_DISABLED_TITLE });
 
 			await fireEvent.press(button("Entendi"));
 
-			expect(screen.queryByRole("header", { name: REMINDER_TITLE })).toBeNull();
+			expect(
+				screen.queryByRole("header", { name: REMINDER_DISABLED_TITLE }),
+			).toBeNull();
 		});
 
 		it("closes the notice on the Android back button", async () => {
+			acceptPatch(READING, { reminder_enabled: false });
 			await openLoadedActivity(READING);
-			await fireEvent.press(button("Lembrete"));
-			await screen.findByRole("header", { name: REMINDER_TITLE });
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
+			await screen.findByRole("header", { name: REMINDER_DISABLED_TITLE });
 
 			await fireEvent(modalAround(button("Entendi")), "requestClose");
 
-			expect(screen.queryByRole("header", { name: REMINDER_TITLE })).toBeNull();
+			expect(
+				screen.queryByRole("header", { name: REMINDER_DISABLED_TITLE }),
+			).toBeNull();
 		});
 	});
 
@@ -545,14 +701,14 @@ describe("activity detail screen", () => {
 		});
 
 		it("asks for the activity by id when it is not in the cached list", async () => {
-			queryClient.setQueryData(queryKeys.activitiesList, [EXERCISES]);
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [EXERCISES]);
 			await openLoadedActivity(READING);
 
 			expect(api.requestsTo("GET", activityPath(READING.id))).toHaveLength(1);
 		});
 
-		it("shows the error when the lessons cannot be loaded", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+		it("shows the error when the linked lesson cannot be loaded", async () => {
+			api.on("GET", lessonPath(HISTORY.id), () =>
 				errorResponse(403, "FORBIDDEN", "Você não tem acesso às aulas."),
 			);
 			await openActivity(READING);
@@ -576,8 +732,8 @@ describe("activity detail screen", () => {
 		});
 
 		it("opens the activity from the cached list with the notice that it may be outdated", async () => {
-			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [READING]);
+			queryClient.setQueryData(queryKeys.lesson(HISTORY.id), HISTORY);
 			onlineManager.setOnline(false);
 			await openLoadedActivity(READING);
 
@@ -588,8 +744,8 @@ describe("activity detail screen", () => {
 
 	describe("actions without connection", () => {
 		function cacheActivityAndLessons() {
-			queryClient.setQueryData(queryKeys.activitiesList, [READING]);
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [READING]);
+			queryClient.setQueryData(queryKeys.lesson(HISTORY.id), HISTORY);
 		}
 
 		it("disables the status, Excluir and Lembrete, without sending anything", async () => {
@@ -599,12 +755,12 @@ describe("activity detail screen", () => {
 
 			await fireEvent.press(statusOption(DONE_OPTION));
 			await fireEvent.press(button("Excluir"));
-			await fireEvent.press(button("Lembrete"));
+			await fireEvent.press(reminderSwitch(REMINDER_ON_LABEL));
 
 			expect(statusOption(DONE_OPTION)).toBeDisabled();
 			expect(statusOption(NOT_DONE_OPTION)).toBeDisabled();
 			expect(button("Excluir")).toBeDisabled();
-			expect(button("Lembrete")).toBeDisabled();
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeDisabled();
 			expect(screen.queryByRole("header", { name: DELETE_TITLE })).toBeNull();
 			expect(screen.queryByRole("header", { name: REMINDER_TITLE })).toBeNull();
 			expect(patchRequests(READING)).toHaveLength(0);
@@ -643,7 +799,7 @@ describe("activity detail screen", () => {
 
 			expect(statusOption(DONE_OPTION)).toBeEnabled();
 			expect(button("Excluir")).toBeEnabled();
-			expect(button("Lembrete")).toBeEnabled();
+			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeEnabled();
 		});
 	});
 

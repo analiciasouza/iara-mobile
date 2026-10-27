@@ -2,19 +2,20 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import MailOpen from "lucide-react-native/icons/mail-open";
 import { Text, View } from "react-native";
 
+import { useRequestPasswordReset } from "@/api/password";
 import { AuthScreen } from "@/components/auth-screen";
-import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { TextLink } from "@/components/ui/text-link";
 import { Colors, Sizes } from "@/constants/theme";
-import { useResendPasswordResetLink } from "@/mocks/password-recovery";
+import { apiErrorMessage } from "@/lib/api-error-message";
 
 const LINK_RESENT_MESSAGE = "Link reenviado. Confira sua caixa de entrada.";
 
 export default function EmailSentScreen() {
 	const router = useRouter();
 	const { email } = useLocalSearchParams<{ email?: string }>();
-	const resendLink = useResendPasswordResetLink();
+	// Reenviar é pedir o link de novo, pelo mesmo endpoint de "Esqueceu a senha?".
+	const resendLink = useRequestPasswordReset();
 
 	// Sem o e-mail não há o que mostrar nem para onde reenviar: a pessoa volta a informá-lo.
 	if (!email) {
@@ -63,16 +64,10 @@ export default function EmailSentScreen() {
 				{resendLink.isSuccess ? (
 					<FormAlert tone="success" message={LINK_RESENT_MESSAGE} />
 				) : null}
+				{resendLink.isError ? (
+					<FormAlert message={apiErrorMessage(resendLink.error)} />
+				) : null}
 			</View>
-			{/* TODO: provisório e fora do design (decisão da usuária em 10 de outubro de 2026). Como a
-			recuperação de senha é mockada, nenhum e-mail chega; este botão simula a abertura do link
-			para dar acesso à tela "Nova senha". Sai quando o backend entregar a recuperação
-			(`TODO.md` 1.1) e o link de verdade abrir a tela. */}
-			<Button
-				label="Simular abertura do link (provisório)"
-				variant="outline"
-				onPress={() => router.push("/new-password")}
-			/>
 		</AuthScreen>
 	);
 }

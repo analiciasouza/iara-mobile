@@ -62,7 +62,8 @@ export type RadiusToken = keyof typeof Radius;
 // Ficam fora de `Spacing` para não virarem classe de margem e padding: no Tailwind entram só
 // nas chaves de dimensão. `tab-bar` e `header` não incluem a área segura, que é somada no
 // layout. `touch` é o mínimo de acessibilidade (44 × 44pt), não o tamanho de um componente.
-// `logo-width` e `logo-height` são o tamanho do arquivo 1x do logotipo, não uma medida do Figma.
+// `logo-width` e `logo-height` são o tamanho do arquivo 1x do logotipo, não uma medida do Figma;
+// `splash-star-*` é o da estrela da splash, igual ao `imageWidth` da splash nativa no `app.json`.
 export const Sizes = {
 	field: 44,
 	button: 48,
@@ -74,6 +75,8 @@ export const Sizes = {
 	touch: 44,
 	"logo-width": 207,
 	"logo-height": 63,
+	"splash-star-width": 76,
+	"splash-star-height": 88,
 } as const;
 
 export type SizeToken = keyof typeof Sizes;

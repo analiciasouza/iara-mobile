@@ -28,9 +28,15 @@ const TABS: readonly TabDefinition[] = [
 	{ routeName: "profile", label: "Perfil", Icon: UserRound },
 ];
 
-type TabBarProps = Pick<BottomTabBarProps, "state" | "navigation">;
+/** Rotas das abas, na ordem da barra: o layout das abas declara uma tela para cada uma. */
+export const TAB_ROUTE_NAMES = TABS.map(({ routeName }) => routeName);
 
-export function TabBar({ state, navigation }: TabBarProps) {
+type TabBarProps = Pick<
+	BottomTabBarProps,
+	"state" | "emitter" | "navigateToTab"
+>;
+
+export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
 	const { bottom: bottomInset } = useSafeAreaInsets();
 	const focusedRouteKey = state.routes[state.index].key;
 
@@ -51,13 +57,13 @@ export function TabBar({ state, navigation }: TabBarProps) {
 					// O evento `tabPress` é emitido mesmo na aba já ativa: é por ele que a pilha da
 					// aba volta para a primeira tela quando o usuário toca de novo na aba.
 					const selectTab = () => {
-						const tabPress = navigation.emit({
+						const tabPress = emitter.emit({
 							type: "tabPress",
 							target: route.key,
 							canPreventDefault: true,
 						});
 						if (!isSelected && !tabPress.defaultPrevented) {
-							navigation.navigate(route.name, route.params);
+							navigateToTab(route.key);
 						}
 					};
 

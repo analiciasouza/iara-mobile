@@ -20,6 +20,7 @@ import {
 	activitiesPagePath,
 	activityPath,
 	EXERCISES,
+	filteredActivitiesPagePath,
 	PARENTS_MEETING,
 	READING,
 	serveActivities,
@@ -32,11 +33,12 @@ import {
 	installFakeApi,
 } from "@/test-support/fake-api";
 import {
+	dayWindow,
 	freezeDateAt,
 	HISTORY,
-	lessonsPagePath,
+	lessonListRequests,
+	lessonPath,
 	PHILOSOPHY,
-	SOCIOLOGY,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
 
@@ -67,11 +69,10 @@ const EXERCISES_LABEL =
 const PARENTS_MEETING_LABEL =
 	"Reunião de pais, Avulsa, Amanhã, 16:00, Não concluída";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openActivities() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: ACTIVITIES_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: ACTIVITIES_URL,
+	});
 	await screen.findByRole("header", { name: HEADER_TITLE });
 	return { router };
 }
@@ -201,15 +202,47 @@ describe("activities list screen", () => {
 			expect(screen.queryByRole("button", { name: REGISTER_LABEL })).toBeNull();
 		});
 
-		it("says the lesson is unavailable when it is not among the loaded lessons", async () => {
-			serveLessons(api, [PHILOSOPHY, SOCIOLOGY]);
+		it("asks the API for each linked lesson by id, once, and never for a list of lessons", async () => {
+			serveActivities(api, [
+				READING,
+				EXERCISES,
+				{ ...PARENTS_MEETING, lesson: HISTORY.id },
+			]);
 			await openLoadedActivities();
 
-			expect(itemOf(READING)).toHaveProp(
-				"accessibilityLabel",
-				expect.stringContaining("Aula indisponível"),
-			);
-			expect(screen.getByText("Aula indisponível")).toBeOnTheScreen();
+			expect(itemLabels()).toHaveLength(3);
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(1);
+			expect(api.requestsTo("GET", lessonPath(PHILOSOPHY.id))).toHaveLength(1);
+			expect(lessonListRequests(api)).toHaveLength(0);
+		});
+
+		it("takes a linked lesson already in cache from Minhas Aulas without asking for it again", async () => {
+			queryClient.setQueryData(queryKeys.lessonsInWindow(dayWindow()), [
+				PHILOSOPHY,
+				HISTORY,
+			]);
+			await openLoadedActivities();
+
+			expect(itemLabels()).toEqual([
+				READING_LABEL,
+				EXERCISES_LABEL,
+				PARENTS_MEETING_LABEL,
+			]);
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(0);
+			expect(api.requestsTo("GET", lessonPath(PHILOSOPHY.id))).toHaveLength(0);
+		});
+
+		it("holds the list until the linked lessons arrive", async () => {
+			const lessonGate = deferred<FakeApiResponse>();
+			api.on("GET", lessonPath(HISTORY.id), () => lessonGate.promise);
+			await openActivities();
+
+			expect(
+				await screen.findByRole("progressbar", { name: LOADING_LABEL }),
+			).toBeOnTheScreen();
+			await act(async () => lessonGate.resolve({ status: 200, body: HISTORY }));
+
+			expect(await screen.findByLabelText(READING_LABEL)).toBeOnTheScreen();
 		});
 
 		it("gathers the activities of every page", async () => {
@@ -229,32 +262,70 @@ describe("activities list screen", () => {
 	});
 
 	describe("filters", () => {
-		it("shows only the activities linked to a lesson on Com aula, without asking the API again", async () => {
+		function filteredRequests(hasLesson: boolean) {
+			return api.requestsTo("GET", filteredActivitiesPagePath(hasLesson));
+		}
+
+		it("asks the API for the activities linked to a lesson on Com aula", async () => {
 			await openLoadedActivities();
 
 			await fireEvent.press(button("Com aula"));
 
 			expect(button("Com aula")).toBeSelected();
 			expect(button("Todas")).not.toBeSelected();
-			expect(itemLabels()).toEqual([READING_LABEL, EXERCISES_LABEL]);
-			expect(activityRequests()).toHaveLength(1);
+			await waitFor(() =>
+				expect(itemLabels()).toEqual([READING_LABEL, EXERCISES_LABEL]),
+			);
+			expect(filteredRequests(true)).toHaveLength(1);
 		});
 
-		it("shows only the standalone activities on Avulsas", async () => {
+		it("asks the API for the standalone activities on Avulsas", async () => {
 			await openLoadedActivities();
 
 			await fireEvent.press(button("Avulsas"));
 
-			expect(itemLabels()).toEqual([PARENTS_MEETING_LABEL]);
+			await waitFor(() =>
+				expect(itemLabels()).toEqual([PARENTS_MEETING_LABEL]),
+			);
+			expect(filteredRequests(false)).toHaveLength(1);
 		});
 
-		it("goes back to every activity on Todas", async () => {
+		it("goes back to every activity on Todas, without the filter", async () => {
 			await openLoadedActivities();
 			await fireEvent.press(button("Avulsas"));
+			await waitFor(() => expect(itemLabels()).toHaveLength(1));
 
 			await fireEvent.press(button("Todas"));
 
+			await waitFor(() => expect(itemLabels()).toHaveLength(3));
+			expect(button("Todas")).toBeSelected();
+		});
+
+		it("keeps the previous list on the screen while the filter loads", async () => {
+			const standaloneGate = deferred<FakeApiResponse>();
+			await openLoadedActivities();
+			api.on(
+				"GET",
+				filteredActivitiesPagePath(false),
+				() => standaloneGate.promise,
+			);
+
+			await fireEvent.press(button("Avulsas"));
+
+			expect(button("Avulsas")).toBeSelected();
 			expect(itemLabels()).toHaveLength(3);
+			expect(screen.queryByRole("progressbar")).toBeNull();
+
+			await act(async () =>
+				standaloneGate.resolve({
+					status: 200,
+					body: activitiesPage([PARENTS_MEETING]),
+				}),
+			);
+
+			await waitFor(() =>
+				expect(itemLabels()).toEqual([PARENTS_MEETING_LABEL]),
+			);
 		});
 
 		it("says when a filter has no activity, keeping the filters on the screen", async () => {
@@ -264,9 +335,11 @@ describe("activities list screen", () => {
 			await fireEvent.press(button("Com aula"));
 
 			expect(
-				screen.getByText("Nenhuma atividade vinculada a uma aula."),
+				await screen.findByText("Nenhuma atividade vinculada a uma aula."),
 			).toBeOnTheScreen();
 			expect(button("Avulsas")).toBeOnTheScreen();
+			expect(button(NEW_ACTIVITY_LABEL)).toBeOnTheScreen();
+			expect(screen.queryByRole("button", { name: REGISTER_LABEL })).toBeNull();
 		});
 
 		it("says when there is no standalone activity", async () => {
@@ -275,7 +348,41 @@ describe("activities list screen", () => {
 
 			await fireEvent.press(button("Avulsas"));
 
-			expect(screen.getByText("Nenhuma atividade avulsa.")).toBeOnTheScreen();
+			expect(
+				await screen.findByText("Nenhuma atividade avulsa."),
+			).toBeOnTheScreen();
+		});
+
+		it("keeps the filters above the error of a filter that could not be loaded", async () => {
+			api.on("GET", filteredActivitiesPagePath(true), () =>
+				errorResponse(403, "FORBIDDEN", FORBIDDEN_MESSAGE),
+			);
+			await openLoadedActivities();
+
+			await fireEvent.press(button("Com aula"));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				FORBIDDEN_MESSAGE,
+			);
+			expect(button("Com aula")).toBeSelected();
+			expect(button("Tentar novamente")).toBeOnTheScreen();
+
+			await fireEvent.press(button("Todas"));
+
+			await waitFor(() => expect(itemLabels()).toHaveLength(3));
+		});
+
+		it("pulls to refresh the list of the chosen filter", async () => {
+			await openLoadedActivities();
+			await fireEvent.press(button("Avulsas"));
+			await waitFor(() => expect(itemLabels()).toHaveLength(1));
+
+			await act(async () => {
+				await fireEvent(list(), "refresh");
+			});
+
+			await waitFor(() => expect(filteredRequests(false)).toHaveLength(2));
+			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
 		});
 	});
 
@@ -295,8 +402,8 @@ describe("activities list screen", () => {
 			expect(await screen.findByText(READING.title)).toBeOnTheScreen();
 		});
 
-		it("shows the error when the lessons cannot be loaded", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+		it("shows the error when a linked lesson cannot be loaded", async () => {
+			api.on("GET", lessonPath(HISTORY.id), () =>
 				errorResponse(403, "FORBIDDEN", "Você não tem acesso às aulas."),
 			);
 			await openActivities();
@@ -322,11 +429,11 @@ describe("activities list screen", () => {
 
 	describe("offline", () => {
 		function cacheActivitiesAndLessons() {
-			queryClient.setQueryData(queryKeys.activitiesList, [
+			queryClient.setQueryData(queryKeys.activitiesList("all"), [
 				READING,
 				PARENTS_MEETING,
 			]);
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lesson(HISTORY.id), HISTORY);
 		}
 
 		it("says there is no connection when nothing is cached, without calling the API", async () => {
@@ -349,14 +456,37 @@ describe("activities list screen", () => {
 			expect(activityRequests()).toHaveLength(0);
 		});
 
-		it("still filters the cached activities", async () => {
+		it("shows the cached list of a filter", async () => {
 			cacheActivitiesAndLessons();
+			queryClient.setQueryData(queryKeys.activitiesList("standalone"), [
+				PARENTS_MEETING,
+			]);
 			onlineManager.setOnline(false);
 			await openLoadedActivities();
 
 			await fireEvent.press(button("Avulsas"));
 
 			expect(itemLabels()).toEqual([PARENTS_MEETING_LABEL]);
+			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+		});
+
+		it("says there is no connection for a filter not cached, never showing another filter as it", async () => {
+			cacheActivitiesAndLessons();
+			onlineManager.setOnline(false);
+			await openLoadedActivities();
+
+			await fireEvent.press(button("Com aula"));
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				OFFLINE_MESSAGE,
+			);
+			expect(itemLabels()).toEqual([]);
+			expect(button("Com aula")).toBeSelected();
+
+			await fireEvent.press(button("Todas"));
+
+			expect(itemLabels()).toEqual([READING_LABEL, PARENTS_MEETING_LABEL]);
+			expect(activityRequests()).toHaveLength(0);
 		});
 
 		it("does not start a refresh that could never finish", async () => {
@@ -385,7 +515,7 @@ describe("activities list screen", () => {
 				]),
 			);
 			expect(activityRequests()).toHaveLength(2);
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(2);
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(2);
 			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
 		});
 	});

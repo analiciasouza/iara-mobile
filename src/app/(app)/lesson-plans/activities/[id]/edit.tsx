@@ -1,7 +1,8 @@
 import { type Href, useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
 
-import { useActivity, useLessons, useUpdateActivity } from "@/api/schedule";
+import { useActivity, useUpdateActivity } from "@/api/schedule";
 import {
 	ActivityForm,
 	type ActivityFormValues,
@@ -9,9 +10,10 @@ import {
 import { CurvedHeader } from "@/components/curved-header";
 import { QueryStateView } from "@/components/query-state-view";
 import { Screen } from "@/components/screen";
+import { useActivityLessonOptions } from "@/hooks/use-activity-lesson-options";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
-import { lessonOptions } from "@/lib/lesson-options";
+import { toLocal } from "@/lib/dates";
 
 // A edição não foi desenhada (`TODO.md` 2.14): por decisão da usuária em 14 de outubro de 2026,
 // ela é o formulário do cadastro, preenchido com a atividade, sob o mesmo cabeçalho.
@@ -26,12 +28,23 @@ export default function EditActivityScreen() {
 	};
 	const goBack = useGoBack(activityRoute);
 	const activityQuery = useActivity(id);
-	const lessonsQuery = useLessons();
-	const updateActivity = useUpdateActivity();
-	const state = useQueryScreenState([activityQuery, lessonsQuery]);
-
 	const activity = activityQuery.data;
-	const lessons = lessonsQuery.data ?? [];
+	// O que a professora mudou no formulário; até mudar, valem o dia e a aula da atividade.
+	const [changedDay, setChangedDay] = useState<Date | null>(null);
+	const [changedLessonId, setChangedLessonId] = useState<
+		string | null | undefined
+	>(undefined);
+	// A aula vinculada continua entre as opções, e marcada, mesmo fora da janela.
+	const lessonChoices = useActivityLessonOptions({
+		activityDay: changedDay ?? (activity ? toLocal(activity.starts_at) : null),
+		chosenLessonId:
+			changedLessonId === undefined
+				? (activity?.lesson ?? null)
+				: changedLessonId,
+		enabled: activity !== undefined,
+	});
+	const updateActivity = useUpdateActivity();
+	const state = useQueryScreenState([activityQuery, ...lessonChoices.queries]);
 
 	const save = async ({
 		title,
@@ -60,7 +73,9 @@ export default function EditActivityScreen() {
 					{activity ? (
 						<ActivityForm
 							initialActivity={activity}
-							lessonOptions={lessonOptions(lessons)}
+							lessonOptions={lessonChoices.options}
+							onDateChange={setChangedDay}
+							onLessonChange={setChangedLessonId}
 							onSubmit={save}
 						/>
 					) : null}

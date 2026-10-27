@@ -7,6 +7,7 @@ import {
 	activitiesPagePath,
 	activityPath,
 	EXERCISES,
+	filteredActivitiesPagePath,
 	PARENTS_MEETING,
 	READING,
 	serveActivities,
@@ -25,6 +26,12 @@ describe("activity fixtures", () => {
 		expect(ACTIVITIES_PATH).toBe("/schedule/activities/");
 		expect(activitiesPagePath()).toBe("/schedule/activities/?page=1");
 		expect(activitiesPagePath(2)).toBe("/schedule/activities/?page=2");
+		expect(filteredActivitiesPagePath(true)).toBe(
+			"/schedule/activities/?page=1&has_lesson=true",
+		);
+		expect(filteredActivitiesPagePath(false, 2)).toBe(
+			"/schedule/activities/?page=2&has_lesson=false",
+		);
 		expect(activityPath(READING.id)).toBe(
 			`/schedule/activities/${READING.id}/`,
 		);
@@ -75,5 +82,20 @@ describe("activity fixtures", () => {
 		await expect(
 			apiRequest("get", "/schedule/activities/", { query: { page: 1 } }),
 		).resolves.toMatchObject({ count: 1, results: [EXERCISES] });
+	});
+
+	it("serves each filter with only its activities", async () => {
+		serveActivities(api);
+
+		await expect(
+			apiRequest("get", "/schedule/activities/", {
+				query: { page: 1, has_lesson: true },
+			}),
+		).resolves.toMatchObject({ results: [READING, EXERCISES] });
+		await expect(
+			apiRequest("get", "/schedule/activities/", {
+				query: { page: 1, has_lesson: false },
+			}),
+		).resolves.toMatchObject({ results: [PARENTS_MEETING] });
 	});
 });

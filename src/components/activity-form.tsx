@@ -36,6 +36,9 @@ type ActivityFormProps = {
 	// Atividade que preenche o formulário na edição; sem ela, o formulário abre vazio.
 	initialActivity?: Activity;
 	lessonOptions: readonly SelectOption<string>[];
+	// Avisam a tela da data e da aula escolhidas: as opções de aula dependem das duas.
+	onDateChange?: (localDay: Date) => void;
+	onLessonChange?: (lessonId: string | null) => void;
 	// Rejeitar com o erro da API marca os campos e mostra o alerta; o formulário não é limpo.
 	onSubmit: (values: ActivityFormValues) => Promise<void>;
 };
@@ -49,8 +52,8 @@ const NO_LESSONS_MESSAGE = "Você ainda não tem aulas.";
 const SUBMIT_LABEL = "Salvar";
 
 // O `zod` só confere preenchimento e formato, para dar retorno rápido: a regra é do backend.
-// A descrição é obrigatória na API (`TODO.md` 1.5) e, por decisão da usuária em 14 de outubro
-// de 2026, também no app, em vez de mandar texto vazio.
+// A descrição é opcional na API, mas obrigatória no app, por decisão da usuária (14 e 24 de
+// outubro de 2026, `TODO.md` 1.5), em vez de mandar texto vazio.
 const activitySchema = z.object({
 	title: z.string().trim().min(1, "Informe o título da atividade"),
 	lessonId: z.string().nullable(),
@@ -114,6 +117,8 @@ function valuesOf({
 export function ActivityForm({
 	initialActivity,
 	lessonOptions,
+	onDateChange,
+	onLessonChange,
 	onSubmit,
 }: ActivityFormProps) {
 	// Sem rede o envio fica desabilitado, e os campos continuam editáveis com o que foi digitado.
@@ -176,40 +181,46 @@ export function ActivityForm({
 				<Controller
 					control={control}
 					name="lessonId"
-					render={({ field, fieldState }) => (
-						<>
-							<SelectField
-								label={LESSON_LABEL}
-								optional
-								placeholder="Selecione uma aula"
-								options={lessonOptions}
-								value={field.value}
-								onChange={field.onChange}
-								emptyMessage={NO_LESSONS_MESSAGE}
-								error={fieldState.error?.message}
-							/>
-							<ActivityTypeSelector
-								hasLesson={field.value !== null}
-								// Sem aula escolhida, "Com aula" abre a mesma lista do campo acima: o tipo não é
-								// campo da API, ele decorre de haver aula vinculada.
-								onWithLessonPress={() => setIsLessonListOpen(true)}
-								onStandalonePress={() => field.onChange(null)}
-							/>
-							<OptionListModal
-								visible={isLessonListOpen}
-								label={LESSON_LABEL}
-								title={LESSON_LABEL}
-								options={lessonOptions}
-								value={field.value}
-								onSelect={(lessonId) => {
-									field.onChange(lessonId);
-									setIsLessonListOpen(false);
-								}}
-								onRequestClose={() => setIsLessonListOpen(false)}
-								emptyMessage={NO_LESSONS_MESSAGE}
-							/>
-						</>
-					)}
+					render={({ field, fieldState }) => {
+						const changeLesson = (lessonId: string | null) => {
+							field.onChange(lessonId);
+							onLessonChange?.(lessonId);
+						};
+						return (
+							<>
+								<SelectField
+									label={LESSON_LABEL}
+									optional
+									placeholder="Selecione uma aula"
+									options={lessonOptions}
+									value={field.value}
+									onChange={changeLesson}
+									emptyMessage={NO_LESSONS_MESSAGE}
+									error={fieldState.error?.message}
+								/>
+								<ActivityTypeSelector
+									hasLesson={field.value !== null}
+									// Sem aula escolhida, "Com aula" abre a mesma lista do campo acima: o tipo não é
+									// campo da API, ele decorre de haver aula vinculada.
+									onWithLessonPress={() => setIsLessonListOpen(true)}
+									onStandalonePress={() => changeLesson(null)}
+								/>
+								<OptionListModal
+									visible={isLessonListOpen}
+									label={LESSON_LABEL}
+									title={LESSON_LABEL}
+									options={lessonOptions}
+									value={field.value}
+									onSelect={(lessonId) => {
+										changeLesson(lessonId);
+										setIsLessonListOpen(false);
+									}}
+									onRequestClose={() => setIsLessonListOpen(false)}
+									emptyMessage={NO_LESSONS_MESSAGE}
+								/>
+							</>
+						);
+					}}
 				/>
 				<View className="gap-one">
 					<Text className="font-sans-medium text-label text-text">
@@ -225,7 +236,10 @@ export function ActivityForm({
 										label="Data da atividade"
 										labelHidden
 										value={field.value}
-										onChange={field.onChange}
+										onChange={(localDay) => {
+											field.onChange(localDay);
+											onDateChange?.(localDay);
+										}}
 										error={fieldState.error?.message}
 									/>
 								)}

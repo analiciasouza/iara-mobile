@@ -44,10 +44,9 @@ const PDF_OPEN_ERROR_MESSAGE =
 const BROWSER_OPENED = { type: "opened" } as WebBrowserResult;
 
 async function openPdf(mediaId = PDF.id) {
-	const router = renderRouter(APP_DIRECTORY, {
+	const router = await renderRouter(APP_DIRECTORY, {
 		initialUrl: `/wellbeing/${BREATHE.id}/pdf/${mediaId}`,
 	});
-	await router;
 	await screen.findByRole("header", { name: "Bem-Estar" });
 	return { router };
 }
@@ -107,6 +106,38 @@ describe("wellbeing PDF screen", () => {
 		expect(screen.getByText(PDF.caption)).toBeOnTheScreen();
 		expect(screen.getByText("PDF – 8 páginas • 2,4 MB")).toBeOnTheScreen();
 		expect(screen.getByText("1/8")).toBeOnTheScreen();
+	});
+
+	it("leaves out the pages and the thumbnail pagination when the backend does not know them", async () => {
+		serveWellbeing(api, {
+			modules: [{ ...BREATHE, media: [{ ...PDF, page_count: null }] }],
+		});
+		await openLoadedPdf();
+
+		expect(screen.getByText("PDF – 2,4 MB")).toBeOnTheScreen();
+		expect(screen.queryByText("1/8")).toBeNull();
+	});
+
+	it("leaves out the size when the backend does not know it", async () => {
+		serveWellbeing(api, {
+			modules: [{ ...BREATHE, media: [{ ...PDF, size_bytes: null }] }],
+		});
+		await openLoadedPdf();
+
+		expect(screen.getByText("PDF – 8 páginas")).toBeOnTheScreen();
+		expect(screen.getByText("1/8")).toBeOnTheScreen();
+	});
+
+	it("shows only the file kind when neither the pages nor the size are known", async () => {
+		serveWellbeing(api, {
+			modules: [
+				{ ...BREATHE, media: [{ ...PDF, page_count: null, size_bytes: null }] },
+			],
+		});
+		await openLoadedPdf();
+
+		expect(screen.getByText("PDF")).toBeOnTheScreen();
+		expect(screen.queryByText(/páginas|MB/)).toBeNull();
 	});
 
 	it("names the material after the module when the PDF has no caption", async () => {

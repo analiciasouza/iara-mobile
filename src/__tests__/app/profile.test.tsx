@@ -46,6 +46,7 @@ const TEACHER = {
 	role: "TEACHER",
 	is_active: true,
 	memberships: [],
+	photo: null,
 };
 const SCREEN_TITLE = "Meu Perfil";
 const LIST_TEST_ID = "profile-history";
@@ -73,11 +74,8 @@ function StandaloneLayout() {
 	);
 }
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openProfile() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: "/profile" });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, { initialUrl: "/profile" });
 	await screen.findByRole("header", { name: SCREEN_TITLE });
 	return { router };
 }
@@ -132,6 +130,20 @@ describe("profile screen", () => {
 			).toHaveTextContent("AS");
 		});
 
+		it("shows the photo of the user in the avatar", async () => {
+			const photoUrl = "http://192.168.0.10:8000/media/users/ana.jpg";
+			api.on("GET", "/auth/me/", () => ({
+				status: 200,
+				body: { ...TEACHER, photo: photoUrl },
+			}));
+			await openProfile();
+			await screen.findByText(TEACHER.name);
+
+			expect(
+				screen.getByTestId("expo-image", { includeHiddenElements: true }),
+			).toHaveProp("source", photoUrl);
+		});
+
 		it("shows only the avatar while the user cannot be loaded", async () => {
 			api.on("GET", "/auth/me/", () =>
 				errorResponse(403, "FORBIDDEN", "Sem acesso."),
@@ -165,11 +177,10 @@ describe("profile screen", () => {
 		});
 
 		it("goes to Início when the back arrow is pressed with nowhere to go back to", async () => {
-			const router = renderRouter({
+			const router = await renderRouter({
 				_layout: StandaloneLayout,
 				index: ProfileScreen,
 			});
-			await router;
 			await screen.findByRole("header", { name: SCREEN_TITLE });
 
 			await fireEvent.press(button("Voltar"));

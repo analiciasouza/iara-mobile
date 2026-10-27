@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FlatList, View } from "react-native";
 
 import { useAllLessonPlans } from "@/api/lesson-plans";
+import { useLessonsInWindow } from "@/api/schedule";
 import { CurvedHeader } from "@/components/curved-header";
 import { DateSelector } from "@/components/date-selector";
 import { LessonCard } from "@/components/lesson-card";
@@ -15,14 +16,17 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
-import { useQueryScreenState } from "@/hooks/use-query-screen-state";
+import {
+	useQueryScreenState,
+	withoutOfflinePlaceholder,
+} from "@/hooks/use-query-screen-state";
 import {
 	isSameLocalDay,
 	localDayAndMonth,
 	localToday,
 	toUtcWindow,
 } from "@/lib/dates";
-import { mockedLessonTopic, useLessonsInWindow } from "@/mocks/lessons";
+import { classGroupAndRoom, lessonTopic } from "@/lib/lessons";
 
 const LESSONS_LIST_TEST_ID = "lessons-list";
 
@@ -35,14 +39,18 @@ export default function LessonsScreen() {
 	const isOnline = useIsOnline();
 	const [selectedDay, setSelectedDay] = useState(() => localToday());
 	const [isRefreshing, setIsRefreshing] = useState(false);
-	// TODO: a janela do dia ainda não vai para a API (`TODO.md` 1.4): o recorte é do mock, sobre
-	// todas as aulas já carregadas.
+	// A API recebe o dia selecionado, do primeiro ao último instante dele. Ao trocar de dia, o
+	// anterior fica na tela até o novo chegar.
 	const lessonsQuery = useLessonsInWindow(
 		toUtcWindow(selectedDay, selectedDay),
+		{ keepPreviousWindow: true },
 	);
 	// Os planos dão o tema de cada card (o título do plano vinculado).
 	const plansQuery = useAllLessonPlans();
-	const state = useQueryScreenState([lessonsQuery, plansQuery]);
+	const state = useQueryScreenState([
+		withoutOfflinePlaceholder(lessonsQuery, isOnline),
+		plansQuery,
+	]);
 
 	const lessons = lessonsQuery.data ?? [];
 	const plans = plansQuery.data ?? [];
@@ -111,8 +119,8 @@ export default function LessonsScreen() {
 						renderItem={({ item: lesson }) => (
 							<LessonCard
 								subject={lesson.subject}
-								location={lesson.location}
-								topic={mockedLessonTopic(lesson, plans)}
+								classGroupAndRoom={classGroupAndRoom(lesson)}
+								topic={lessonTopic(lesson, plans)}
 								startsAt={lesson.starts_at}
 								endsAt={lesson.ends_at}
 								isCanceled={lesson.is_canceled}

@@ -18,9 +18,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { WellbeingCard } from "@/components/wellbeing-card";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
-import { useQueryScreenState } from "@/hooks/use-query-screen-state";
+import {
+	useQueryScreenState,
+	withoutOfflinePlaceholder,
+} from "@/hooks/use-query-screen-state";
 import { coverImageOf, firstMediaOfKind } from "@/lib/wellbeing-media";
-import { mockedVideoDurationLabel } from "@/mocks/wellbeing-media";
 
 const WELLBEING_LIST_TEST_ID = "wellbeing-list";
 
@@ -30,24 +32,18 @@ const NO_MODULES_MESSAGE =
 	"Nenhum conteúdo de bem-estar disponível no momento.";
 const NO_MODULES_IN_CATEGORY_MESSAGE = "Nenhum conteúdo nesta categoria.";
 
-function featuredVideoDurationLabel(module: WellbeingModule): string | null {
-	const video = firstMediaOfKind(module, "VIDEO");
-	return video ? mockedVideoDurationLabel(video) : null;
-}
-
 export default function WellbeingScreen() {
 	const router = useRouter();
 	const goBack = useGoBack("/");
 	const isOnline = useIsOnline();
 	const categoriesQuery = useWellbeingCategories();
-	const modulesQuery = useWellbeingModules();
-	const state = useQueryScreenState([categoriesQuery, modulesQuery]);
 	const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(
 		null,
 	);
 	const [isRefreshing, setIsRefreshing] = useState(false);
 
-	// O backend devolve também as categorias desativadas; o app só mostra as ativas.
+	// O backend só devolve à professora as categorias ativas; o filtro fica como defesa, para uma
+	// categoria desativada nunca virar chip.
 	const categories = (categoriesQuery.data ?? []).filter(
 		({ is_active }) => is_active,
 	);
@@ -60,19 +56,31 @@ export default function WellbeingScreen() {
 			? selectedCategoryId
 			: null;
 
-	// TODO: a API não marca o conteúdo em destaque nem filtra por categoria (`TODO.md` 1.6). Por
-	// decisão da usuária em 10 de outubro de 2026, o destaque é o primeiro módulo na ordem da
-	// API, sem repetir nos cards, e o filtro é feito aqui, sobre a lista inteira.
-	const [featuredModule, ...otherModules] = modulesQuery.data ?? [];
-	const isInSelectedCategory = (module: WellbeingModule) =>
-		activeCategoryId === null || module.category === activeCategoryId;
+	// O destaque é o primeiro módulo de "Todos", na ordem da API (decisão da usuária de 21 de
+	// outubro de 2026), qualquer que seja o chip. A categoria vai à API, e a lista do chip anterior
+	// fica na tela até a nova chegar. Em "Todos", as duas buscas são a mesma.
+	const allModulesQuery = useWellbeingModules();
+	const categoryModulesQuery = useWellbeingModules(activeCategoryId);
+	const state = useQueryScreenState([
+		categoriesQuery,
+		allModulesQuery,
+		withoutOfflinePlaceholder(categoryModulesQuery, isOnline),
+	]);
+
+	const featuredModule = allModulesQuery.data?.[0];
+	const categoryModules = categoryModulesQuery.data ?? [];
+	// O destaque só aparece no chip que o traz, e não se repete nos cards.
 	const visibleFeaturedModule =
-		featuredModule && isInSelectedCategory(featuredModule)
-			? featuredModule
-			: null;
-	const visibleModules = otherModules.filter(isInSelectedCategory);
+		categoryModules.find((module) => module.id === featuredModule?.id) ?? null;
+	const visibleModules = categoryModules.filter(
+		(module) => module.id !== featuredModule?.id,
+	);
 	const hasNothingToShow =
 		visibleFeaturedModule === null && visibleModules.length === 0;
+	// Com o chip sem dado (sem rede e sem cache), os chips ficam acima do estado da busca: sem
+	// eles, não haveria como voltar a uma categoria já carregada.
+	const isCategoryHeaderOutsideList =
+		activeCategoryId !== null && state.kind !== "ready";
 
 	const openModule = (module: WellbeingModule) => {
 		router.push({ pathname: "/wellbeing/[id]", params: { id: module.id } });
@@ -84,10 +92,40 @@ export default function WellbeingScreen() {
 			return;
 		}
 		setIsRefreshing(true);
-		Promise.all([categoriesQuery.refetch(), modulesQuery.refetch()]).finally(
-			() => setIsRefreshing(false),
-		);
+		// Em "Todos" as duas buscas de módulos são a mesma: pedir duas vezes cancelaria a primeira.
+		Promise.all([
+			categoriesQuery.refetch(),
+			allModulesQuery.refetch(),
+			activeCategoryId === null ? null : categoryModulesQuery.refetch(),
+		]).finally(() => setIsRefreshing(false));
 	};
+
+	const categoryHeader = (
+		<View className="gap-three">
+			<SectionTitle title="Categorias" />
+			<ScrollView
+				horizontal
+				showsHorizontalScrollIndicator={false}
+				contentContainerClassName="gap-two"
+			>
+				<Chip
+					variant="filter"
+					label={ALL_CATEGORIES_LABEL}
+					selected={activeCategoryId === null}
+					onPress={() => setSelectedCategoryId(null)}
+				/>
+				{categories.map((category) => (
+					<Chip
+						key={category.id}
+						variant="filter"
+						label={category.name}
+						selected={activeCategoryId === category.id}
+						onPress={() => setSelectedCategoryId(category.id)}
+					/>
+				))}
+			</ScrollView>
+		</View>
+	);
 
 	return (
 		<Screen
@@ -95,6 +133,7 @@ export default function WellbeingScreen() {
 			header={<CurvedHeader title={SCREEN_TITLE} onBackPress={goBack} />}
 		>
 			<View className="flex-1 gap-three pt-four">
+				{isCategoryHeaderOutsideList ? categoryHeader : null}
 				<QueryStateView
 					state={state}
 					loadingLabel="Carregando conteúdos de bem-estar"
@@ -116,28 +155,7 @@ export default function WellbeingScreen() {
 						onRefresh={refresh}
 						ListHeaderComponent={
 							<View className="gap-three">
-								<SectionTitle title="Categorias" />
-								<ScrollView
-									horizontal
-									showsHorizontalScrollIndicator={false}
-									contentContainerClassName="gap-two"
-								>
-									<Chip
-										variant="filter"
-										label={ALL_CATEGORIES_LABEL}
-										selected={activeCategoryId === null}
-										onPress={() => setSelectedCategoryId(null)}
-									/>
-									{categories.map((category) => (
-										<Chip
-											key={category.id}
-											variant="filter"
-											label={category.name}
-											selected={activeCategoryId === category.id}
-											onPress={() => setSelectedCategoryId(category.id)}
-										/>
-									))}
-								</ScrollView>
+								{categoryHeader}
 								<Text className="font-sans-semibold text-text text-title">
 									Cuidar de você também é parte do ensino.
 								</Text>
@@ -148,9 +166,10 @@ export default function WellbeingScreen() {
 											categoryNameById.get(visibleFeaturedModule.category) ??
 											null
 										}
-										videoDurationLabel={featuredVideoDurationLabel(
-											visibleFeaturedModule,
-										)}
+										videoUrl={
+											firstMediaOfKind(visibleFeaturedModule, "VIDEO")?.file ??
+											null
+										}
 										imageUrl={coverImageOf(visibleFeaturedModule)?.file ?? null}
 										onPress={() => openModule(visibleFeaturedModule)}
 									/>

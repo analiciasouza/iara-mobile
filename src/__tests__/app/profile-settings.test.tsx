@@ -28,16 +28,13 @@ const APP_DIRECTORY = "./src/app";
 const SETTINGS_URL = "/profile/settings";
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 const SIGN_OUT_CONFIRMATION_TITLE = "Deseja sair da sua conta?";
-const UNAVAILABLE_TITLE = "Em breve";
-const UNAVAILABLE_MESSAGE = "Esta função ainda não está disponível.";
 const SIGN_OUT_FAILED_MESSAGE =
 	"Não foi possível sair da conta neste aparelho. Tente novamente.";
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openSettings() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: SETTINGS_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: SETTINGS_URL,
+	});
 	await screen.findByRole("header", { name: "Informações" });
 	return { router };
 }
@@ -94,8 +91,12 @@ describe("settings screen", () => {
 			expect(
 				screen.getAllByRole("header", { name: "Configurações" }),
 			).toHaveLength(2);
-			expect(button("Alterar Senha")).toBeOnTheScreen();
-			expect(button("Alterar Meus Dados")).toBeOnTheScreen();
+			expect(
+				screen.getByRole("link", { name: "Alterar Senha" }),
+			).toBeOnTheScreen();
+			expect(
+				screen.getByRole("link", { name: "Alterar Meus Dados" }),
+			).toBeOnTheScreen();
 			expect(
 				screen.getByRole("link", { name: "Sobre o Aplicativo" }),
 			).toBeOnTheScreen();
@@ -134,42 +135,46 @@ describe("settings screen", () => {
 		});
 	});
 
-	describe.each(["Alterar Senha", "Alterar Meus Dados"])("%s", (rowLabel) => {
-		it("only warns that the feature is not available yet, without calling the network", async () => {
-			await openSettings();
-			const requestsBefore = (globalThis.fetch as jest.Mock).mock.calls.length;
+	describe.each([
+		["Alterar Senha", "/profile/change-password"],
+		["Alterar Meus Dados", "/profile/edit-details"],
+	])("%s", (rowLabel, pathname) => {
+		it("opens its own screen", async () => {
+			const { router } = await openSettings();
 
-			await fireEvent.press(button(rowLabel));
+			await fireEvent.press(screen.getByRole("link", { name: rowLabel }));
 
+			expect(router.getPathname()).toBe(pathname);
 			expect(
-				screen.getByRole("header", { name: UNAVAILABLE_TITLE }),
+				await screen.findByRole("header", { name: rowLabel }),
 			).toBeOnTheScreen();
-			expect(screen.getByText(UNAVAILABLE_MESSAGE)).toBeOnTheScreen();
-			expect((globalThis.fetch as jest.Mock).mock.calls).toHaveLength(
-				requestsBefore,
+		});
+	});
+
+	describe("success notice", () => {
+		it("says nothing when opened without a notice", async () => {
+			await openSettings();
+
+			expect(screen.queryByRole("alert")).toBeNull();
+		});
+
+		it("shows the notice that came back from a change", async () => {
+			await renderRouter(APP_DIRECTORY, {
+				initialUrl: `${SETTINGS_URL}?notice=password-changed`,
+			});
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				"Senha alterada.",
 			);
 		});
 
-		it("closes the warning with the back gesture of the system", async () => {
-			await openSettings();
+		it("ignores a notice it does not know", async () => {
+			await renderRouter(APP_DIRECTORY, {
+				initialUrl: `${SETTINGS_URL}?notice=unknown`,
+			});
+			await screen.findByRole("header", { name: "Informações" });
 
-			await fireEvent.press(button(rowLabel));
-			await fireEvent(modalAround(button("Entendi")), "requestClose");
-
-			expect(
-				screen.queryByRole("header", { name: UNAVAILABLE_TITLE }),
-			).toBeNull();
-		});
-
-		it("closes the warning from Entendi", async () => {
-			await openSettings();
-
-			await fireEvent.press(button(rowLabel));
-			await fireEvent.press(button("Entendi"));
-
-			expect(
-				screen.queryByRole("header", { name: UNAVAILABLE_TITLE }),
-			).toBeNull();
+			expect(screen.queryByRole("alert")).toBeNull();
 		});
 	});
 

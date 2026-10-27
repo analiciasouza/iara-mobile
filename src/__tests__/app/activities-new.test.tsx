@@ -13,10 +13,12 @@ import { queryKeys } from "@/api/query-keys";
 import type { Activity } from "@/api/schedule";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
+import { lessonOptionsWindow } from "@/lib/lesson-options";
 import { queryClient } from "@/lib/query-client";
 import {
 	ACTIVITIES_PATH,
 	activitiesPagePath,
+	activityPath,
 	PARENTS_MEETING,
 	READING,
 	serveActivities,
@@ -32,10 +34,13 @@ import {
 	freezeDateAt,
 	HISTORY,
 	instantAt,
+	LESSONS_PATH,
+	lessonPath,
 	lessonsPage,
 	lessonsPagePath,
 	localDay,
 	PHILOSOPHY,
+	requestedLessonWindows,
 	serveLessons,
 } from "@/test-support/lesson-fixtures";
 import { pickInNativePicker } from "@/test-support/native-picker";
@@ -43,6 +48,7 @@ import { pickInNativePicker } from "@/test-support/native-picker";
 const APP_DIRECTORY = "./src/app";
 const ACTIVITIES_URL = "/lesson-plans/activities";
 const NEW_ACTIVITY_URL = "/lesson-plans/activities/new";
+const CREATED_ACTIVITY_URL = `${ACTIVITIES_URL}/aa000000-0000-4000-8000-000000000009`;
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
 const TEACHER = {
 	id: "0b0f3c1e-5a0c-4a53-9e7a-2f2f2a9f6d11",
@@ -64,6 +70,18 @@ const NETWORK_MESSAGE =
 const HISTORY_OPTION = "História – 2º Médio A • Sala 3, 14/09/2026, 10:00";
 
 const TOMORROW = 1;
+// O formulário abre sem data: as opções de aula ficam em torno de hoje.
+const AROUND_TODAY = lessonOptionsWindow(localDay());
+// Dia longe de hoje, com uma janela que não alcança as aulas de hoje.
+const FAR_DAY = 200;
+const FAR_LESSON = {
+	...PHILOSOPHY,
+	id: "ee000000-0000-4000-8000-0000000000c1",
+	subject: "Geografia",
+	starts_at: instantAt(FAR_DAY, 8, 0),
+	ends_at: instantAt(FAR_DAY, 8, 50),
+};
+const FAR_LESSON_OPTION = "Geografia – 3º Médio B • Sala 14, 02/04/2027, 08:00";
 const CREATED_ACTIVITY: Activity = {
 	...PARENTS_MEETING,
 	id: "aa000000-0000-4000-8000-000000000009",
@@ -73,11 +91,10 @@ const CREATED_ACTIVITY: Activity = {
 	starts_at: instantAt(TOMORROW, 15, 0),
 };
 
-// Devolvido dentro de um objeto: uma função `async` que devolvesse o próprio `router`, que é
-// uma promise, entregaria o resultado dela, sem `getPathname`.
 async function openNewActivity() {
-	const router = renderRouter(APP_DIRECTORY, { initialUrl: NEW_ACTIVITY_URL });
-	await router;
+	const router = await renderRouter(APP_DIRECTORY, {
+		initialUrl: NEW_ACTIVITY_URL,
+	});
 	await screen.findByRole("header", { name: HEADER_TITLE });
 	return { router };
 }
@@ -86,6 +103,12 @@ async function openLoadedForm() {
 	const opened = await openNewActivity();
 	await screen.findByRole("button", { name: SUBMIT_LABEL });
 	return opened;
+}
+
+function lessonOptionLabels() {
+	return screen
+		.queryAllByRole("radio", { name: /Médio/ })
+		.map((lesson) => String(lesson.props.accessibilityLabel));
 }
 
 function button(name: string) {
@@ -124,12 +147,12 @@ describe("new activity screen", () => {
 		return api.requestsTo("POST", ACTIVITIES_PATH);
 	}
 
-	// O backend de mentira cria a atividade e passa a devolvê-la na lista. Como o de verdade, a
-	// resposta repete o corpo enviado, sem `id`.
+	// O backend de mentira cria a atividade, devolve a atividade inteira, com `id`, e passa a
+	// devolvê-la na lista.
 	function acceptPost() {
-		api.on("POST", ACTIVITIES_PATH, ({ body }) => {
+		api.on("POST", ACTIVITIES_PATH, () => {
 			serveActivities(api, [READING, CREATED_ACTIVITY]);
-			return { status: 201, body };
+			return { status: 201, body: CREATED_ACTIVITY };
 		});
 	}
 
@@ -170,7 +193,8 @@ describe("new activity screen", () => {
 			expect(screen.getByLabelText(DESCRIPTION_LABEL)).toHaveDisplayValue("");
 		});
 
-		it("offers every lesson of the list, without a date window", async () => {
+		it("offers the lessons from 30 days before to 60 days after today while no date is chosen", async () => {
+			serveLessons(api, [PHILOSOPHY, HISTORY, FAR_LESSON]);
 			await openLoadedForm();
 
 			await fireEvent.press(
@@ -185,7 +209,63 @@ describe("new activity screen", () => {
 				"Filosofia – 3º Médio B • Sala 14, 14/09/2026, 07:30",
 				HISTORY_OPTION,
 			]);
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(1);
+			expect(requestedLessonWindows(api)).toEqual([AROUND_TODAY]);
+		});
+
+		it("follows the chosen date with the lessons around it, keeping what was typed", async () => {
+			serveLessons(api, [PHILOSOPHY, HISTORY, FAR_LESSON]);
+			await openLoadedForm();
+			await fireEvent.changeText(
+				screen.getByLabelText(TITLE_LABEL),
+				CREATED_ACTIVITY.title,
+			);
+
+			await pick(DATE_LABEL, localDay(FAR_DAY));
+			await waitFor(() =>
+				expect(requestedLessonWindows(api)).toEqual([
+					AROUND_TODAY,
+					lessonOptionsWindow(localDay(FAR_DAY)),
+				]),
+			);
+			await fireEvent.press(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			);
+
+			await waitFor(() =>
+				expect(lessonOptionLabels()).toEqual([FAR_LESSON_OPTION]),
+			);
+			expect(screen.getByLabelText(TITLE_LABEL)).toHaveDisplayValue(
+				CREATED_ACTIVITY.title,
+			);
+		});
+
+		it("keeps the chosen lesson marked when the new date leaves it out of the window", async () => {
+			serveLessons(api, [PHILOSOPHY, HISTORY, FAR_LESSON]);
+			await openLoadedForm();
+			await fireEvent.press(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			);
+			await fireEvent.press(
+				await screen.findByRole("radio", { name: HISTORY_OPTION }),
+			);
+
+			await pick(DATE_LABEL, localDay(FAR_DAY));
+			await waitFor(() => expect(requestedLessonWindows(api)).toHaveLength(2));
+
+			expect(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			).toHaveAccessibilityValue({ text: HISTORY_OPTION });
+			await fireEvent.press(
+				screen.getByRole("combobox", { name: LESSON_LABEL }),
+			);
+			await waitFor(() =>
+				expect(lessonOptionLabels()).toEqual([
+					HISTORY_OPTION,
+					FAR_LESSON_OPTION,
+				]),
+			);
+			// A aula escolhida veio da janela anterior, que ficou em cache.
+			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(0);
 		});
 
 		it("keeps the Planos de Aula tab selected", async () => {
@@ -202,7 +282,7 @@ describe("new activity screen", () => {
 	describe("lessons of the list", () => {
 		it("announces the loading until the lessons arrive", async () => {
 			const lessonsGate = deferred<FakeApiResponse>();
-			api.on("GET", lessonsPagePath(), () => lessonsGate.promise);
+			api.on("GET", lessonsPagePath(AROUND_TODAY), () => lessonsGate.promise);
 			await openNewActivity();
 
 			expect(
@@ -220,7 +300,7 @@ describe("new activity screen", () => {
 		});
 
 		it("shows the backend message and the form when the retry works", async () => {
-			api.on("GET", lessonsPagePath(), () =>
+			api.onAnyQuery("GET", LESSONS_PATH, () =>
 				errorResponse(403, "FORBIDDEN", "Você não tem acesso às aulas."),
 			);
 			await openNewActivity();
@@ -285,18 +365,25 @@ describe("new activity screen", () => {
 			expect(postRequests()[0].body).toMatchObject({ lesson_id: HISTORY.id });
 		});
 
-		it("goes back to Minhas Atividades, with the new activity on it", async () => {
+		it("goes back from the created activity to Minhas Atividades, with the new activity on it", async () => {
 			acceptPost();
-			const router = renderRouter(APP_DIRECTORY, {
+			const router = await renderRouter(APP_DIRECTORY, {
 				initialUrl: ACTIVITIES_URL,
 			});
-			await router;
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Nova atividade" }),
 			);
 			await screen.findByRole("button", { name: SUBMIT_LABEL });
 
 			await sendActivity();
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
+
+			// O formulário saiu da pilha: voltar da atividade criada leva direto à lista.
+			await fireEvent.press(
+				await screen.findByRole("button", { name: "Voltar" }),
+			);
 
 			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
 			expect(
@@ -307,13 +394,22 @@ describe("new activity screen", () => {
 			expect(api.requestsTo("GET", activitiesPagePath())).toHaveLength(2);
 		});
 
-		it("goes to Minhas Atividades when the screen was opened straight from a link", async () => {
+		it("opens the created activity, from the answer of the API, without asking for it again", async () => {
 			acceptPost();
 			const { router } = await openLoadedForm();
 
 			await sendActivity();
 
-			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
+			expect(
+				await screen.findByRole("header", { name: CREATED_ACTIVITY.title }),
+			).toBeOnTheScreen();
+			expect(screen.getByText(CREATED_ACTIVITY.description)).toBeOnTheScreen();
+			expect(
+				api.requestsTo("GET", activityPath(CREATED_ACTIVITY.id)),
+			).toHaveLength(0);
 		});
 
 		it("shows progress on the button and does not send twice", async () => {
@@ -328,9 +424,13 @@ describe("new activity screen", () => {
 			expect(postRequests()).toHaveLength(1);
 			expect(router.getPathname()).toBe(NEW_ACTIVITY_URL);
 
-			await act(async () => postGate.resolve({ status: 201, body: {} }));
+			await act(async () =>
+				postGate.resolve({ status: 201, body: CREATED_ACTIVITY }),
+			);
 
-			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
 		});
 	});
 
@@ -378,7 +478,9 @@ describe("new activity screen", () => {
 			acceptPost();
 			await fireEvent.press(button(SUBMIT_LABEL));
 
-			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
 			expect(postRequests()).toHaveLength(2);
 		});
 
@@ -395,18 +497,22 @@ describe("new activity screen", () => {
 
 	describe("offline", () => {
 		it("opens the form with the cached lessons and the notice that it may be outdated", async () => {
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
+				HISTORY,
+			]);
 			onlineManager.setOnline(false);
 			await openLoadedForm();
 
 			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
-			expect(api.requestsTo("GET", lessonsPagePath())).toHaveLength(0);
+			expect(requestedLessonWindows(api)).toEqual([]);
 		});
 	});
 
 	describe("offline submit", () => {
 		it("disables Salvar without connection, keeping the fields editable and what was typed", async () => {
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
+				HISTORY,
+			]);
 			onlineManager.setOnline(false);
 			const { router } = await openLoadedForm();
 
@@ -424,7 +530,9 @@ describe("new activity screen", () => {
 		});
 
 		it("sends what was typed offline once the connection is back", async () => {
-			queryClient.setQueryData(queryKeys.lessonsList, [HISTORY]);
+			queryClient.setQueryData(queryKeys.lessonsInWindow(AROUND_TODAY), [
+				HISTORY,
+			]);
 			onlineManager.setOnline(false);
 			const { router } = await openLoadedForm();
 			await fillActivity();
@@ -433,17 +541,18 @@ describe("new activity screen", () => {
 			await act(async () => onlineManager.setOnline(true));
 			await fireEvent.press(button(SUBMIT_LABEL));
 
-			await waitFor(() => expect(router.getPathname()).toBe(ACTIVITIES_URL));
+			await waitFor(() =>
+				expect(router.getPathname()).toBe(CREATED_ACTIVITY_URL),
+			);
 			expect(postRequests()).toHaveLength(1);
 		});
 	});
 
 	describe("navigation", () => {
 		it("goes back to Minhas Atividades from the back arrow, without creating anything", async () => {
-			const router = renderRouter(APP_DIRECTORY, {
+			const router = await renderRouter(APP_DIRECTORY, {
 				initialUrl: ACTIVITIES_URL,
 			});
-			await router;
 			await fireEvent.press(
 				await screen.findByRole("button", { name: "Nova atividade" }),
 			);

@@ -1,6 +1,10 @@
 import { HISTORY, PHILOSOPHY } from "@/test-support/lesson-fixtures";
 
-import { activityLessonText, activityTypeLabel } from "./activity-lesson";
+import {
+	activityLessonText,
+	activityTypeLabel,
+	linkedLessonIds,
+} from "./activity-lesson";
 
 describe("activityTypeLabel", () => {
 	it("is Com aula when a lesson is linked", () => {
@@ -27,5 +31,23 @@ describe("activityLessonText", () => {
 		expect(activityLessonText(HISTORY.id, [PHILOSOPHY])).toBe(
 			"Aula indisponível",
 		);
+	});
+});
+
+describe("linkedLessonIds", () => {
+	it("lists each linked lesson once, in order, leaving the standalone activities out", () => {
+		expect(
+			linkedLessonIds([
+				{ lesson: HISTORY.id },
+				{ lesson: null },
+				{ lesson: PHILOSOPHY.id },
+				{ lesson: HISTORY.id },
+			]),
+		).toEqual([HISTORY.id, PHILOSOPHY.id]);
+	});
+
+	it("is empty without linked lessons", () => {
+		expect(linkedLessonIds([])).toEqual([]);
+		expect(linkedLessonIds([{ lesson: null }])).toEqual([]);
 	});
 });

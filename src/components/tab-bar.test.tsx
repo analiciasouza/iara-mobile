@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { StyleSheet, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { TabBar } from "./tab-bar";
+import { TAB_ROUTE_NAMES, TabBar } from "./tab-bar";
 
 const TAB_LABELS = [
 	"Início",
@@ -26,10 +26,18 @@ function TabsLayout() {
 		<SafeAreaProvider initialMetrics={DEVICE_METRICS}>
 			<Tabs
 				screenOptions={{ headerShown: false }}
-				tabBar={({ state, navigation }) => (
-					<TabBar state={state} navigation={navigation} />
+				tabBar={({ state, emitter, navigateToTab }) => (
+					<TabBar
+						state={state}
+						emitter={emitter}
+						navigateToTab={navigateToTab}
+					/>
 				)}
-			/>
+			>
+				{TAB_ROUTE_NAMES.map((name) => (
+					<Tabs.Screen key={name} name={name} />
+				))}
+			</Tabs>
 		</SafeAreaProvider>
 	);
 }
@@ -118,8 +126,7 @@ describe("TabBar", () => {
 	});
 
 	it("opens the screen of the pressed tab and moves the selected state to it", async () => {
-		const router = renderRouter(FIVE_TAB_ROUTES);
-		await router;
+		const router = await renderRouter(FIVE_TAB_ROUTES);
 
 		await fireEvent.press(screen.getByRole("tab", { name: "Bem-Estar" }));
 
@@ -130,12 +137,11 @@ describe("TabBar", () => {
 
 	it("tells the open screen when its own tab is pressed again, and stays on it", async () => {
 		const onTabPress = jest.fn();
-		const router = renderRouter({
+		const router = await renderRouter({
 			...FIVE_TAB_ROUTES,
 			"(home)/_layout": homeStackListeningToTabPress(onTabPress),
 			"(home)/index": screenNamed("Início"),
 		});
-		await router;
 
 		await fireEvent.press(screen.getByRole("tab", { name: "Início" }));
 
@@ -147,13 +153,12 @@ describe("TabBar", () => {
 	it("does not leave the screen when the pressed tab cancels the press", async () => {
 		// A tela só registra o ouvinte depois de montada: por isso o teste abre o Perfil
 		// antes e volta ao Início.
-		const router = renderRouter({
+		const router = await renderRouter({
 			...FIVE_TAB_ROUTES,
 			profile: screenListeningToTabPress("Perfil", (tabPress) =>
 				tabPress.preventDefault(),
 			),
 		});
-		await router;
 		await fireEvent.press(screen.getByRole("tab", { name: "Perfil" }));
 		await fireEvent.press(screen.getByRole("tab", { name: "Início" }));
 

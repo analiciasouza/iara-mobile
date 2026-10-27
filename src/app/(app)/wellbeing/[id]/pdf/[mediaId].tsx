@@ -16,7 +16,6 @@ import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { findMediaOfKind } from "@/lib/wellbeing-media";
-import { mockedPdfDetails } from "@/mocks/wellbeing-media";
 
 const SCREEN_TITLE = "Bem-Estar";
 const PDF_NOT_FOUND_MESSAGE =
@@ -73,7 +72,8 @@ export default function WellbeingPdfScreen() {
 							<PdfPreviewCard
 								// A legenda é opcional no backend: sem ela, o material leva o título do módulo.
 								name={pdf.caption || module.title}
-								{...mockedPdfDetails(pdf)}
+								pageCount={pdf.page_count}
+								sizeBytes={pdf.size_bytes}
 							/>
 							{alertMessage ? <FormAlert message={alertMessage} /> : null}
 							<Button
