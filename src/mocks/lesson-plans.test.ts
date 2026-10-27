@@ -5,17 +5,9 @@ import {
 	VARGAS_ERA,
 } from "@/test-support/lesson-plan-fixtures";
 
-import { mockedClassOptions, mockedSubjectFilters } from "./lesson-plans";
+import { mockedSubjectFilters } from "./lesson-plans";
 
 describe("lesson plans mock", () => {
-	it("offers example classes for Selecione a turma", () => {
-		expect(mockedClassOptions()).toEqual([
-			"1º ano Ensino Médio",
-			"2º ano Ensino Médio",
-			"3º ano Ensino Médio",
-		]);
-	});
-
 	describe("subject filters", () => {
 		it("counts the loaded plans of each subject, in order of appearance", () => {
 			expect(

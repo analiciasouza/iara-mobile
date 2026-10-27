@@ -51,9 +51,9 @@ const SUBMIT_LABEL = "Gerar Plano de Aula";
 const CREATED_TITLE = "Seu plano de aula está sendo criado nesse momento!";
 const CREATED_MESSAGE =
 	"Nossa IA está preparando seu plano de aula. Você poderá acompanhar o progresso e acessá-lo assim que estiver pronto em Planos de aula.";
-const CLASS_OPTION = "2º ano Ensino Médio";
 const ANSWERS = {
 	subject: "Biologia",
+	grade: "2º ano Ensino Médio",
 	title: "A Célula Viva e suas Organelas",
 	topic: "Organelas celulares",
 };
@@ -62,7 +62,6 @@ const LESSON_PLANS_PATH = "/lesson-plans/";
 const CREATED_PLAN: LessonPlan = {
 	...BRAZIL_EMPIRE,
 	...ANSWERS,
-	grade: CLASS_OPTION,
 	id: "dd000000-0000-4000-8000-0000000000aa",
 };
 
@@ -89,17 +88,12 @@ function modalAround(element: HostElement) {
 	throw new Error("The element is not inside a modal");
 }
 
-async function chooseClass(className: string) {
-	await fireEvent.press(screen.getByRole("combobox", { name: CLASS_LABEL }));
-	await fireEvent.press(await screen.findByRole("radio", { name: className }));
-}
-
 async function answerEverything() {
 	await fireEvent.changeText(
 		screen.getByLabelText(SUBJECT_LABEL),
 		ANSWERS.subject,
 	);
-	await chooseClass(CLASS_OPTION);
+	await fireEvent.changeText(screen.getByLabelText(CLASS_LABEL), ANSWERS.grade);
 	await fireEvent.changeText(screen.getByLabelText(TITLE_LABEL), ANSWERS.title);
 	await fireEvent.changeText(screen.getByLabelText(TOPIC_LABEL), ANSWERS.topic);
 }
@@ -173,16 +167,19 @@ describe("create lesson plan screen", () => {
 			expect(screen.getByText(`Olá! ${INVITATION}`)).toBeOnTheScreen();
 		});
 
-		it("has one answer card for each question, with the pencil, and the class list", async () => {
+		it("has one answer card for each question, with the pencil", async () => {
 			await openConversation();
 
-			for (const label of [SUBJECT_LABEL, TITLE_LABEL, TOPIC_LABEL]) {
+			for (const label of [
+				SUBJECT_LABEL,
+				CLASS_LABEL,
+				TITLE_LABEL,
+				TOPIC_LABEL,
+			]) {
 				expect(screen.getByLabelText(label)).toBeOnTheScreen();
 				expect(button(`Editar: ${label}`)).toBeOnTheScreen();
 			}
-			expect(
-				screen.getByRole("combobox", { name: CLASS_LABEL }),
-			).toHaveAccessibilityValue({ text: "Selecione a turma" });
+			expect(screen.queryByRole("combobox")).toBeNull();
 			expect(button(SUBMIT_LABEL)).toBeEnabled();
 		});
 
@@ -192,14 +189,18 @@ describe("create lesson plan screen", () => {
 			expect(screen.queryByLabelText(/duração|observaç/i)).toBeNull();
 		});
 
-		it("offers the example classes and shows the chosen one", async () => {
+		it("takes the class and year as free text, up to the limit of the API", async () => {
 			await openConversation();
 
-			await chooseClass(CLASS_OPTION);
+			await fireEvent.changeText(
+				screen.getByLabelText(CLASS_LABEL),
+				"Turma B • 7º ano",
+			);
 
-			expect(
-				screen.getByRole("combobox", { name: CLASS_LABEL }),
-			).toHaveAccessibilityValue({ text: CLASS_OPTION });
+			expect(screen.getByLabelText(CLASS_LABEL)).toHaveDisplayValue(
+				"Turma B • 7º ano",
+			);
+			expect(screen.getByLabelText(CLASS_LABEL)).toHaveProp("maxLength", 50);
 		});
 	});
 
@@ -210,7 +211,7 @@ describe("create lesson plan screen", () => {
 			await fireEvent.press(button(SUBMIT_LABEL));
 
 			expect(await screen.findByText("Informe a disciplina")).toBeOnTheScreen();
-			expect(screen.getByText("Escolha uma turma na lista")).toBeOnTheScreen();
+			expect(screen.getByText("Informe a turma e o ano")).toBeOnTheScreen();
 			expect(screen.getByText("Informe o título da aula")).toBeOnTheScreen();
 			expect(
 				screen.getByText(
@@ -236,6 +237,23 @@ describe("create lesson plan screen", () => {
 				await screen.findByText("Informe o título da aula"),
 			).toBeOnTheScreen();
 			expect(screen.queryByText("Informe a disciplina")).toBeNull();
+			expect(createRequests()).toHaveLength(0);
+		});
+
+		it("does not accept a class and year made only of spaces", async () => {
+			await openConversation();
+			await answerEverything();
+			await fireEvent.changeText(screen.getByLabelText(CLASS_LABEL), "  ");
+
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			expect(
+				await screen.findByText("Informe a turma e o ano"),
+			).toBeOnTheScreen();
+			expect(screen.getByLabelText(CLASS_LABEL)).toHaveProp(
+				"accessibilityHint",
+				"Informe a turma e o ano",
+			);
 			expect(createRequests()).toHaveLength(0);
 		});
 	});
@@ -312,15 +330,16 @@ describe("create lesson plan screen", () => {
 				screen.getByLabelText(SUBJECT_LABEL),
 				`  ${ANSWERS.subject} `,
 			);
+			await fireEvent.changeText(
+				screen.getByLabelText(CLASS_LABEL),
+				` ${ANSWERS.grade}  `,
+			);
 
 			await fireEvent.press(button(SUBMIT_LABEL));
 			await screen.findByRole("header", { name: CREATED_TITLE });
 
 			expect(createRequests()).toHaveLength(1);
-			expect(createRequests()[0].body).toEqual({
-				...ANSWERS,
-				grade: CLASS_OPTION,
-			});
+			expect(createRequests()[0].body).toEqual(ANSWERS);
 		});
 
 		it("updates the list of plans under the conversation with the new plan", async () => {
@@ -366,7 +385,7 @@ describe("create lesson plan screen", () => {
 				await screen.findByRole("header", { name: ANSWERS.title }),
 			).toBeOnTheScreen();
 			expect(
-				screen.getByText(`${ANSWERS.subject} • ${CLASS_OPTION}`),
+				screen.getByText(`${ANSWERS.subject} • ${ANSWERS.grade}`),
 			).toBeOnTheScreen();
 			expect(screen.getByText("Em Andamento 40%")).toBeOnTheScreen();
 
@@ -411,6 +430,39 @@ describe("create lesson plan screen", () => {
 			expect(screen.queryByRole("header", { name: CREATED_TITLE })).toBeNull();
 			expect(button(SUBMIT_LABEL)).toBeEnabled();
 			expect(router.getPathname()).toBe("/lesson-plans/new");
+		});
+
+		it("shows a VALIDATION error of the class and year on its field", async () => {
+			failCreationWith(
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					grade: [
+						"Certifique-se de que este campo não tenha mais de 50 caracteres.",
+					],
+				}),
+			);
+			await openConversation();
+
+			await sendAnswers();
+
+			expect(
+				await screen.findByText(
+					"Certifique-se de que este campo não tenha mais de 50 caracteres.",
+				),
+			).toBeOnTheScreen();
+			expect(screen.getByLabelText(CLASS_LABEL)).toHaveProp(
+				"accessibilityHint",
+				"Certifique-se de que este campo não tenha mais de 50 caracteres.",
+			);
+			expect(screen.getByLabelText(CLASS_LABEL)).toHaveDisplayValue(
+				ANSWERS.grade,
+			);
+			// O único alerta é o do campo: o erro de `grade` não vai para o alerta do formulário.
+			const alerts = screen.getAllByRole("alert");
+			expect(alerts).toHaveLength(1);
+			expect(alerts[0]).toHaveTextContent(
+				"Certifique-se de que este campo não tenha mais de 50 caracteres.",
+			);
+			expect(screen.queryByText("Dados inválidos.")).toBeNull();
 		});
 
 		it("shows on the form a VALIDATION error of a field the screen does not have", async () => {

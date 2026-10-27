@@ -101,13 +101,12 @@ Modais (plano sendo criado, cancelar aula, excluir atividade, lembrete ativado) 
 | Pergunta no design | Campo da API |
 |---|---|
 | Disciplina | `subject` |
-| Turma e ano ("Selecione a turma") | `grade` — texto livre; ⚠️ a origem das opções da lista não existe na API |
+| Turma & ano | `grade` — texto livre, até 50 caracteres, digitado num `AnswerCard`, sem lista (`TODO.md` 1.3) |
 | Título da aula | `title` |
 | Conceito / objeto de conhecimento | `topic` ⚠️ |
 
 - `POST /lesson-plans/` → `202`. Seguir a skill `lesson-plan-polling`.
 - `duration_minutes` e `notes` são opcionais no `POST` (`LessonPlanCreate` só exige `title`, `subject`, `grade` e `topic`), e o design não os pergunta. O app envia só os quatro campos da conversa, e o backend aplica o padrão (50 e `""`) (`TODO.md` 1.3). A resposta `202` traz o `LessonPlan` inteiro, gravado no cache do detalhe.
-- Opções de "Selecione a turma": mock, três turmas fixas (`mockedClassOptions`, `TODO.md` 1.3 e 5.30).
 - Modal "Seu plano de aula está sendo criado nesse momento!" / "Ok, Entendi.": o botão abre o detalhe do plano (`lesson-plans/[id]`), que ocupa o lugar da conversa na pilha, por decisão da usuária em 11 de outubro de 2026 (`TODO.md` 2.7).
 
 **Detalhe do plano** ⚠️ — tela **não desenhada** (`TODO.md` 2.6). Cabeçalho "Planos de Aula", título do plano, "disciplina • turma" e chip de status; fora de `COMPLETED`, o bloco de situação da geração (`LessonPlanGenerationStatus`), provisório.

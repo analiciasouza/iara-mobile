@@ -15,16 +15,14 @@ import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { FormAlert } from "@/components/ui/form-alert";
 import { OfflineNotice } from "@/components/ui/offline-notice";
-import { SelectField } from "@/components/ui/select-field";
 import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { formApiErrors } from "@/lib/form-api-errors";
-import { mockedClassOptions } from "@/mocks/lesson-plans";
 
 // O `zod` só confere o preenchimento, para dar retorno rápido: a regra é do backend.
 const answersSchema = z.object({
 	subject: z.string().trim().min(1, "Informe a disciplina"),
-	grade: z.string().min(1, "Escolha uma turma na lista"),
+	grade: z.string().trim().min(1, "Informe a turma e o ano"),
 	title: z.string().trim().min(1, "Informe o título da aula"),
 	topic: z
 		.string()
@@ -35,6 +33,9 @@ const answersSchema = z.object({
 type AnswersForm = z.infer<typeof answersSchema>;
 
 const ANSWER_FIELDS = ["subject", "grade", "title", "topic"] as const;
+
+// Mesmo limite de `grade` no schema da API (`maxLength`); quem valida continua sendo o backend.
+const GRADE_MAX_LENGTH = 50;
 
 const SCREEN_TITLE = "Criar Plano com IARA";
 const GREETING_INVITATION =
@@ -126,15 +127,12 @@ export default function NewLessonPlanScreen() {
 						control={control}
 						name="grade"
 						render={({ field, fieldState }) => (
-							<SelectField
+							<AnswerCard
 								label="Turma & ano"
-								placeholder="Selecione a turma"
-								options={mockedClassOptions().map((className) => ({
-									label: className,
-									value: className,
-								}))}
-								value={field.value || null}
-								onChange={field.onChange}
+								value={field.value}
+								onChangeText={field.onChange}
+								onBlur={field.onBlur}
+								maxLength={GRADE_MAX_LENGTH}
 								error={fieldState.error?.message}
 							/>
 						)}
