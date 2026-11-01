@@ -12,7 +12,7 @@ import {
 	useLessonPlanPolling,
 } from "@/hooks/use-lesson-plan-polling";
 
-import { apiRequest } from "./client";
+import { ApiError, apiRequest } from "./client";
 import { fetchAllPages } from "./pagination";
 import { queryKeys } from "./query-keys";
 import type { components, operations } from "./types.gen";
@@ -22,6 +22,10 @@ export type LessonPlanStatus = components["schemas"]["StatusEnum"];
 export type LessonPlanPage = components["schemas"]["PaginatedLessonPlanList"];
 export type PlanContent = components["schemas"]["PlanContent"];
 export type PlanStep = components["schemas"]["PlanStep"];
+export type LessonPlanFeedback = components["schemas"]["LessonPlanFeedback"];
+export type LessonPlanRating = components["schemas"]["RatingEnum"];
+export type LessonPlanFeedbackAnswers =
+	components["schemas"]["LessonPlanFeedbackInput"];
 
 // As quatro respostas da conversa. `duration_minutes` e `notes` também são aceitos no `POST`, mas
 // são opcionais, o design não os pergunta e o backend aplica o padrão (50 e "").
@@ -88,6 +92,35 @@ export function retryLessonPlan(id: string): Promise<LessonPlan> {
 	});
 }
 
+/**
+ * Grava a avaliação do plano, substituindo a anterior. A resposta traz só a avaliação, não o plano.
+ * Comentário vazio sai do corpo: o contrato define que, sem `comment`, o anterior é apagado.
+ */
+export function saveLessonPlanFeedback({
+	id,
+	rating,
+	comment,
+}: LessonPlanFeedbackAnswers & { id: string }): Promise<LessonPlanFeedback> {
+	return apiRequest("put", "/lesson-plans/{id}/feedback/", {
+		pathParams: { id },
+		body: comment ? { rating, comment } : { rating },
+	});
+}
+
+/** Pede uma nova versão do plano: como na criação, o `202` traz o plano novo, em `PENDING`. */
+export function refineLessonPlan({
+	id,
+	instructions,
+}: {
+	id: string;
+	instructions: string;
+}): Promise<LessonPlan> {
+	return apiRequest("post", "/lesson-plans/{id}/refine/", {
+		pathParams: { id },
+		body: { instructions },
+	});
+}
+
 export async function deleteLessonPlan(id: string): Promise<void> {
 	await apiRequest("delete", "/lesson-plans/{id}/", { pathParams: { id } });
 }
@@ -138,6 +171,25 @@ function invalidateDailySummaries(queryClient: QueryClient): void {
 	void queryClient.invalidateQueries({ queryKey: queryKeys.dailySummaries });
 }
 
+// `VALIDATION` em `status` quer dizer que o plano não está mais em "Concluído" no backend: o cache
+// que mostrou o formulário está velho, e o plano é buscado de novo.
+function reloadPlanRefusedByStatus(
+	queryClient: QueryClient,
+	error: Error,
+	id: string,
+): void {
+	if (
+		error instanceof ApiError &&
+		error.code === "VALIDATION" &&
+		"status" in error.details
+	) {
+		void queryClient.invalidateQueries({
+			queryKey: queryKeys.lessonPlan(id),
+			exact: true,
+		});
+	}
+}
+
 /** Envio de "Gerar Plano de Aula". O `POST` nunca é repetido sozinho (limite diário). */
 export function useCreateLessonPlan() {
 	const queryClient = useQueryClient();
@@ -170,6 +222,43 @@ export function useRetryLessonPlan() {
 			queryClient.setQueryData(queryKeys.lessonPlan(plan.id), plan);
 			invalidateLessonPlanLists(queryClient);
 		},
+	});
+}
+
+/** Envio da avaliação do plano concluído ("Bom" ou "Ruim", com o comentário opcional). */
+export function useSaveLessonPlanFeedback() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: saveLessonPlanFeedback,
+		onSuccess: async (feedback, { id }) => {
+			const planKey = queryKeys.lessonPlan(id);
+			// Uma busca do detalhe ainda a caminho partiu de antes da gravação: se chegasse depois,
+			// traria a avaliação antiga de volta.
+			await queryClient.cancelQueries({ queryKey: planKey, exact: true });
+			queryClient.setQueryData<LessonPlan>(planKey, (plan) =>
+				plan ? { ...plan, feedback } : plan,
+			);
+			invalidateLessonPlanLists(queryClient);
+		},
+		onError: (error, { id }) =>
+			reloadPlanRefusedByStatus(queryClient, error, id),
+	});
+}
+
+/** Pedido de refinamento. Como a criação, conta no limite diário e nunca é repetido sozinho. */
+export function useRefineLessonPlan() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: refineLessonPlan,
+		onSuccess: (plan) => {
+			queryClient.setQueryData(queryKeys.lessonPlan(plan.id), plan);
+			invalidateLessonPlanLists(queryClient);
+			invalidateDailySummaries(queryClient);
+		},
+		onError: (error, { id }) =>
+			reloadPlanRefusedByStatus(queryClient, error, id),
 	});
 }
 

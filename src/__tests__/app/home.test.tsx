@@ -34,6 +34,7 @@ import {
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
+	COLD_WAR_REFINED,
 	ETHICS,
 	lessonPlansPage,
 	lessonPlansPagePath,
@@ -442,6 +443,18 @@ describe("home screen", () => {
 				`${COLD_WAR.title}, ${COLD_WAR.subject} • ${COLD_WAR.grade}`,
 				`${ETHICS.title}, ${ETHICS.subject} • ${ETHICS.grade}`,
 			]);
+		});
+
+		it("tells a refined version apart from the original of the same title", async () => {
+			serveLessonPlans(api, [COLD_WAR_REFINED, COLD_WAR]);
+			await openHome();
+
+			expect(
+				await screen.findByRole("link", {
+					name: `${COLD_WAR.title}, ${COLD_WAR.subject} • ${COLD_WAR.grade}, Versão refinada`,
+				}),
+			).toBeOnTheScreen();
+			expect(screen.getAllByText("Versão refinada")).toHaveLength(1);
 		});
 
 		it("opens the plan that was pressed", async () => {

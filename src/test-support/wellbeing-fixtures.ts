@@ -81,6 +81,8 @@ export const BREATHE: WellbeingModule = {
 	title: "Respire",
 	summary: "Uma técnica simples de respiração.",
 	body: "A respiração consciente é uma ferramenta poderosa para acalmar a mente.",
+	link_url: "",
+	link_title: "",
 	is_published: true,
 	position: 1,
 	media: [COVER_IMAGE, VIDEO, PDF, EXTRA_IMAGE],

@@ -18,6 +18,8 @@ type LessonPlanGenerationStatusProps = {
 	isRetrying: boolean;
 	// A nova tentativa grava no servidor: sem conexão, o botão fica desabilitado.
 	isRetryDisabled?: boolean;
+	// `false` no plano que nenhuma nova tentativa resolve: sem o botão, fica só a mensagem.
+	canRetry?: boolean;
 };
 
 export const GENERATING_MESSAGE = "A IARA está preparando seu plano de aula.";
@@ -28,6 +30,8 @@ const TAKING_TOO_LONG_DETAIL =
 	"Seu plano continua sendo preparado. Toque em Atualizar para conferir se ele já ficou pronto.";
 export const FAILED_FALLBACK_MESSAGE =
 	"Não foi possível gerar seu plano de aula. Tente novamente.";
+export const FAILED_WITHOUT_RETRY_FALLBACK_MESSAGE =
+	"Não foi possível gerar esta versão do plano de aula.";
 
 const BLOCK_CLASS = "gap-three rounded-card bg-surface-form p-three";
 const MESSAGE_CLASS = "font-sans-medium text-label text-text";
@@ -37,7 +41,7 @@ const DETAIL_CLASS = "font-sans text-input text-text";
 // visual provisório, e os textos de apoio são do app.
 /**
  * Situação de um plano que ainda não está pronto: em geração, demorando além do esperado (com
- * recarga manual) ou com falha (com nova tentativa). Nenhum estado fica sem saída.
+ * recarga manual) ou com falha (com nova tentativa, quando ela pode resolver).
  */
 export function LessonPlanGenerationStatus({
 	status,
@@ -48,9 +52,13 @@ export function LessonPlanGenerationStatus({
 	onRetry,
 	isRetrying,
 	isRetryDisabled = false,
+	canRetry = true,
 }: LessonPlanGenerationStatusProps) {
 	const hasFailed = status === "FAILED";
-	const failureMessage = errorMessage || FAILED_FALLBACK_MESSAGE;
+	const fallbackMessage = canRetry
+		? FAILED_FALLBACK_MESSAGE
+		: FAILED_WITHOUT_RETRY_FALLBACK_MESSAGE;
+	const failureMessage = errorMessage || fallbackMessage;
 	const waitingMessage = isTakingTooLong
 		? TAKING_TOO_LONG_MESSAGE
 		: GENERATING_MESSAGE;
@@ -69,12 +77,14 @@ export function LessonPlanGenerationStatus({
 				>
 					{message}
 				</Text>
-				<Button
-					label="Tentar novamente"
-					loading={isRetrying}
-					disabled={isRetryDisabled}
-					onPress={onRetry}
-				/>
+				{canRetry ? (
+					<Button
+						label="Tentar novamente"
+						loading={isRetrying}
+						disabled={isRetryDisabled}
+						onPress={onRetry}
+					/>
+				) : null}
 			</View>
 		);
 	}

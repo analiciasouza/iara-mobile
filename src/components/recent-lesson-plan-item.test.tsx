@@ -27,6 +27,19 @@ describe("RecentLessonPlanItem", () => {
 		);
 	});
 
+	it("marks a refined version in text and in the name of the link", async () => {
+		await render(
+			<RecentLessonPlanItem {...PLAN} isRefined onPress={jest.fn()} />,
+		);
+
+		expect(screen.getByText("Versão refinada")).toBeOnTheScreen();
+		expect(
+			screen.getByRole("link", {
+				name: "Geopolítica da Guerra Fria, Sociologia • 1º ano Ensino Médio, Versão refinada",
+			}),
+		).toBeOnTheScreen();
+	});
+
 	it("opens the plan when pressed", async () => {
 		const onPress = jest.fn();
 		await render(<RecentLessonPlanItem {...PLAN} onPress={onPress} />);

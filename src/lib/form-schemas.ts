@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { meetsEveryPasswordRule } from "./password-rules";
 
+// Limite do comentário da avaliação e do pedido de refinamento, os dois textos livres do plano.
+export const LESSON_PLAN_TEXT_MAX_LENGTH = 1000;
+
 /**
  * Campo de data ou de hora obrigatório: começa vazio (`null`) e só passa preenchido, já com o
  * tipo `Date` na saída do schema.

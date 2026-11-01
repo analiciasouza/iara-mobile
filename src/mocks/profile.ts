@@ -4,9 +4,20 @@
 // aqui chama a rede.
 import type { LessonPlan } from "@/api/lesson-plans";
 import { compareInstants } from "@/lib/dates";
+import {
+	isRefinedLessonPlan,
+	REFINED_VERSION_LABEL,
+} from "@/lib/lesson-plan-refinement";
 
 // Tipo de cada item do Histórico. Hoje todo item é um plano de aula; o tipo virá do endpoint.
 export const MOCKED_HISTORY_ITEM_TYPE = "Plano de aula";
+
+/** Tipo mostrado no item: a versão refinada tem o mesmo título do plano de origem. */
+export function mockedHistoryItemType(plan: LessonPlan): string {
+	return isRefinedLessonPlan(plan)
+		? `${MOCKED_HISTORY_ITEM_TYPE} • ${REFINED_VERSION_LABEL}`
+		: MOCKED_HISTORY_ITEM_TYPE;
+}
 
 const COMBINING_MARKS = /[\u0300-\u036f]/g;
 

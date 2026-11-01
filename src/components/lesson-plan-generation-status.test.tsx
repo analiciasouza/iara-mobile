@@ -3,6 +3,7 @@ import { AccessibilityInfo, Platform } from "react-native";
 
 import {
 	FAILED_FALLBACK_MESSAGE,
+	FAILED_WITHOUT_RETRY_FALLBACK_MESSAGE,
 	GENERATING_MESSAGE,
 	LessonPlanGenerationStatus,
 	TAKING_TOO_LONG_MESSAGE,
@@ -179,6 +180,30 @@ describe("LessonPlanGenerationStatus", () => {
 
 			expect(button).toBeDisabled();
 			expect(onRetry).not.toHaveBeenCalled();
+		});
+
+		it("shows only the error of the plan when no new attempt can fix it", async () => {
+			await renderStatus({
+				status: "FAILED",
+				errorMessage: ERROR_MESSAGE,
+				canRetry: false,
+			});
+
+			expect(screen.getByRole("alert")).toHaveTextContent(ERROR_MESSAGE);
+			expect(screen.queryByRole("button")).toBeNull();
+		});
+
+		it("does not ask to try again when no new attempt can fix it and the plan has no error message", async () => {
+			await renderStatus({
+				status: "FAILED",
+				errorMessage: "",
+				canRetry: false,
+			});
+
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				FAILED_WITHOUT_RETRY_FALLBACK_MESSAGE,
+			);
+			expect(screen.queryByText(/Tente novamente/)).toBeNull();
 		});
 
 		it("is a failure even if the wait had already been given up", async () => {

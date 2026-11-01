@@ -5,7 +5,9 @@ import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
 	ETHICS,
+	lessonPlanFeedbackPath,
 	lessonPlanPath,
+	lessonPlanRefinePath,
 	lessonPlansPage,
 	lessonPlansPagePath,
 	serveLessonPlans,
@@ -23,6 +25,12 @@ describe("lesson plan fixtures", () => {
 		expect(lessonPlansPagePath()).toBe("/lesson-plans/?page=1");
 		expect(lessonPlansPagePath(3)).toBe("/lesson-plans/?page=3");
 		expect(lessonPlanPath(COLD_WAR.id)).toBe(`/lesson-plans/${COLD_WAR.id}/`);
+		expect(lessonPlanFeedbackPath(COLD_WAR.id)).toBe(
+			`/lesson-plans/${COLD_WAR.id}/feedback/`,
+		);
+		expect(lessonPlanRefinePath(COLD_WAR.id)).toBe(
+			`/lesson-plans/${COLD_WAR.id}/refine/`,
+		);
 	});
 
 	it("has one plan for each status of the API", () => {

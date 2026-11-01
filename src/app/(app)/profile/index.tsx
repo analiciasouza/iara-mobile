@@ -24,10 +24,7 @@ import { useIsOnline } from "@/hooks/use-is-online";
 import { useLessonPlanDeletion } from "@/hooks/use-lesson-plan-deletion";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { nameInitials } from "@/lib/person-name";
-import {
-	MOCKED_HISTORY_ITEM_TYPE,
-	mockedProfileHistory,
-} from "@/mocks/profile";
+import { mockedHistoryItemType, mockedProfileHistory } from "@/mocks/profile";
 
 const HISTORY_LIST_TEST_ID = "profile-history";
 
@@ -166,7 +163,7 @@ export default function ProfileScreen() {
 						renderItem={({ item: plan }) => (
 							<HistoryItem
 								title={plan.title}
-								typeLabel={MOCKED_HISTORY_ITEM_TYPE}
+								typeLabel={mockedHistoryItemType(plan)}
 								createdAt={plan.created_at}
 								onViewPress={() =>
 									router.push({

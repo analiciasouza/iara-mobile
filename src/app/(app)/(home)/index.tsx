@@ -27,6 +27,7 @@ import {
 import { useRemindersPrompt } from "@/hooks/use-reminders-prompt";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { localToday, toUtcWindow } from "@/lib/dates";
+import { isRefinedLessonPlan } from "@/lib/lesson-plan-refinement";
 import { firstName, nameInitials } from "@/lib/person-name";
 import { coverImageOf } from "@/lib/wellbeing-media";
 
@@ -187,6 +188,7 @@ export default function HomeScreen() {
 										title={plan.title}
 										subject={plan.subject}
 										grade={plan.grade}
+										isRefined={isRefinedLessonPlan(plan)}
 										onPress={() =>
 											router.push({
 												pathname: "/lesson-plans/[id]",

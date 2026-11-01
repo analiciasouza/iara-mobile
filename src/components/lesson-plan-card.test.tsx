@@ -41,6 +41,21 @@ describe("LessonPlanCard", () => {
 		expect(screen.getByText("Erro ao Processar")).toBeOnTheScreen();
 	});
 
+	it("marks a refined version in text, also in the name of its menu", async () => {
+		await renderCard({ isRefined: true });
+
+		expect(screen.getByText("Versão refinada")).toBeOnTheScreen();
+		expect(
+			screen.getByRole("button", { name: `${MENU_LABEL}, Versão refinada` }),
+		).toBeOnTheScreen();
+	});
+
+	it("shows no mark on an original plan", async () => {
+		await renderCard();
+
+		expect(screen.queryByText("Versão refinada")).toBeNull();
+	});
+
 	it("does not show a number of files, left out of the MVP", async () => {
 		await renderCard();
 

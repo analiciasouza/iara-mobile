@@ -1,6 +1,10 @@
 // Apoio de teste: nenhum arquivo do app importa este módulo, e ele não entra no bundle.
 // Planos de aula no formato do schema e um atalho para o backend de mentira respondê-los.
-import type { LessonPlan, LessonPlanPage } from "@/api/lesson-plans";
+import type {
+	LessonPlan,
+	LessonPlanFeedback,
+	LessonPlanPage,
+} from "@/api/lesson-plans";
 
 import type { FakeApi } from "./fake-api";
 
@@ -15,6 +19,8 @@ export const COLD_WAR: LessonPlan = {
 	topic: "Bipolaridade e corrida armamentista",
 	duration_minutes: 50,
 	notes: "",
+	refined_from: null,
+	refinement_instructions: "",
 	status: "COMPLETED",
 	content: {
 		objectives: ["Compreender a bipolaridade do pós-guerra"],
@@ -34,6 +40,7 @@ export const COLD_WAR: LessonPlan = {
 	input_tokens: 1200,
 	output_tokens: 2400,
 	estimated_cost: "0.0100",
+	feedback: null,
 	generated_at: TIMESTAMP,
 	created_at: TIMESTAMP,
 	updated_at: TIMESTAMP,
@@ -73,12 +80,46 @@ export const BRAZIL_EMPIRE: LessonPlan = {
 	generated_at: null,
 };
 
+// Versão refinada de `COLD_WAR`: mesmo título, com o pedido preenchido.
+export const COLD_WAR_REFINED: LessonPlan = {
+	...COLD_WAR,
+	id: "dd000000-0000-4000-8000-000000000005",
+	refined_from: COLD_WAR.id,
+	refinement_instructions: "Inclua uma atividade em grupo.",
+};
+
+// Versão cuja origem foi apagada antes da geração: o backend a marca como falha sem conserto.
+export const ORPHAN_REFINEMENT: LessonPlan = {
+	...COLD_WAR_REFINED,
+	id: "dd000000-0000-4000-8000-000000000006",
+	refined_from: null,
+	status: "FAILED",
+	content: null,
+	error_message: "O plano original foi excluído antes da geração.",
+	generated_at: null,
+};
+
+export const POSITIVE_FEEDBACK: LessonPlanFeedback = {
+	rating: "POSITIVE",
+	comment: "Os alunos gostaram.",
+	created_at: TIMESTAMP,
+	updated_at: TIMESTAMP,
+};
+
 export function lessonPlansPagePath(page = 1): string {
 	return `/lesson-plans/?page=${page}`;
 }
 
 export function lessonPlanPath(planId: string): string {
 	return `/lesson-plans/${planId}/`;
+}
+
+export function lessonPlanFeedbackPath(planId: string): string {
+	return `${lessonPlanPath(planId)}feedback/`;
+}
+
+export function lessonPlanRefinePath(planId: string): string {
+	return `${lessonPlanPath(planId)}refine/`;
 }
 
 type PageOptions = {

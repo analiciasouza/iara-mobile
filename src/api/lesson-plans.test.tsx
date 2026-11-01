@@ -22,10 +22,14 @@ import {
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
+	COLD_WAR_REFINED,
 	ETHICS,
+	lessonPlanFeedbackPath,
 	lessonPlanPath,
+	lessonPlanRefinePath,
 	lessonPlansPage,
 	lessonPlansPagePath,
+	POSITIVE_FEEDBACK,
 	serveLessonPlans,
 	VARGAS_ERA,
 } from "@/test-support/lesson-plan-fixtures";
@@ -40,13 +44,17 @@ import {
 	type LessonPlan,
 	type LessonPlanAnswers,
 	type LessonPlanPage,
+	refineLessonPlan,
 	retryLessonPlan,
+	saveLessonPlanFeedback,
 	useAllLessonPlans,
 	useCreateLessonPlan,
 	useDeleteLessonPlan,
 	useLessonPlan,
 	useLessonPlans,
+	useRefineLessonPlan,
 	useRetryLessonPlan,
+	useSaveLessonPlanFeedback,
 } from "./lesson-plans";
 import { queryKeys } from "./query-keys";
 
@@ -683,6 +691,332 @@ describe("lesson plans api", () => {
 			expect(
 				queryClient.getQueryData(queryKeys.lessonPlan(VARGAS_ERA.id)),
 			).toEqual(VARGAS_ERA);
+		});
+	});
+
+	describe("saveLessonPlanFeedback", () => {
+		it("sends the rating and the comment by PUT and returns the rating", async () => {
+			api.on("PUT", lessonPlanFeedbackPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: POSITIVE_FEEDBACK,
+			}));
+
+			await expect(
+				saveLessonPlanFeedback({
+					id: COLD_WAR.id,
+					rating: "POSITIVE",
+					comment: POSITIVE_FEEDBACK.comment,
+				}),
+			).resolves.toEqual(POSITIVE_FEEDBACK);
+			expect(
+				api.requestsTo("PUT", lessonPlanFeedbackPath(COLD_WAR.id))[0].body,
+			).toEqual({ rating: "POSITIVE", comment: POSITIVE_FEEDBACK.comment });
+		});
+
+		it("leaves an empty comment out of the body", async () => {
+			api.on("PUT", lessonPlanFeedbackPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: { ...POSITIVE_FEEDBACK, comment: "" },
+			}));
+
+			await saveLessonPlanFeedback({
+				id: COLD_WAR.id,
+				rating: "NEGATIVE",
+				comment: "",
+			});
+
+			expect(
+				api.requestsTo("PUT", lessonPlanFeedbackPath(COLD_WAR.id))[0].body,
+			).toEqual({ rating: "NEGATIVE" });
+		});
+	});
+
+	describe("refineLessonPlan", () => {
+		it("sends only the instructions and returns the new plan", async () => {
+			api.on("POST", lessonPlanRefinePath(COLD_WAR.id), () => ({
+				status: 202,
+				body: COLD_WAR_REFINED,
+			}));
+
+			await expect(
+				refineLessonPlan({ id: COLD_WAR.id, instructions: "Mais prática." }),
+			).resolves.toEqual(COLD_WAR_REFINED);
+			expect(
+				api.requestsTo("POST", lessonPlanRefinePath(COLD_WAR.id))[0].body,
+			).toEqual({ instructions: "Mais prática." });
+		});
+	});
+
+	describe("useSaveLessonPlanFeedback", () => {
+		const ANSWERS_OF_THE_FORM = {
+			id: COLD_WAR.id,
+			rating: "POSITIVE",
+			comment: POSITIVE_FEEDBACK.comment,
+		} as const;
+
+		function cachedPlan() {
+			return queryClient.getQueryData<LessonPlan>(
+				queryKeys.lessonPlan(COLD_WAR.id),
+			);
+		}
+
+		function serveSavedFeedback() {
+			api.on("PUT", lessonPlanFeedbackPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: POSITIVE_FEEDBACK,
+			}));
+		}
+
+		function useSaveUnderTest() {
+			const save = useSaveLessonPlanFeedback();
+			return {
+				isSuccess: save.isSuccess,
+				error: save.error,
+				mutate: save.mutate,
+			};
+		}
+
+		it("merges the answer into the cached plan, without asking for the plan again", async () => {
+			serveSavedFeedback();
+			queryClient.setQueryData(queryKeys.lessonPlan(COLD_WAR.id), COLD_WAR);
+			const { result } = await renderHook(useSaveUnderTest, {
+				wrapper: providerOf(queryClient),
+			});
+
+			await act(async () => {
+				result.current.mutate(ANSWERS_OF_THE_FORM);
+			});
+
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			expect(cachedPlan()).toEqual({
+				...COLD_WAR,
+				feedback: POSITIVE_FEEDBACK,
+			});
+			expect(api.requestsTo("GET", lessonPlanPath(COLD_WAR.id))).toHaveLength(
+				0,
+			);
+		});
+
+		it("adds nothing to the cache when the plan is not there", async () => {
+			serveSavedFeedback();
+			const { result } = await renderHook(useSaveUnderTest, {
+				wrapper: providerOf(queryClient),
+			});
+
+			await act(async () => {
+				result.current.mutate(ANSWERS_OF_THE_FORM);
+			});
+
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			expect(cachedPlan()).toBeUndefined();
+		});
+
+		it("updates the lists, which carry the rating of each plan", async () => {
+			serveLessonPlans(api, [COLD_WAR]);
+			serveSavedFeedback();
+			const { result } = await renderHook(
+				() => ({ list: useListUnderTest(), save: useSaveUnderTest() }),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+			await act(async () => {
+				result.current.save.mutate(ANSWERS_OF_THE_FORM);
+			});
+
+			await waitFor(() => expect(listRequests()).toHaveLength(2));
+		});
+
+		it("does not let a search that left before the save bring the old rating back", async () => {
+			const staleSearch = deferred<FakeApiResponse>();
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => staleSearch.promise);
+			serveSavedFeedback();
+			queryClient.setQueryData(queryKeys.lessonPlan(COLD_WAR.id), COLD_WAR);
+			const { result } = await renderHook(useSaveUnderTest, {
+				wrapper: providerOf(queryClient),
+			});
+			void queryClient
+				.fetchQuery({
+					queryKey: queryKeys.lessonPlan(COLD_WAR.id),
+					queryFn: () => fetchLessonPlan(COLD_WAR.id),
+				})
+				.catch(() => undefined);
+			await waitFor(() =>
+				expect(api.requestsTo("GET", lessonPlanPath(COLD_WAR.id))).toHaveLength(
+					1,
+				),
+			);
+
+			await act(async () => {
+				result.current.mutate(ANSWERS_OF_THE_FORM);
+			});
+			await waitFor(() => expect(result.current.isSuccess).toBe(true));
+			await act(async () =>
+				staleSearch.resolve({ status: 200, body: COLD_WAR }),
+			);
+
+			expect(cachedPlan()?.feedback).toEqual(POSITIVE_FEEDBACK);
+		});
+
+		it("asks for the plan again when the API refuses it for its status", async () => {
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: BRAZIL_EMPIRE,
+			}));
+			api.on("PUT", lessonPlanFeedbackPath(COLD_WAR.id), () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					status: ["O plano precisa estar concluído."],
+				}),
+			);
+			const { result } = await renderHook(
+				() => ({
+					plan: useLessonPlan(COLD_WAR.id).data,
+					save: useSaveUnderTest(),
+				}),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => expect(result.current.plan).toEqual(BRAZIL_EMPIRE));
+
+			await act(async () => {
+				result.current.save.mutate(ANSWERS_OF_THE_FORM);
+			});
+
+			await waitFor(() =>
+				expect(api.requestsTo("GET", lessonPlanPath(COLD_WAR.id))).toHaveLength(
+					2,
+				),
+			);
+		});
+
+		it("does not ask for the plan again on any other error", async () => {
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: COLD_WAR,
+			}));
+			api.on("PUT", lessonPlanFeedbackPath(COLD_WAR.id), () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					comment: ["Comentário inválido."],
+				}),
+			);
+			const { result } = await renderHook(
+				() => ({
+					plan: useLessonPlan(COLD_WAR.id).data,
+					save: useSaveUnderTest(),
+				}),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => expect(result.current.plan).toEqual(COLD_WAR));
+
+			await act(async () => {
+				result.current.save.mutate(ANSWERS_OF_THE_FORM);
+			});
+
+			await waitFor(() =>
+				expect(result.current.save.error).toMatchObject({ code: "VALIDATION" }),
+			);
+			expect(api.requestsTo("GET", lessonPlanPath(COLD_WAR.id))).toHaveLength(
+				1,
+			);
+		});
+	});
+
+	describe("useRefineLessonPlan", () => {
+		function serveRefinement() {
+			api.on("POST", lessonPlanRefinePath(COLD_WAR.id), () => ({
+				status: 202,
+				body: COLD_WAR_REFINED,
+			}));
+		}
+
+		it("caches the new plan, keeps the original and updates the lists and the summary", async () => {
+			serveLessonPlans(api, [COLD_WAR]);
+			serveRefinement();
+			queryClient.setQueryData(queryKeys.lessonPlan(COLD_WAR.id), COLD_WAR);
+			queryClient.setQueryData(
+				queryKeys.dailySummary(TODAY_WINDOW),
+				TODAY_SUMMARY,
+			);
+			const { result } = await renderHook(
+				() => ({ list: useListUnderTest(), refine: useRefineLessonPlan() }),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+			await act(async () => {
+				result.current.refine.mutate({
+					id: COLD_WAR.id,
+					instructions: "Mais prática.",
+				});
+			});
+
+			await waitFor(() => expect(result.current.refine.isSuccess).toBe(true));
+			expect(
+				queryClient.getQueryData(queryKeys.lessonPlan(COLD_WAR_REFINED.id)),
+			).toEqual(COLD_WAR_REFINED);
+			expect(
+				queryClient.getQueryData(queryKeys.lessonPlan(COLD_WAR.id)),
+			).toEqual(COLD_WAR);
+			await waitFor(() => expect(listRequests()).toHaveLength(2));
+			expect(
+				queryClient.getQueryState(queryKeys.dailySummary(TODAY_WINDOW))
+					?.isInvalidated,
+			).toBe(true);
+		});
+
+		it("asks for the original again when the API refuses it for its status", async () => {
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: COLD_WAR,
+			}));
+			api.on("POST", lessonPlanRefinePath(COLD_WAR.id), () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					status: ["O plano precisa estar concluído."],
+				}),
+			);
+			const { result } = await renderHook(
+				() => ({
+					plan: useLessonPlan(COLD_WAR.id).data,
+					refine: useRefineLessonPlan(),
+				}),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => expect(result.current.plan).toEqual(COLD_WAR));
+
+			await act(async () => {
+				result.current.refine.mutate({
+					id: COLD_WAR.id,
+					instructions: "Mais prática.",
+				});
+			});
+
+			await waitFor(() =>
+				expect(api.requestsTo("GET", lessonPlanPath(COLD_WAR.id))).toHaveLength(
+					2,
+				),
+			);
+		});
+
+		it("exposes the daily limit error, without sending again", async () => {
+			api.on("POST", lessonPlanRefinePath(COLD_WAR.id), () =>
+				errorResponse(429, "RATE_LIMITED", "Limite atingido."),
+			);
+			const { result } = await renderHook(() => useRefineLessonPlan(), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await act(async () => {
+				result.current.mutate({
+					id: COLD_WAR.id,
+					instructions: "Mais prática.",
+				});
+			});
+
+			await waitFor(() =>
+				expect(result.current.error).toMatchObject({ code: "RATE_LIMITED" }),
+			);
+			expect(
+				api.requestsTo("POST", lessonPlanRefinePath(COLD_WAR.id)),
+			).toHaveLength(1);
 		});
 	});
 

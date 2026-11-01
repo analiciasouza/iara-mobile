@@ -36,9 +36,14 @@ import {
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
+	COLD_WAR_REFINED,
+	lessonPlanFeedbackPath,
 	lessonPlanPath,
+	lessonPlanRefinePath,
 	lessonPlansPage,
 	lessonPlansPagePath,
+	ORPHAN_REFINEMENT,
+	POSITIVE_FEEDBACK,
 	serveLessonPlans,
 	VARGAS_ERA,
 } from "@/test-support/lesson-plan-fixtures";
@@ -51,6 +56,18 @@ const RETRY_FAILED_MESSAGE = "Não foi possível tentar de novo agora.";
 const UNKNOWN_ID = "dd000000-0000-4000-8000-00000000ffff";
 const LISTED_PLANS = [COLD_WAR, VARGAS_ERA, BRAZIL_EMPIRE];
 const SAMPLE_NOTICE = /Conteúdo de exemplo/;
+const SAVE_FEEDBACK_LABEL = "Salvar avaliação";
+const REFINE_LABEL = "Pedir refinamento";
+const INSTRUCTIONS_LABEL = "O que você quer mudar?, obrigatório";
+const INSTRUCTIONS = "Inclua uma atividade em grupo.";
+const STATUS_REFUSED_MESSAGE = "O plano precisa estar concluído.";
+const DAILY_LIMIT_MESSAGE = "Você atingiu o limite de gerações de hoje.";
+const PENDING_REFINEMENT: LessonPlan = {
+	...COLD_WAR_REFINED,
+	status: "PENDING",
+	content: null,
+	generated_at: null,
+};
 const RETRIED_PLAN: LessonPlan = {
 	...VARGAS_ERA,
 	status: "PENDING",
@@ -406,6 +423,265 @@ describe("lesson plan detail screen", () => {
 			await advanceTime(0);
 
 			expect(screen.getByText(OFFLINE_MESSAGE)).toBeOnTheScreen();
+			expect(button("Tentar novamente")).toBeEnabled();
+		});
+	});
+
+	describe("rating of a completed plan", () => {
+		function serveFeedback(feedback = POSITIVE_FEEDBACK) {
+			api.on("PUT", lessonPlanFeedbackPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: feedback,
+			}));
+		}
+
+		function feedbackRequests() {
+			return api.requestsTo("PUT", lessonPlanFeedbackPath(COLD_WAR.id));
+		}
+
+		async function press(name: string) {
+			await fireEvent.press(button(name));
+			await advanceTime(0);
+			await advanceTime(0);
+		}
+
+		it("shows the rating and the comment the plan already has", async () => {
+			const ratedPlan = { ...COLD_WAR, feedback: POSITIVE_FEEDBACK };
+			servePlan(ratedPlan);
+			await openLoadedPlan(ratedPlan);
+
+			expect(screen.getByText("Avaliação atual: Bom")).toBeOnTheScreen();
+			expect(
+				screen.getByRole("radio", { name: "Bom", checked: true }),
+			).toBeOnTheScreen();
+			expect(screen.getByLabelText("Comentário, opcional")).toHaveProp(
+				"value",
+				POSITIVE_FEEDBACK.comment,
+			);
+		});
+
+		it("saves the rating and shows it as current, without asking for the plan again", async () => {
+			serveFeedback();
+			await openLoadedPlan(COLD_WAR);
+
+			await fireEvent.press(screen.getByRole("radio", { name: "Bom" }));
+			await press(SAVE_FEEDBACK_LABEL);
+
+			expect(feedbackRequests()[0].body).toEqual({ rating: "POSITIVE" });
+			expect(screen.getByText("Avaliação salva.")).toBeOnTheScreen();
+			expect(screen.getByText("Avaliação atual: Bom")).toBeOnTheScreen();
+			expect(detailRequests(COLD_WAR)).toHaveLength(1);
+		});
+
+		it("sends the comment again when only the rating changes", async () => {
+			const ratedPlan = { ...COLD_WAR, feedback: POSITIVE_FEEDBACK };
+			servePlan(ratedPlan);
+			serveFeedback({ ...POSITIVE_FEEDBACK, rating: "NEGATIVE" });
+			await openLoadedPlan(ratedPlan);
+
+			await fireEvent.press(screen.getByRole("radio", { name: "Ruim" }));
+			await press(SAVE_FEEDBACK_LABEL);
+
+			expect(feedbackRequests()[0].body).toEqual({
+				rating: "NEGATIVE",
+				comment: POSITIVE_FEEDBACK.comment,
+			});
+			expect(screen.getByText("Avaliação atual: Ruim")).toBeOnTheScreen();
+		});
+
+		it("explains in the form when the plan is no longer completed, and reloads it", async () => {
+			api.on("PUT", lessonPlanFeedbackPath(COLD_WAR.id), () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					status: [STATUS_REFUSED_MESSAGE],
+				}),
+			);
+			await openLoadedPlan(COLD_WAR);
+
+			await fireEvent.press(screen.getByRole("radio", { name: "Bom" }));
+			await press(SAVE_FEEDBACK_LABEL);
+
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				STATUS_REFUSED_MESSAGE,
+			);
+			expect(detailRequests(COLD_WAR)).toHaveLength(2);
+		});
+
+		it("disables saving without connection for a cached plan", async () => {
+			queryClient.setQueryData(queryKeys.lessonPlan(COLD_WAR.id), COLD_WAR);
+			onlineManager.setOnline(false);
+			await openPlan(COLD_WAR.id);
+
+			expect(button(SAVE_FEEDBACK_LABEL)).toBeDisabled();
+			expect(button(REFINE_LABEL)).toBeDisabled();
+		});
+
+		it("does not break on a plan from an old cache, without the new fields", async () => {
+			const {
+				feedback: _feedback,
+				refined_from: _refinedFrom,
+				refinement_instructions: _instructions,
+				...oldPlan
+			} = COLD_WAR;
+			queryClient.setQueryData(queryKeys.lessonPlan(COLD_WAR.id), oldPlan);
+			onlineManager.setOnline(false);
+			await openPlan(COLD_WAR.id);
+
+			expect(
+				screen.getByRole("radio", { name: "Bom", checked: false }),
+			).toBeOnTheScreen();
+			expect(screen.queryByText("Versão refinada")).toBeNull();
+		});
+
+		it.each([
+			["in generation", BRAZIL_EMPIRE],
+			["failed", VARGAS_ERA],
+		])("is not offered for a plan %s", async (_status, plan) => {
+			await openLoadedPlan(plan);
+
+			expect(screen.queryByRole("radio")).toBeNull();
+			expect(
+				screen.queryByRole("button", { name: SAVE_FEEDBACK_LABEL }),
+			).toBeNull();
+			expect(screen.queryByRole("button", { name: REFINE_LABEL })).toBeNull();
+		});
+
+		it("is not offered for a completed plan without content", async () => {
+			const withoutContent = { ...COLD_WAR, content: null };
+			servePlan(withoutContent);
+			await openLoadedPlan(withoutContent);
+
+			expect(screen.queryByRole("radio")).toBeNull();
+			expect(screen.queryByRole("button", { name: REFINE_LABEL })).toBeNull();
+		});
+	});
+
+	describe("refinement", () => {
+		function refineRequests() {
+			return api.requestsTo("POST", lessonPlanRefinePath(COLD_WAR.id));
+		}
+
+		async function requestRefinement() {
+			await fireEvent.changeText(
+				screen.getByLabelText(INSTRUCTIONS_LABEL),
+				INSTRUCTIONS,
+			);
+			await fireEvent.press(button(REFINE_LABEL));
+			await advanceTime(0);
+			await advanceTime(0);
+		}
+
+		function serveRefinement() {
+			servePlan(PENDING_REFINEMENT);
+			api.on("POST", lessonPlanRefinePath(COLD_WAR.id), () => ({
+				status: 202,
+				body: PENDING_REFINEMENT,
+			}));
+		}
+
+		it("opens the new plan, follows it to the content, and shows the request", async () => {
+			serveRefinement();
+			const { router } = await openLoadedPlan(COLD_WAR);
+
+			await requestRefinement();
+
+			expect(refineRequests()[0].body).toEqual({ instructions: INSTRUCTIONS });
+			expect(router.getPathname()).toBe(
+				`/lesson-plans/${PENDING_REFINEMENT.id}`,
+			);
+			expect(screen.getByText(GENERATING_MESSAGE)).toBeOnTheScreen();
+			expect(screen.getByText(INSTRUCTIONS)).toBeOnTheScreen();
+			expect(screen.getByText("Versão refinada")).toBeOnTheScreen();
+
+			servePlan(COLD_WAR_REFINED);
+			await advanceTime(POLLING_INTERVAL_MS);
+
+			expect(screen.getByText("Concluído 100%")).toBeOnTheScreen();
+		});
+
+		it("goes back to the original plan, which stays intact", async () => {
+			serveRefinement();
+			const { router } = await openLoadedPlan(COLD_WAR);
+			await requestRefinement();
+
+			await fireEvent.press(button("Voltar"));
+			await advanceTime(0);
+
+			expect(router.getPathname()).toBe(`/lesson-plans/${COLD_WAR.id}`);
+			expect(
+				queryClient.getQueryData(queryKeys.lessonPlan(COLD_WAR.id)),
+			).toEqual(COLD_WAR);
+			expect(screen.getByLabelText(INSTRUCTIONS_LABEL)).toHaveProp("value", "");
+		});
+
+		it("keeps the text and stays on the plan at the daily limit", async () => {
+			api.on("POST", lessonPlanRefinePath(COLD_WAR.id), () =>
+				errorResponse(429, "RATE_LIMITED", DAILY_LIMIT_MESSAGE),
+			);
+			const { router } = await openLoadedPlan(COLD_WAR);
+
+			await requestRefinement();
+
+			expect(screen.getByRole("alert")).toHaveTextContent(DAILY_LIMIT_MESSAGE);
+			expect(screen.getByLabelText(INSTRUCTIONS_LABEL)).toHaveProp(
+				"value",
+				INSTRUCTIONS,
+			);
+			expect(router.getPathname()).toBe(`/lesson-plans/${COLD_WAR.id}`);
+			expect(refineRequests()).toHaveLength(1);
+		});
+
+		it("explains in the form when the plan is no longer completed, and reloads it", async () => {
+			api.on("POST", lessonPlanRefinePath(COLD_WAR.id), () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					status: [STATUS_REFUSED_MESSAGE],
+				}),
+			);
+			await openLoadedPlan(COLD_WAR);
+
+			await requestRefinement();
+
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				STATUS_REFUSED_MESSAGE,
+			);
+			expect(detailRequests(COLD_WAR)).toHaveLength(2);
+		});
+	});
+
+	describe("refined version", () => {
+		it("shows the request, even when the original no longer exists", async () => {
+			const orphan = { ...COLD_WAR_REFINED, refined_from: null };
+			servePlan(orphan);
+			await openLoadedPlan(orphan);
+
+			expect(screen.getByText("Versão refinada")).toBeOnTheScreen();
+			expect(
+				screen.getByText(COLD_WAR_REFINED.refinement_instructions),
+			).toBeOnTheScreen();
+		});
+
+		it("says nothing about versions on an original plan", async () => {
+			await openLoadedPlan(COLD_WAR);
+
+			expect(screen.queryByText("Versão refinada")).toBeNull();
+		});
+
+		it("offers no new attempt when the original was deleted before the generation", async () => {
+			servePlan(ORPHAN_REFINEMENT);
+			await openLoadedPlan(ORPHAN_REFINEMENT);
+
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				ORPHAN_REFINEMENT.error_message,
+			);
+			expect(
+				screen.queryByRole("button", { name: "Tentar novamente" }),
+			).toBeNull();
+		});
+
+		it("offers a new attempt on a failed version that still has its original", async () => {
+			const failedVersion = { ...ORPHAN_REFINEMENT, refined_from: COLD_WAR.id };
+			servePlan(failedVersion);
+			await openLoadedPlan(failedVersion);
+
 			expect(button("Tentar novamente")).toBeEnabled();
 		});
 	});

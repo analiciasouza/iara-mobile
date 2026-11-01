@@ -28,6 +28,7 @@ import { serveLessons } from "@/test-support/lesson-fixtures";
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
+	COLD_WAR_REFINED,
 	ETHICS,
 	lessonPlanPath,
 	lessonPlansPage,
@@ -253,6 +254,14 @@ describe("lesson plans list screen", () => {
 			expect(screen.getByText("Em Andamento 40%")).toBeOnTheScreen();
 			expect(card(VARGAS_ERA)).toBeOnTheScreen();
 			expect(screen.getByText("Erro ao Processar")).toBeOnTheScreen();
+		});
+
+		it("marks only the refined version among plans of the same title", async () => {
+			serveLessonPlans(api, [COLD_WAR_REFINED, COLD_WAR]);
+			await openLessonPlans();
+
+			expect(await screen.findByText("Versão refinada")).toBeOnTheScreen();
+			expect(screen.getAllByText("Versão refinada")).toHaveLength(1);
 		});
 
 		it("does not show a number of files on the cards, left out of the MVP", async () => {

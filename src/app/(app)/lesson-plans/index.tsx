@@ -26,6 +26,7 @@ import { useLessonPlanDeletion } from "@/hooks/use-lesson-plan-deletion";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { lessonPlanProgressPercent } from "@/lib/lesson-plan-progress";
+import { isRefinedLessonPlan } from "@/lib/lesson-plan-refinement";
 import { mockedSubjectFilters } from "@/mocks/lesson-plans";
 
 const LESSON_PLANS_LIST_TEST_ID = "lesson-plans-list";
@@ -221,6 +222,7 @@ export default function LessonPlansScreen() {
 								grade={plan.grade}
 								status={plan.status}
 								progressPercent={lessonPlanProgressPercent(plan.status)}
+								isRefined={isRefinedLessonPlan(plan)}
 								onMenuPress={() => setMenuPlan(plan)}
 							/>
 						)}

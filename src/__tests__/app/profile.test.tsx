@@ -29,6 +29,7 @@ import {
 import { instantAt } from "@/test-support/lesson-fixtures";
 import {
 	COLD_WAR,
+	COLD_WAR_REFINED,
 	ETHICS,
 	lessonPlanPath,
 	lessonPlansPage,
@@ -209,6 +210,16 @@ describe("profile screen", () => {
 			expect(screen.getAllByText("Plano de aula")).toHaveLength(3);
 			expect(screen.getByText("Data de criação: 14/09/2026")).toBeOnTheScreen();
 			expect(screen.getByText("Data de criação: 01/09/2026")).toBeOnTheScreen();
+		});
+
+		it("tells a refined version apart from the original of the same title", async () => {
+			serveLessonPlans(api, [COLD_WAR_REFINED, COLD_WAR]);
+			await openProfile();
+
+			expect(
+				await screen.findByText("Plano de aula • Versão refinada"),
+			).toBeOnTheScreen();
+			expect(screen.getByText("Plano de aula")).toBeOnTheScreen();
 		});
 
 		it("opens the plan from the eye", async () => {

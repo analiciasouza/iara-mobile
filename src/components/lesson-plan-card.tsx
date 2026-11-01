@@ -3,8 +3,10 @@ import NotebookText from "lucide-react-native/icons/notebook-text";
 import { Text, View } from "react-native";
 
 import type { LessonPlanStatus } from "@/api/lesson-plans";
+import { Chip } from "@/components/ui/chip";
 import { IconButton } from "@/components/ui/icon-button";
 import { Colors, Sizes } from "@/constants/theme";
+import { REFINED_VERSION_LABEL } from "@/lib/lesson-plan-refinement";
 
 import { PlanStatusBadge } from "./plan-status-badge";
 
@@ -15,6 +17,8 @@ type LessonPlanCardProps = {
 	status: LessonPlanStatus;
 	// Não existe na API: é o percentual fixo por status de `src/lib/lesson-plan-progress.ts`.
 	progressPercent: number | null;
+	// O plano e a versão refinada dele têm o mesmo título: é a etiqueta que os separa na lista.
+	isRefined?: boolean;
 	onMenuPress: () => void;
 };
 
@@ -31,6 +35,7 @@ export function LessonPlanCard({
 	grade,
 	status,
 	progressPercent,
+	isRefined = false,
 	onMenuPress,
 }: LessonPlanCardProps) {
 	return (
@@ -57,11 +62,18 @@ export function LessonPlanCard({
 				<IconButton
 					icon={EllipsisVertical}
 					// Todo card tem o mesmo menu: o nome lido diz de qual plano é.
-					accessibilityLabel={`Mais ações: ${title}`}
+					accessibilityLabel={
+						isRefined
+							? `Mais ações: ${title}, ${REFINED_VERSION_LABEL}`
+							: `Mais ações: ${title}`
+					}
 					onPress={onMenuPress}
 				/>
 			</View>
-			<View className="flex-row items-center justify-end border-border border-t pt-two">
+			<View className="flex-row flex-wrap items-center justify-end gap-two border-border border-t pt-two">
+				{isRefined ? (
+					<Chip variant="tag" label={REFINED_VERSION_LABEL} />
+				) : null}
 				<PlanStatusBadge status={status} progressPercent={progressPercent} />
 			</View>
 		</View>
