@@ -1,4 +1,9 @@
-import { ApiError, apiRequest, bindApiAuth } from "./client";
+import {
+	ApiError,
+	apiRequest,
+	bindApiAuth,
+	REQUEST_TIMEOUT_MS,
+} from "./client";
 
 const BASE_URL = "http://192.168.0.10:8000/api/v1";
 const ACCESS_TOKEN = "access-token";
@@ -287,6 +292,63 @@ describe("api client", () => {
 			const error = await captureApiError(apiRequest("get", "/auth/me/"));
 
 			expect(error.code).toBe("NETWORK_UNAVAILABLE");
+		});
+
+		describe("timeout", () => {
+			beforeEach(() => {
+				jest.useFakeTimers();
+			});
+
+			afterEach(() => {
+				jest.useRealTimers();
+			});
+
+			function neverRespondUntilAborted() {
+				fetchMock.mockImplementationOnce(
+					(_input, init) =>
+						new Promise((_resolve, reject) => {
+							init?.signal?.addEventListener("abort", () => {
+								reject(new Error("Aborted"));
+							});
+						}),
+				);
+			}
+
+			function sentSignal() {
+				return fetchMock.mock.calls[0][1]?.signal;
+			}
+
+			it("keeps waiting until the time limit is reached", async () => {
+				neverRespondUntilAborted();
+
+				const pending = captureApiError(apiRequest("get", "/auth/me/"));
+				await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+
+				expect(sentSignal()?.aborted).toBe(false);
+
+				await jest.advanceTimersByTimeAsync(1);
+				await pending;
+			});
+
+			it("rejects with NETWORK_UNAVAILABLE when the server never answers", async () => {
+				neverRespondUntilAborted();
+
+				const pending = captureApiError(apiRequest("get", "/auth/me/"));
+				await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+				const error = await pending;
+
+				expect(sentSignal()?.aborted).toBe(true);
+				expect(error.code).toBe("NETWORK_UNAVAILABLE");
+				expect(error.status).toBeNull();
+			});
+
+			it("clears the time limit once the response arrives", async () => {
+				respondWithJson(200, { id: "user-id" });
+
+				await apiRequest("get", "/auth/me/");
+
+				expect(jest.getTimerCount()).toBe(0);
+			});
 		});
 	});
 

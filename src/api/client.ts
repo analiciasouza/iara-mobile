@@ -224,6 +224,10 @@ type RawResponse = {
 	text: string;
 };
 
+// Sem limite, um servidor inalcançável deixa a tela carregando sem fim. A geração de plano roda
+// no worker e o `POST` responde na hora, então nenhuma chamada precisa de mais tempo que isso.
+export const REQUEST_TIMEOUT_MS = 15_000;
+
 const HTTP_STATUS_UNAUTHORIZED = 401;
 const JSON_MEDIA_TYPE = "application/json";
 const TRAILING_SLASHES = /\/+$/;
@@ -280,12 +284,15 @@ async function send(
 	options: UntypedRequestOptions,
 ): Promise<RawResponse> {
 	const headers = await buildHeaders(options);
+	const abortController = new AbortController();
+	const timeout = setTimeout(() => abortController.abort(), REQUEST_TIMEOUT_MS);
 	try {
 		const response = await fetch(url, {
 			method,
 			headers,
 			body:
 				options.body === undefined ? undefined : JSON.stringify(options.body),
+			signal: abortController.signal,
 		});
 		return {
 			status: response.status,
@@ -293,8 +300,10 @@ async function send(
 			text: await response.text(),
 		};
 	} catch (cause) {
-		// O `fetch` só rejeita quando não há resposta: sem rede, servidor inacessível ou conexão interrompida.
+		// O `fetch` só rejeita quando não há resposta: sem rede, servidor inacessível, conexão interrompida ou tempo esgotado.
 		throw new ApiError({ code: "NETWORK_UNAVAILABLE", request, cause });
+	} finally {
+		clearTimeout(timeout);
 	}
 }
 
