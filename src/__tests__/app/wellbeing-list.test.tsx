@@ -7,6 +7,7 @@ import {
 	renderRouter,
 	screen,
 	waitFor,
+	within,
 } from "expo-router/testing-library";
 
 import { queryKeys } from "@/api/query-keys";
@@ -81,8 +82,10 @@ function filterChip(name: string) {
 	return screen.getByRole("button", { name });
 }
 
-function readMoreLink(title: string) {
-	return screen.queryByRole("link", { name: `Leia Mais: ${title}` });
+function moduleCard(title: string) {
+	return screen.queryByRole("link", {
+		name: new RegExp(`^${title}, .*Leia Mais$`),
+	});
 }
 
 function featuredLink() {
@@ -216,9 +219,9 @@ describe("wellbeing list screen", () => {
 		it("lists the other modules as cards, without repeating the featured one", async () => {
 			await openLoadedWellbeing();
 
-			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
-			expect(readMoreLink("Respire")).toBeNull();
+			expect(moduleCard("Corpo e mente")).toBeOnTheScreen();
+			expect(moduleCard("Durma bem")).toBeOnTheScreen();
+			expect(moduleCard("Respire")).toBeNull();
 			expect(screen.getByText(BODY_AND_MIND.summary)).toBeOnTheScreen();
 			expect(screen.getAllByText("Respire")).toHaveLength(1);
 		});
@@ -246,7 +249,7 @@ describe("wellbeing list screen", () => {
 			});
 			await openLoadedWellbeing();
 
-			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			expect(moduleCard("Corpo e mente")).toBeOnTheScreen();
 			expect(screen.queryByText(INACTIVE_CATEGORY.name)).toBeNull();
 		});
 
@@ -275,7 +278,7 @@ describe("wellbeing list screen", () => {
 			}));
 			await openLoadedWellbeing();
 
-			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			expect(moduleCard("Corpo e mente")).toBeOnTheScreen();
 		});
 	});
 
@@ -287,8 +290,8 @@ describe("wellbeing list screen", () => {
 
 			expect(filterChip("Equilíbrio")).toBeSelected();
 			expect(filterChip("Todos")).not.toBeSelected();
-			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
-			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			await waitFor(() => expect(moduleCard("Durma bem")).toBeNull());
+			expect(moduleCard("Corpo e mente")).toBeOnTheScreen();
 			expect(featuredLink()).toBeNull();
 			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
 				1,
@@ -306,8 +309,8 @@ describe("wellbeing list screen", () => {
 
 			await fireEvent.press(filterChip("Equilíbrio"));
 
-			await waitFor(() => expect(readMoreLink("Corpo e mente")).toBeNull());
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			await waitFor(() => expect(moduleCard("Corpo e mente")).toBeNull());
+			expect(moduleCard("Durma bem")).toBeOnTheScreen();
 		});
 
 		it("loads every page of the category", async () => {
@@ -332,8 +335,8 @@ describe("wellbeing list screen", () => {
 					api.requestsTo("GET", categoryPagePath(MENTAL_HEALTH.id, 2)),
 				).toHaveLength(1),
 			);
-			await waitFor(() => expect(readMoreLink("Corpo e mente")).toBeNull());
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			await waitFor(() => expect(moduleCard("Corpo e mente")).toBeNull());
+			expect(moduleCard("Durma bem")).toBeOnTheScreen();
 		});
 
 		it("keeps the previous list on the screen while the category loads", async () => {
@@ -344,7 +347,7 @@ describe("wellbeing list screen", () => {
 			await fireEvent.press(filterChip("Equilíbrio"));
 
 			expect(filterChip("Equilíbrio")).toBeSelected();
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(moduleCard("Durma bem")).toBeOnTheScreen();
 			expect(featuredLink()).toBeOnTheScreen();
 			expect(screen.queryByRole("progressbar")).toBeNull();
 
@@ -355,8 +358,8 @@ describe("wellbeing list screen", () => {
 				}),
 			);
 
-			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
-			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
+			await waitFor(() => expect(moduleCard("Durma bem")).toBeNull());
+			expect(moduleCard("Corpo e mente")).toBeOnTheScreen();
 		});
 
 		it("keeps the featured block when the API returns it for the category", async () => {
@@ -364,22 +367,22 @@ describe("wellbeing list screen", () => {
 
 			await fireEvent.press(filterChip("Saúde mental"));
 
-			await waitFor(() => expect(readMoreLink("Corpo e mente")).toBeNull());
+			await waitFor(() => expect(moduleCard("Corpo e mente")).toBeNull());
 			expect(featuredLink()).toBeOnTheScreen();
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(moduleCard("Durma bem")).toBeOnTheScreen();
 		});
 
 		it("shows everything again when Todos is pressed, from the cache", async () => {
 			await openLoadedWellbeing();
 			await fireEvent.press(filterChip("Equilíbrio"));
-			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
+			await waitFor(() => expect(moduleCard("Durma bem")).toBeNull());
 
 			await fireEvent.press(filterChip("Todos"));
 
 			expect(filterChip("Todos")).toBeSelected();
 			expect(featuredLink()).toBeOnTheScreen();
-			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(moduleCard("Corpo e mente")).toBeOnTheScreen();
+			expect(moduleCard("Durma bem")).toBeOnTheScreen();
 			expect(moduleListRequests()).toHaveLength(1);
 		});
 
@@ -416,7 +419,7 @@ describe("wellbeing list screen", () => {
 			);
 
 			await waitFor(() =>
-				expect(readMoreLink("Corpo e mente")).toBeOnTheScreen(),
+				expect(moduleCard("Corpo e mente")).toBeOnTheScreen(),
 			);
 			expect(screen.queryByText(FORBIDDEN_MESSAGE)).toBeNull();
 		});
@@ -424,7 +427,7 @@ describe("wellbeing list screen", () => {
 		it("refreshes the selected category when pulled", async () => {
 			await openLoadedWellbeing();
 			await fireEvent.press(filterChip("Equilíbrio"));
-			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
+			await waitFor(() => expect(moduleCard("Durma bem")).toBeNull());
 			api.on("GET", categoryPagePath(BALANCE.id), () => ({
 				status: 200,
 				body: {
@@ -437,7 +440,7 @@ describe("wellbeing list screen", () => {
 			await fireEvent(screen.getByTestId(LIST_TEST_ID), "refresh");
 
 			await waitFor(() =>
-				expect(readMoreLink("Corpo em equilíbrio")).toBeOnTheScreen(),
+				expect(moduleCard("Corpo em equilíbrio")).toBeOnTheScreen(),
 			);
 			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
 				2,
@@ -454,7 +457,7 @@ describe("wellbeing list screen", () => {
 		it("falls back to Todos when the selected category is deactivated", async () => {
 			await openLoadedWellbeing();
 			await fireEvent.press(filterChip("Equilíbrio"));
-			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
+			await waitFor(() => expect(moduleCard("Durma bem")).toBeNull());
 			serveWellbeing(api, {
 				categories: [MENTAL_HEALTH, { ...BALANCE, is_active: false }],
 			});
@@ -465,7 +468,7 @@ describe("wellbeing list screen", () => {
 				expect(screen.queryByRole("button", { name: "Equilíbrio" })).toBeNull(),
 			);
 			expect(filterChip("Todos")).toBeSelected();
-			await waitFor(() => expect(readMoreLink("Durma bem")).toBeOnTheScreen());
+			await waitFor(() => expect(moduleCard("Durma bem")).toBeOnTheScreen());
 		});
 	});
 
@@ -563,7 +566,7 @@ describe("wellbeing list screen", () => {
 
 			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
 			expect(featuredLink()).toBeOnTheScreen();
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(moduleCard("Durma bem")).toBeOnTheScreen();
 			expect(moduleListRequests()).toHaveLength(0);
 		});
 
@@ -576,28 +579,28 @@ describe("wellbeing list screen", () => {
 			expect(await screen.findByRole("alert")).toHaveTextContent(
 				OFFLINE_MESSAGE,
 			);
-			expect(readMoreLink("Durma bem")).toBeNull();
+			expect(moduleCard("Durma bem")).toBeNull();
 			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
 				0,
 			);
 
 			await fireEvent.press(filterChip("Todos"));
 
-			expect(readMoreLink("Durma bem")).toBeOnTheScreen();
+			expect(moduleCard("Durma bem")).toBeOnTheScreen();
 			expect(screen.queryByText(OFFLINE_MESSAGE)).toBeNull();
 		});
 
 		it("opens a category already loaded from the cache, with the notice", async () => {
 			await openLoadedWellbeing();
 			await fireEvent.press(filterChip("Equilíbrio"));
-			await waitFor(() => expect(readMoreLink("Durma bem")).toBeNull());
+			await waitFor(() => expect(moduleCard("Durma bem")).toBeNull());
 			await fireEvent.press(filterChip("Todos"));
 			await act(async () => onlineManager.setOnline(false));
 
 			await fireEvent.press(filterChip("Equilíbrio"));
 
-			expect(readMoreLink("Corpo e mente")).toBeOnTheScreen();
-			expect(readMoreLink("Durma bem")).toBeNull();
+			expect(moduleCard("Corpo e mente")).toBeOnTheScreen();
+			expect(moduleCard("Durma bem")).toBeNull();
 			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
 			expect(api.requestsTo("GET", categoryPagePath(BALANCE.id))).toHaveLength(
 				1,
@@ -627,9 +630,9 @@ describe("wellbeing list screen", () => {
 			await fireEvent(screen.getByTestId(LIST_TEST_ID), "refresh");
 
 			await waitFor(() =>
-				expect(readMoreLink("Sono reparador")).toBeOnTheScreen(),
+				expect(moduleCard("Sono reparador")).toBeOnTheScreen(),
 			);
-			expect(readMoreLink("Corpo e mente")).toBeNull();
+			expect(moduleCard("Corpo e mente")).toBeNull();
 			await waitFor(() =>
 				expect(screen.getByTestId(LIST_TEST_ID)).toHaveProp(
 					"refreshing",
@@ -658,9 +661,22 @@ describe("wellbeing list screen", () => {
 
 		it("opens the detail of a card from its Leia Mais", async () => {
 			const { router } = await openLoadedWellbeing();
-			const link = readMoreLink("Corpo e mente");
+			const card = moduleCard("Corpo e mente");
 
-			await fireEvent.press(link as NonNullable<typeof link>);
+			await fireEvent.press(
+				within(card as NonNullable<typeof card>).getByText("Leia Mais"),
+			);
+
+			expect(router.getPathname()).toBe(`/wellbeing/${BODY_AND_MIND.id}`);
+		});
+
+		it("opens the detail of a card pressed outside its Leia Mais", async () => {
+			const { router } = await openLoadedWellbeing();
+			const card = moduleCard("Corpo e mente");
+
+			await fireEvent.press(
+				within(card as NonNullable<typeof card>).getByText("Corpo e mente"),
+			);
 
 			expect(router.getPathname()).toBe(`/wellbeing/${BODY_AND_MIND.id}`);
 		});

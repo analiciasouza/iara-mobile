@@ -134,8 +134,12 @@ async function openHome() {
 async function openLoadedHome() {
 	const opened = await openHome();
 	await screen.findByLabelText("2 Aulas");
-	await screen.findByRole("link", { name: /^Leia Mais: Respire$/ });
+	await screen.findByRole("link", { name: wellbeingCardName("Respire") });
 	return opened;
+}
+
+function wellbeingCardName(title: string) {
+	return new RegExp(`^${title}, .*Leia Mais$`);
 }
 
 function recentPlanLinks() {
@@ -537,10 +541,20 @@ describe("home screen", () => {
 
 		it("opens the module whose Leia Mais was pressed", async () => {
 			const { router } = await openLoadedHome();
+			const card = screen.getByRole("link", {
+				name: wellbeingCardName("Corpo e mente"),
+			});
 
-			await fireEvent.press(
-				screen.getByRole("link", { name: "Leia Mais: Corpo e mente" }),
-			);
+			await fireEvent.press(within(card).getByText("Leia Mais"));
+
+			expect(router.getPathname()).toBe(`/wellbeing/${BODY_AND_MIND.id}`);
+		});
+
+		it("opens the module when its card is pressed outside Leia Mais", async () => {
+			const { router } = await openLoadedHome();
+			const carousel = screen.getByTestId("home-wellbeing-carousel");
+
+			await fireEvent.press(within(carousel).getByText(BODY_AND_MIND.title));
 
 			expect(router.getPathname()).toBe(`/wellbeing/${BODY_AND_MIND.id}`);
 		});
@@ -572,7 +586,7 @@ describe("home screen", () => {
 			);
 
 			expect(
-				await screen.findByRole("link", { name: "Leia Mais: Respire" }),
+				await screen.findByRole("link", { name: wellbeingCardName("Respire") }),
 			).toBeOnTheScreen();
 		});
 
@@ -590,7 +604,7 @@ describe("home screen", () => {
 			await fireEvent.press(screen.getByRole("button", { name: RETRY_LABEL }));
 
 			expect(
-				await screen.findByRole("link", { name: "Leia Mais: Respire" }),
+				await screen.findByRole("link", { name: wellbeingCardName("Respire") }),
 			).toBeOnTheScreen();
 		});
 	});
@@ -622,7 +636,7 @@ describe("home screen", () => {
 			expect(screen.getByLabelText("2 Aulas")).toBeOnTheScreen();
 			expect(recentPlanLinks()).toHaveLength(3);
 			expect(
-				screen.getByRole("link", { name: "Leia Mais: Respire" }),
+				screen.getByRole("link", { name: wellbeingCardName("Respire") }),
 			).toBeOnTheScreen();
 		});
 
