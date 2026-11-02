@@ -3,7 +3,7 @@ import Info from "lucide-react-native/icons/info";
 
 import { Colors, Sizes, TextStyles } from "@/constants/theme";
 
-import { TextLink } from "./text-link";
+import { TextLink, TextLinkAffordance } from "./text-link";
 
 const LABEL = "Esqueci minha senha";
 
@@ -149,5 +149,25 @@ describe("TextLink", () => {
 
 		const [icon] = childrenOf(screen.getByRole("link"));
 		expect(icon).toHaveProp("stroke", Colors.link);
+	});
+});
+
+describe("TextLinkAffordance", () => {
+	it("looks like the link's text, keeping its height and its width", async () => {
+		await render(<TextLinkAffordance label={LABEL} />);
+		const label = screen.getByText(LABEL);
+
+		expect(classesOf(label)).toContain("text-link");
+		const row = label.parent as HostElement;
+		expect(classesOf(row)).toEqual(
+			expect.arrayContaining(["min-h-touch", "self-start"]),
+		);
+	});
+
+	it("is not a control of its own", async () => {
+		await render(<TextLinkAffordance label={LABEL} />);
+
+		expect(screen.queryByRole("link")).toBeNull();
+		expect(screen.queryByRole("button")).toBeNull();
 	});
 });

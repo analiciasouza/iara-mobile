@@ -91,7 +91,7 @@ describe("home screen opened from the persisted cache", () => {
 			screen.getByRole("link", { name: new RegExp(`^${COLD_WAR.title},`) }),
 		).toBeOnTheScreen();
 		expect(
-			screen.getByRole("link", { name: "Leia Mais: Respire" }),
+			screen.getByRole("link", { name: /^Respire, .*Leia Mais$/ }),
 		).toBeOnTheScreen();
 		expect(screen.getAllByLabelText(OFFLINE_NOTICE_MESSAGE)).toHaveLength(1);
 		expect(globalThis.fetch).not.toHaveBeenCalled();

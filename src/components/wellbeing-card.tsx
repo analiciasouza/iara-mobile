@@ -1,7 +1,7 @@
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import { Chip } from "@/components/ui/chip";
-import { TextLink } from "@/components/ui/text-link";
+import { TextLinkAffordance } from "@/components/ui/text-link";
 
 import { WellbeingCover } from "./wellbeing-cover";
 
@@ -27,20 +27,29 @@ export function WellbeingCard({
 	imageUrl,
 	onPress,
 }: WellbeingCardProps) {
+	const spokenParts = [title, categoryName, summary, READ_MORE_LABEL];
+
 	return (
-		<View className="gap-two rounded-card border border-border bg-background p-three">
+		<Pressable
+			accessibilityRole="link"
+			// O card inteiro é um controle só: o nome reúne o que está escrito nele.
+			accessibilityLabel={spokenParts.filter(Boolean).join(", ")}
+			onPress={onPress}
+			className="gap-two rounded-card border border-border bg-background p-three"
+		>
 			<Text className="font-sans-medium text-label text-text">{title}</Text>
-			<WellbeingCover imageUrl={imageUrl} />
+			{/* A capa anuncia a imagem que falhou; no Android, isso viraria um foco separado no card. */}
+			<View
+				accessibilityElementsHidden
+				importantForAccessibility="no-hide-descendants"
+			>
+				<WellbeingCover imageUrl={imageUrl} />
+			</View>
 			{categoryName ? <Chip variant="tag" label={categoryName} /> : null}
 			{summary ? (
 				<Text className="font-sans text-input text-text">{summary}</Text>
 			) : null}
-			<TextLink
-				label={READ_MORE_LABEL}
-				// Vários cards têm o mesmo "Leia Mais": o nome lido diz de qual conteúdo é.
-				accessibilityLabel={`${READ_MORE_LABEL}: ${title}`}
-				onPress={onPress}
-			/>
-		</View>
+			<TextLinkAffordance label={READ_MORE_LABEL} />
+		</Pressable>
 	);
 }
