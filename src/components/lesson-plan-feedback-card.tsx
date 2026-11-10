@@ -121,32 +121,34 @@ export function LessonPlanFeedbackCard({
 			>
 				{FEEDBACK_QUESTION}
 			</Text>
-			<View className="flex-row gap-two">
-				<View className="flex-1">
-					<Button
-						label="Ok"
-						loading={pendingAction === "APPROVE"}
-						disabled={isDisabled}
-						onPress={() => void send({ action: "APPROVE" })}
-					/>
+			{/* Três colunas não cabem em tela estreita: com o padding da pílula, "Detalhar" quebrava no
+			    meio da palavra. Ok e Não, curtos, dividem a linha; Detalhar vem embaixo, na largura toda. */}
+			<View className="gap-two">
+				<View className="flex-row gap-two">
+					<View className="flex-1">
+						<Button
+							label="Ok"
+							loading={pendingAction === "APPROVE"}
+							disabled={isDisabled}
+							onPress={() => void send({ action: "APPROVE" })}
+						/>
+					</View>
+					<View className="flex-1">
+						<Button
+							label="Não"
+							variant="outline"
+							loading={pendingAction === "REJECT"}
+							disabled={isDisabled}
+							onPress={() => void send({ action: "REJECT" })}
+						/>
+					</View>
 				</View>
-				<View className="flex-1">
-					<Button
-						label="Não"
-						variant="outline"
-						loading={pendingAction === "REJECT"}
-						disabled={isDisabled}
-						onPress={() => void send({ action: "REJECT" })}
-					/>
-				</View>
-				<View className="flex-1">
-					<Button
-						label="Detalhar"
-						variant="outline"
-						disabled={isDisabled}
-						onPress={() => setIsRefinementOpen(true)}
-					/>
-				</View>
+				<Button
+					label="Detalhar"
+					variant="outline"
+					disabled={isDisabled}
+					onPress={() => setIsRefinementOpen(true)}
+				/>
 			</View>
 			{isRefinementOpen ? (
 				<Controller
