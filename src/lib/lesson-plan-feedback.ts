@@ -6,9 +6,9 @@ import { formApiErrors } from "./form-api-errors";
 export const INSTRUCTIONS_MAX_LENGTH = 1000;
 
 export const REGENERATION_LIMIT_MESSAGE =
-	"Este plano já foi gerado de novo o máximo de vezes permitido. Toque em Ok para aprovar esta versão ou crie um novo plano.";
+	"Este plano já foi gerado de novo o máximo de vezes permitido. Toque em Sim para aprovar esta versão ou crie um novo plano.";
 export const DAILY_LIMIT_MESSAGE =
-	"Você atingiu o limite de gerações de hoje. Ainda dá para aprovar esta versão com Ok.";
+	"Você atingiu o limite de gerações de hoje. Ainda dá para aprovar esta versão com Sim.";
 export const PLAN_CHANGED_MESSAGE =
 	"Este plano mudou desde que você abriu a tela. Recarregue para ver a versão mais recente.";
 
@@ -25,7 +25,7 @@ type FeedbackStateOfPlan = Pick<
 };
 
 /**
- * `id` da versão que espera Ok, Não ou Detalhar, ou `null` quando não há o que responder: plano
+ * `id` da versão que espera Sim, Não ou Detalhar, ou `null` quando não há o que responder: plano
  * ainda em geração, com falha, já aprovado, ou versão que já recebeu resposta. Sem versão atual
  * (`current_generation` nulo), também não: a resposta precisa dizer a qual versão se refere.
  */

@@ -385,7 +385,7 @@ describe("lesson plan detail screen", () => {
 			servePlan(COLD_WAR_AWAITING_FEEDBACK);
 		});
 
-		it("asks whether the plan serves, below the content, with Ok, Não and Detalhar", async () => {
+		it("asks whether the plan serves, below the content, with Não, Sim and Detalhar", async () => {
 			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
 
 			expect(
@@ -394,7 +394,7 @@ describe("lesson plan detail screen", () => {
 			expect(
 				screen.getByRole("header", { name: FEEDBACK_QUESTION }),
 			).toBeOnTheScreen();
-			for (const name of ["Ok", "Não", "Detalhar"]) {
+			for (const name of ["Não", "Sim", "Detalhar"]) {
 				expect(button(name)).toBeEnabled();
 			}
 			expect(feedbackBodies()).toHaveLength(0);
@@ -410,10 +410,10 @@ describe("lesson plan detail screen", () => {
 			expect(
 				screen.queryByRole("header", { name: FEEDBACK_QUESTION }),
 			).toBeNull();
-			expect(screen.queryByRole("button", { name: "Ok" })).toBeNull();
+			expect(screen.queryByRole("button", { name: "Sim" })).toBeNull();
 		});
 
-		it("approves the version on the screen with Ok and keeps the plan without the question", async () => {
+		it("approves the version on the screen with Sim and keeps the plan without the question", async () => {
 			answerFeedbackWith(() => ({ status: 200, body: COLD_WAR }));
 			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
 			const listRequestsBefore = api.requestsTo(
@@ -421,7 +421,7 @@ describe("lesson plan detail screen", () => {
 				lessonPlansPagePath(),
 			).length;
 
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 			await advanceTime(0);
 			await advanceTime(0);
 
@@ -472,7 +472,7 @@ describe("lesson plan detail screen", () => {
 			).toBeOnTheScreen();
 
 			answerFeedbackWith(() => ({ status: 200, body: COLD_WAR }));
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 			await advanceTime(0);
 
 			expect(feedbackBodies()[1]).toEqual({
@@ -552,7 +552,7 @@ describe("lesson plan detail screen", () => {
 			expect(screen.getByRole("alert")).toHaveTextContent(
 				REGENERATION_LIMIT_MESSAGE,
 			);
-			expect(button("Ok")).toBeEnabled();
+			expect(button("Sim")).toBeEnabled();
 			expect(feedbackBodies()).toHaveLength(1);
 		});
 
@@ -581,7 +581,7 @@ describe("lesson plan detail screen", () => {
 			);
 			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
 
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 			await advanceTime(0);
 
 			expect(screen.getByRole("alert")).toHaveTextContent(PLAN_CHANGED_MESSAGE);
@@ -601,15 +601,15 @@ describe("lesson plan detail screen", () => {
 			expect(screen.queryByText(PLAN_CHANGED_MESSAGE)).toBeNull();
 		});
 
-		it("sends a single answer when Ok is pressed twice", async () => {
+		it("sends a single answer when Sim is pressed twice", async () => {
 			const answerGate = deferred<FakeApiResponse>();
 			answerFeedbackWith(() => answerGate.promise);
 			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
 
-			await fireEvent.press(button("Ok"));
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
+			await fireEvent.press(button("Sim"));
 
-			for (const name of ["Ok", "Não", "Detalhar"]) {
+			for (const name of ["Não", "Sim", "Detalhar"]) {
 				expect(button(name)).toBeDisabled();
 			}
 			await act(async () =>
@@ -631,10 +631,10 @@ describe("lesson plan detail screen", () => {
 			onlineManager.setOnline(false);
 			await openPlan(COLD_WAR_AWAITING_FEEDBACK.id);
 
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 
 			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
-			for (const name of ["Ok", "Não", "Detalhar"]) {
+			for (const name of ["Não", "Sim", "Detalhar"]) {
 				expect(button(name)).toBeDisabled();
 			}
 			expect(feedbackBodies()).toHaveLength(0);

@@ -39,7 +39,7 @@ export default function LessonPlanScreen() {
 	const plan = planQuery.data;
 	const feedbackGenerationId = plan ? generationAwaitingFeedback(plan) : null;
 
-	// Ok, Não ou Detalhar sobre a versão na tela. Depois de Não e Detalhar o plano volta em
+	// Sim, Não ou Detalhar sobre a versão na tela. Depois de Não e Detalhar o plano volta em
 	// `PENDING`, e a tela passa ao acompanhamento da geração pelo polling de `useLessonPlan`.
 	const feedbackSubmitter =
 		(planId: string, generationId: string) =>

@@ -26,7 +26,7 @@ export type LessonPlanGeneration =
 	components["schemas"]["LessonPlanGenerationSummary"];
 export type LessonPlanFeedbackAction = components["schemas"]["ActionEnum"];
 
-// O que o professor responde sobre a versão na tela: Ok (`APPROVE`) e Não (`REJECT`) não levam
+// O que o professor responde sobre a versão na tela: Sim (`APPROVE`) e Não (`REJECT`) não levam
 // texto; Detalhar (`REFINE`) leva o ajuste pedido.
 export type LessonPlanFeedbackChoice =
 	| { action: Exclude<LessonPlanFeedbackAction, "REFINE"> }
@@ -105,7 +105,7 @@ export function retryLessonPlan(id: string): Promise<LessonPlan> {
 }
 
 /**
- * Resposta do professor sobre a versão atual. Ok responde `200`, já aprovado; Não e Detalhar
+ * Resposta do professor sobre a versão atual. Sim responde `200`, já aprovado; Não e Detalhar
  * respondem `202` com o plano de volta em `PENDING`, gerando a versão nova.
  */
 export function sendLessonPlanFeedback(
@@ -214,7 +214,7 @@ export function useRetryLessonPlan() {
 }
 
 /**
- * Ok, Não e Detalhar do plano concluído. O plano devolvido vai para o cache do detalhe: aprovado,
+ * Sim, Não e Detalhar do plano concluído. O plano devolvido vai para o cache do detalhe: aprovado,
  * a tela esconde os botões; em `PENDING`, ela volta ao acompanhamento da geração, e o polling de
  * `useLessonPlan` recomeça. O envio nunca é repetido sozinho (Não e Detalhar gastam a cota diária).
  */

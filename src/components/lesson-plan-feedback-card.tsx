@@ -53,7 +53,7 @@ function characterCountLabel(length: number): string {
 // no próprio cartão) é decisão da usuária em 8 de novembro de 2026 (`TODO.md`, Fase 12); as
 // variantes dos botões e os textos de apoio são do app.
 /**
- * "Este plano serve?" com Ok, Não e Detalhar, para a versão concluída que ainda não teve resposta.
+ * "Este plano serve?" com Sim, Não e Detalhar, para a versão concluída que ainda não teve resposta.
  * Detalhar abre aqui mesmo o campo do ajuste. Enquanto uma resposta está a caminho, nenhum botão
  * aceita toque, e um segundo toque antes do redesenho também não envia de novo.
  */
@@ -122,17 +122,9 @@ export function LessonPlanFeedbackCard({
 				{FEEDBACK_QUESTION}
 			</Text>
 			{/* Três colunas não cabem em tela estreita: com o padding da pílula, "Detalhar" quebrava no
-			    meio da palavra. Ok e Não, curtos, dividem a linha; Detalhar vem embaixo, na largura toda. */}
+			    meio da palavra. Não e Sim, curtos, dividem a linha; Detalhar vem embaixo, na largura toda. */}
 			<View className="gap-two">
 				<View className="flex-row gap-two">
-					<View className="flex-1">
-						<Button
-							label="Ok"
-							loading={pendingAction === "APPROVE"}
-							disabled={isDisabled}
-							onPress={() => void send({ action: "APPROVE" })}
-						/>
-					</View>
 					<View className="flex-1">
 						<Button
 							label="Não"
@@ -140,6 +132,14 @@ export function LessonPlanFeedbackCard({
 							loading={pendingAction === "REJECT"}
 							disabled={isDisabled}
 							onPress={() => void send({ action: "REJECT" })}
+						/>
+					</View>
+					<View className="flex-1">
+						<Button
+							label="Sim"
+							loading={pendingAction === "APPROVE"}
+							disabled={isDisabled}
+							onPress={() => void send({ action: "APPROVE" })}
 						/>
 					</View>
 				</View>

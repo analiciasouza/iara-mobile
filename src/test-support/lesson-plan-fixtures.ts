@@ -11,7 +11,7 @@ import type { FakeApi } from "./fake-api";
 const TIMESTAMP = "2026-10-01T12:00:00Z";
 const API_HOST = "http://192.168.0.10:8000/api/v1";
 
-// Versão única do plano concluído, já aprovada com Ok.
+// Versão única do plano concluído, já aprovada com Sim.
 export const COLD_WAR_GENERATION: LessonPlanGeneration = {
 	id: "ee000000-0000-4000-8000-000000000001",
 	version: 1,
@@ -109,7 +109,7 @@ export type ServedLessonPlan = Omit<LessonPlan, "current_generation"> & {
 		| null;
 };
 
-/** O mesmo plano, concluído e aguardando o feedback da versão atual (Ok, Não ou Detalhar). */
+/** O mesmo plano, concluído e aguardando o feedback da versão atual (Sim, Não ou Detalhar). */
 export const COLD_WAR_AWAITING_FEEDBACK: ServedLessonPlan = {
 	...COLD_WAR,
 	current_generation: {

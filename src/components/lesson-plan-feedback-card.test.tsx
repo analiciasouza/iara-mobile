@@ -64,23 +64,23 @@ describe("LessonPlanFeedbackCard", () => {
 		onlineManager.setOnline(true);
 	});
 
-	it("asks whether the plan serves, with Ok, Não and Detalhar and no text field yet", async () => {
+	it("asks whether the plan serves, with Não, Sim and Detalhar and no text field yet", async () => {
 		await renderCard();
 
 		expect(
 			screen.getByRole("header", { name: FEEDBACK_QUESTION }),
 		).toBeOnTheScreen();
-		for (const name of ["Ok", "Não", "Detalhar"]) {
+		for (const name of ["Não", "Sim", "Detalhar"]) {
 			expect(button(name)).toBeEnabled();
 		}
 		expect(screen.queryByLabelText(INSTRUCTIONS_LABEL)).toBeNull();
 		expect(screen.queryByRole("button", { name: "Enviar ajuste" })).toBeNull();
 	});
 
-	it("approves with Ok", async () => {
+	it("approves with Sim", async () => {
 		const { onSubmit } = await renderCard();
 
-		await fireEvent.press(button("Ok"));
+		await fireEvent.press(button("Sim"));
 
 		expect(onSubmit).toHaveBeenCalledTimes(1);
 		expect(onSubmit).toHaveBeenCalledWith({ action: "APPROVE" });
@@ -201,15 +201,15 @@ describe("LessonPlanFeedbackCard", () => {
 			expect(
 				screen.getByRole("button", { name: "Não", busy: true }),
 			).toBeDisabled();
-			for (const name of ["Ok", "Não", "Detalhar"]) {
+			for (const name of ["Não", "Sim", "Detalhar"]) {
 				expect(button(name)).toBeDisabled();
 			}
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 			expect(onSubmit).toHaveBeenCalledTimes(1);
 
 			await act(async () => answer.resolve());
 
-			expect(button("Ok")).toBeEnabled();
+			expect(button("Sim")).toBeEnabled();
 		});
 
 		it("sends only once when two buttons are pressed before the screen is redrawn", async () => {
@@ -220,7 +220,7 @@ describe("LessonPlanFeedbackCard", () => {
 			// Os dois toques dentro do mesmo `act`: a tela só é redesenhada depois dos dois, como num
 			// toque duplo que chega antes de o botão aparecer desabilitado.
 			await act(async () => {
-				void fireEvent.press(button("Ok"));
+				void fireEvent.press(button("Sim"));
 				void fireEvent.press(button("Não"));
 			});
 
@@ -261,7 +261,7 @@ describe("LessonPlanFeedbackCard", () => {
 			expect(screen.getByRole("alert")).toHaveTextContent(
 				REGENERATION_LIMIT_MESSAGE,
 			);
-			expect(button("Ok")).toBeEnabled();
+			expect(button("Sim")).toBeEnabled();
 			expect(screen.queryByRole("button", { name: "Recarregar" })).toBeNull();
 		});
 
@@ -286,7 +286,7 @@ describe("LessonPlanFeedbackCard", () => {
 			});
 			const { onReload } = await renderCard({ onSubmit });
 
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 
 			expect(screen.getByRole("alert")).toHaveTextContent(PLAN_CHANGED_MESSAGE);
 			await fireEvent.press(button("Recarregar"));
@@ -301,7 +301,7 @@ describe("LessonPlanFeedbackCard", () => {
 			});
 			await renderCard({ onSubmit, isReloading: true });
 
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 
 			expect(
 				screen.getByRole("button", { name: "Recarregar", busy: true }),
@@ -317,7 +317,7 @@ describe("LessonPlanFeedbackCard", () => {
 
 			await fireEvent.press(button("Não"));
 			expect(screen.getByRole("alert")).toBeOnTheScreen();
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 
 			expect(screen.queryByRole("alert")).toBeNull();
 		});
@@ -328,10 +328,10 @@ describe("LessonPlanFeedbackCard", () => {
 			onlineManager.setOnline(false);
 			const { onSubmit } = await renderCard();
 
-			for (const name of ["Ok", "Não", "Detalhar"]) {
+			for (const name of ["Não", "Sim", "Detalhar"]) {
 				expect(button(name)).toBeDisabled();
 			}
-			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Sim"));
 
 			expect(onSubmit).not.toHaveBeenCalled();
 		});
