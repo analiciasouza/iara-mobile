@@ -1,11 +1,26 @@
 // Apoio de teste: nenhum arquivo do app importa este módulo, e ele não entra no bundle.
 // Planos de aula no formato do schema e um atalho para o backend de mentira respondê-los.
-import type { LessonPlan, LessonPlanPage } from "@/api/lesson-plans";
+import type {
+	LessonPlan,
+	LessonPlanGeneration,
+	LessonPlanPage,
+} from "@/api/lesson-plans";
 
 import type { FakeApi } from "./fake-api";
 
 const TIMESTAMP = "2026-10-01T12:00:00Z";
 const API_HOST = "http://192.168.0.10:8000/api/v1";
+
+// Versão única do plano concluído, já aprovada com Ok.
+export const COLD_WAR_GENERATION: LessonPlanGeneration = {
+	id: "ee000000-0000-4000-8000-000000000001",
+	version: 1,
+	status: "COMPLETED",
+	refinement_instructions: "",
+	feedback: "APPROVE",
+	feedback_at: TIMESTAMP,
+	created_at: TIMESTAMP,
+};
 
 export const COLD_WAR: LessonPlan = {
 	id: "dd000000-0000-4000-8000-000000000001",
@@ -35,6 +50,8 @@ export const COLD_WAR: LessonPlan = {
 	output_tokens: 2400,
 	estimated_cost: "0.0100",
 	generated_at: TIMESTAMP,
+	current_generation: COLD_WAR_GENERATION,
+	approved_generation: COLD_WAR_GENERATION.id,
 	created_at: TIMESTAMP,
 	updated_at: TIMESTAMP,
 };
@@ -48,6 +65,8 @@ export const ETHICS: LessonPlan = {
 	status: "PROCESSING",
 	content: null,
 	generated_at: null,
+	current_generation: null,
+	approved_generation: null,
 };
 
 export const VARGAS_ERA: LessonPlan = {
@@ -60,6 +79,8 @@ export const VARGAS_ERA: LessonPlan = {
 	content: null,
 	error_message: "Não foi possível gerar o plano. Tente novamente.",
 	generated_at: null,
+	current_generation: null,
+	approved_generation: null,
 };
 
 export const BRAZIL_EMPIRE: LessonPlan = {
@@ -71,6 +92,32 @@ export const BRAZIL_EMPIRE: LessonPlan = {
 	status: "PENDING",
 	content: null,
 	generated_at: null,
+	current_generation: null,
+	approved_generation: null,
+};
+
+/**
+ * Plano como o backend o serve: igual a `LessonPlan`, exceto que `feedback` da versão atual pode vir
+ * vazio. O backend devolve `""` enquanto a versão não tem resposta, mas o schema gerado só declara
+ * as três ações, porque o campo é só de leitura e o gerador não publica a opção vazia.
+ */
+export type ServedLessonPlan = Omit<LessonPlan, "current_generation"> & {
+	current_generation:
+		| (Omit<LessonPlanGeneration, "feedback"> & {
+				feedback: LessonPlanGeneration["feedback"] | "";
+		  })
+		| null;
+};
+
+/** O mesmo plano, concluído e aguardando o feedback da versão atual (Ok, Não ou Detalhar). */
+export const COLD_WAR_AWAITING_FEEDBACK: ServedLessonPlan = {
+	...COLD_WAR,
+	current_generation: {
+		...COLD_WAR_GENERATION,
+		feedback: "",
+		feedback_at: null,
+	},
+	approved_generation: null,
 };
 
 export function lessonPlansPagePath(page = 1): string {

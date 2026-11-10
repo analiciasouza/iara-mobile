@@ -22,6 +22,8 @@ import {
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
+	COLD_WAR_AWAITING_FEEDBACK,
+	COLD_WAR_GENERATION,
 	ETHICS,
 	lessonPlanPath,
 	lessonPlansPage,
@@ -41,10 +43,12 @@ import {
 	type LessonPlanAnswers,
 	type LessonPlanPage,
 	retryLessonPlan,
+	sendLessonPlanFeedback,
 	useAllLessonPlans,
 	useCreateLessonPlan,
 	useDeleteLessonPlan,
 	useLessonPlan,
+	useLessonPlanFeedback,
 	useLessonPlans,
 	useRetryLessonPlan,
 } from "./lesson-plans";
@@ -72,6 +76,19 @@ const CREATED_PLAN: LessonPlan = {
 function retryPath(planId: string): string {
 	return `${lessonPlanPath(planId)}retry/`;
 }
+
+function feedbackPath(planId: string): string {
+	return `${lessonPlanPath(planId)}feedback/`;
+}
+
+const AWAITING_PLAN_ID = COLD_WAR_AWAITING_FEEDBACK.id;
+const AWAITING_GENERATION_ID = COLD_WAR_GENERATION.id;
+const REJECTED_PLAN: LessonPlan = {
+	...COLD_WAR,
+	status: "PENDING",
+	content: null,
+	approved_generation: null,
+};
 
 // Sem coleta de cache: o temporizador dela seguraria o Jest aberto depois do último teste.
 function newQueryClient() {
@@ -683,6 +700,149 @@ describe("lesson plans api", () => {
 			expect(
 				queryClient.getQueryData(queryKeys.lessonPlan(VARGAS_ERA.id)),
 			).toEqual(VARGAS_ERA);
+		});
+	});
+
+	describe("sendLessonPlanFeedback", () => {
+		function sentBodies() {
+			return api
+				.requestsTo("POST", feedbackPath(AWAITING_PLAN_ID))
+				.map(({ body }) => body);
+		}
+
+		beforeEach(() => {
+			api.on("POST", feedbackPath(AWAITING_PLAN_ID), () => ({
+				status: 200,
+				body: COLD_WAR,
+			}));
+		});
+
+		it("approves the version on the screen, with the session token, and resolves with the plan", async () => {
+			await expect(
+				sendLessonPlanFeedback({
+					action: "APPROVE",
+					planId: AWAITING_PLAN_ID,
+					generationId: AWAITING_GENERATION_ID,
+				}),
+			).resolves.toEqual(COLD_WAR);
+
+			const [request] = api.requestsTo("POST", feedbackPath(AWAITING_PLAN_ID));
+			expect(request.authorization).toBe(`Bearer ${ACCESS_TOKEN}`);
+			expect(sentBodies()).toEqual([
+				{ action: "APPROVE", generation: AWAITING_GENERATION_ID },
+			]);
+		});
+
+		it("rejects the version on the screen without instructions", async () => {
+			await sendLessonPlanFeedback({
+				action: "REJECT",
+				planId: AWAITING_PLAN_ID,
+				generationId: AWAITING_GENERATION_ID,
+			});
+
+			expect(sentBodies()).toEqual([
+				{ action: "REJECT", generation: AWAITING_GENERATION_ID },
+			]);
+		});
+
+		it("sends the instructions only with the refinement", async () => {
+			await sendLessonPlanFeedback({
+				action: "REFINE",
+				instructions: "Inclua uma atividade em grupo",
+				planId: AWAITING_PLAN_ID,
+				generationId: AWAITING_GENERATION_ID,
+			});
+
+			expect(sentBodies()).toEqual([
+				{
+					action: "REFINE",
+					instructions: "Inclua uma atividade em grupo",
+					generation: AWAITING_GENERATION_ID,
+				},
+			]);
+		});
+
+		it("rejects with the VALIDATION details of the API", async () => {
+			api.on("POST", feedbackPath(AWAITING_PLAN_ID), () =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					action: ["Limite atingido."],
+				}),
+			);
+
+			await expect(
+				sendLessonPlanFeedback({
+					action: "REJECT",
+					planId: AWAITING_PLAN_ID,
+					generationId: AWAITING_GENERATION_ID,
+				}),
+			).rejects.toMatchObject({
+				code: "VALIDATION",
+				details: { action: ["Limite atingido."] },
+			});
+		});
+	});
+
+	describe("useLessonPlanFeedback", () => {
+		it("caches the plan returned by the API for its detail and updates the lists", async () => {
+			serveLessonPlans(api, [COLD_WAR]);
+			queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR]);
+			api.on("POST", feedbackPath(AWAITING_PLAN_ID), () => {
+				serveLessonPlans(api, [REJECTED_PLAN]);
+				return { status: 202, body: REJECTED_PLAN };
+			});
+			const { result } = await renderHook(
+				() => ({ list: useListUnderTest(), feedback: useLessonPlanFeedback() }),
+				{ wrapper: providerOf(queryClient) },
+			);
+			await waitFor(() => expect(result.current.list.isSuccess).toBe(true));
+
+			await act(async () => {
+				result.current.feedback.mutate({
+					action: "REJECT",
+					planId: AWAITING_PLAN_ID,
+					generationId: AWAITING_GENERATION_ID,
+				});
+			});
+
+			await waitFor(() => expect(result.current.feedback.isSuccess).toBe(true));
+			expect(
+				queryClient.getQueryData(queryKeys.lessonPlan(AWAITING_PLAN_ID)),
+			).toEqual(REJECTED_PLAN);
+			await waitFor(() => expect(listRequests()).toHaveLength(2));
+			expect(
+				queryClient.getQueryState(queryKeys.lessonPlansAll)?.isInvalidated,
+			).toBe(true);
+		});
+
+		it("exposes the error, keeps the cached plan and never sends the answer again by itself", async () => {
+			api.on("POST", feedbackPath(AWAITING_PLAN_ID), () =>
+				errorResponse(429, "RATE_LIMITED", "Muitas requisições."),
+			);
+			queryClient.setQueryData(
+				queryKeys.lessonPlan(AWAITING_PLAN_ID),
+				COLD_WAR,
+			);
+			const { result } = await renderHook(() => useLessonPlanFeedback(), {
+				wrapper: providerOf(queryClient),
+			});
+
+			await act(async () => {
+				result.current.mutate({
+					action: "REJECT",
+					planId: AWAITING_PLAN_ID,
+					generationId: AWAITING_GENERATION_ID,
+				});
+			});
+
+			await waitFor(() =>
+				expect(result.current.error).toMatchObject({ code: "RATE_LIMITED" }),
+			);
+			expect(
+				queryClient.getQueryData(queryKeys.lessonPlan(AWAITING_PLAN_ID)),
+			).toEqual(COLD_WAR);
+			expect(
+				api.requestsTo("POST", feedbackPath(AWAITING_PLAN_ID)),
+			).toHaveLength(1);
 		});
 	});
 

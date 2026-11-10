@@ -25,6 +25,11 @@ import {
 	POLLING_INTERVAL_MS,
 } from "@/hooks/use-lesson-plan-polling";
 import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
+import {
+	DAILY_LIMIT_MESSAGE,
+	PLAN_CHANGED_MESSAGE,
+	REGENERATION_LIMIT_MESSAGE,
+} from "@/lib/lesson-plan-feedback";
 import { queryClient } from "@/lib/query-client";
 import {
 	deferred,
@@ -36,9 +41,12 @@ import {
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
+	COLD_WAR_AWAITING_FEEDBACK,
+	COLD_WAR_GENERATION,
 	lessonPlanPath,
 	lessonPlansPage,
 	lessonPlansPagePath,
+	type ServedLessonPlan,
 	serveLessonPlans,
 	VARGAS_ERA,
 } from "@/test-support/lesson-plan-fixtures";
@@ -62,6 +70,39 @@ const COMPLETED_AFTER_RETRY: LessonPlan = {
 	error_message: "",
 	content: COLD_WAR.content,
 };
+const FEEDBACK_QUESTION = "Este plano serve?";
+const INSTRUCTIONS_LABEL = "O que ajustar?, obrigatório";
+const ADJUSTMENT = "Inclua uma atividade em grupo";
+const SECOND_GENERATION_ID = "ee000000-0000-4000-8000-000000000002";
+// Depois de Não ou Detalhar: o plano volta em `PENDING`, com a versão 2 a caminho.
+const REGENERATING_PLAN: ServedLessonPlan = {
+	...COLD_WAR_AWAITING_FEEDBACK,
+	status: "PENDING",
+	content: null,
+	generated_at: null,
+	current_generation: {
+		...COLD_WAR_GENERATION,
+		id: SECOND_GENERATION_ID,
+		version: 2,
+		status: "PENDING",
+		feedback: "",
+		feedback_at: null,
+	},
+};
+// A versão 2 pronta, esperando a resposta do professor.
+const SECOND_VERSION_AWAITING: ServedLessonPlan = {
+	...REGENERATING_PLAN,
+	status: "COMPLETED",
+	content: COLD_WAR.content,
+	generated_at: COLD_WAR.generated_at,
+	current_generation: {
+		...COLD_WAR_GENERATION,
+		id: SECOND_GENERATION_ID,
+		version: 2,
+		feedback: "",
+		feedback_at: null,
+	},
+};
 
 // O relógio é falso: o intervalo de consulta e o prazo de desistência só andam quando o teste
 // avança o tempo.
@@ -81,7 +122,7 @@ async function openPlan(planId: string) {
 	return { router };
 }
 
-async function openLoadedPlan(plan: LessonPlan) {
+async function openLoadedPlan(plan: ServedLessonPlan) {
 	const opened = await openPlan(plan.id);
 	expect(screen.getByRole("header", { name: plan.title })).toBeOnTheScreen();
 	return opened;
@@ -95,19 +136,35 @@ function retryPath(planId: string) {
 	return `${lessonPlanPath(planId)}retry/`;
 }
 
+function feedbackPath(planId: string) {
+	return `${lessonPlanPath(planId)}feedback/`;
+}
+
 describe("lesson plan detail screen", () => {
 	let api: FakeApi;
 
-	function servePlan(plan: LessonPlan) {
+	function servePlan(plan: ServedLessonPlan) {
 		api.on("GET", lessonPlanPath(plan.id), () => ({ status: 200, body: plan }));
 	}
 
-	function detailRequests(plan: LessonPlan) {
+	function detailRequests(plan: ServedLessonPlan) {
 		return api.requestsTo("GET", lessonPlanPath(plan.id));
 	}
 
 	function retryRequests(plan: LessonPlan) {
 		return api.requestsTo("POST", retryPath(plan.id));
+	}
+
+	function feedbackBodies() {
+		return api
+			.requestsTo("POST", feedbackPath(COLD_WAR_AWAITING_FEEDBACK.id))
+			.map(({ body }) => body);
+	}
+
+	function answerFeedbackWith(
+		response: () => FakeApiResponse | Promise<FakeApiResponse>,
+	) {
+		api.on("POST", feedbackPath(COLD_WAR_AWAITING_FEEDBACK.id), response);
 	}
 
 	// O que a lista de planos, por baixo do detalhe na pilha, já tem em cache.
@@ -320,6 +377,267 @@ describe("lesson plan detail screen", () => {
 			);
 			expect(button("Atualizar")).toBeEnabled();
 			expect(screen.getByText(TAKING_TOO_LONG_MESSAGE)).toBeOnTheScreen();
+		});
+	});
+
+	describe("plan awaiting feedback", () => {
+		beforeEach(() => {
+			servePlan(COLD_WAR_AWAITING_FEEDBACK);
+		});
+
+		it("asks whether the plan serves, below the content, with Ok, Não and Detalhar", async () => {
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			expect(
+				screen.getByRole("header", { name: "Objetivos" }),
+			).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: FEEDBACK_QUESTION }),
+			).toBeOnTheScreen();
+			for (const name of ["Ok", "Não", "Detalhar"]) {
+				expect(button(name)).toBeEnabled();
+			}
+			expect(feedbackBodies()).toHaveLength(0);
+		});
+
+		it("does not ask about an approved plan", async () => {
+			servePlan(COLD_WAR);
+			await openLoadedPlan(COLD_WAR);
+
+			expect(
+				screen.getByRole("header", { name: "Objetivos" }),
+			).toBeOnTheScreen();
+			expect(
+				screen.queryByRole("header", { name: FEEDBACK_QUESTION }),
+			).toBeNull();
+			expect(screen.queryByRole("button", { name: "Ok" })).toBeNull();
+		});
+
+		it("approves the version on the screen with Ok and keeps the plan without the question", async () => {
+			answerFeedbackWith(() => ({ status: 200, body: COLD_WAR }));
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+			const listRequestsBefore = api.requestsTo(
+				"GET",
+				lessonPlansPagePath(),
+			).length;
+
+			await fireEvent.press(button("Ok"));
+			await advanceTime(0);
+			await advanceTime(0);
+
+			expect(feedbackBodies()).toEqual([
+				{ action: "APPROVE", generation: COLD_WAR_GENERATION.id },
+			]);
+			expect(
+				screen.queryByRole("header", { name: FEEDBACK_QUESTION }),
+			).toBeNull();
+			expect(
+				screen.getByRole("header", { name: "Objetivos" }),
+			).toBeOnTheScreen();
+			expect(screen.getByText("Concluído 100%")).toBeOnTheScreen();
+			expect(api.requestsTo("GET", lessonPlansPagePath())).toHaveLength(
+				listRequestsBefore + 1,
+			);
+		});
+
+		it("follows the new version after Não, until it is ready to be answered again", async () => {
+			answerFeedbackWith(() => ({ status: 202, body: REGENERATING_PLAN }));
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			servePlan(REGENERATING_PLAN);
+			await fireEvent.press(button("Não"));
+			await advanceTime(0);
+
+			expect(feedbackBodies()).toEqual([
+				{ action: "REJECT", generation: COLD_WAR_GENERATION.id },
+			]);
+			expect(screen.getByText("Em Andamento 40%")).toBeOnTheScreen();
+			expect(screen.getByText(GENERATING_MESSAGE)).toBeOnTheScreen();
+			expect(
+				screen.queryByRole("header", { name: FEEDBACK_QUESTION }),
+			).toBeNull();
+			const requestsWhilePending = detailRequests(
+				COLD_WAR_AWAITING_FEEDBACK,
+			).length;
+
+			servePlan(SECOND_VERSION_AWAITING);
+			await advanceTime(POLLING_INTERVAL_MS);
+
+			expect(detailRequests(COLD_WAR_AWAITING_FEEDBACK)).toHaveLength(
+				requestsWhilePending + 1,
+			);
+			expect(screen.getByText("Concluído 100%")).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: FEEDBACK_QUESTION }),
+			).toBeOnTheScreen();
+
+			answerFeedbackWith(() => ({ status: 200, body: COLD_WAR }));
+			await fireEvent.press(button("Ok"));
+			await advanceTime(0);
+
+			expect(feedbackBodies()[1]).toEqual({
+				action: "APPROVE",
+				generation: SECOND_GENERATION_ID,
+			});
+		});
+
+		it("sends the adjustment typed in Detalhar and follows the new version", async () => {
+			answerFeedbackWith(() => ({ status: 202, body: REGENERATING_PLAN }));
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			await fireEvent.press(button("Detalhar"));
+			await fireEvent.changeText(
+				screen.getByLabelText(INSTRUCTIONS_LABEL),
+				ADJUSTMENT,
+			);
+			servePlan(REGENERATING_PLAN);
+			await fireEvent.press(button("Enviar ajuste"));
+			await advanceTime(0);
+
+			expect(feedbackBodies()).toEqual([
+				{
+					action: "REFINE",
+					instructions: ADJUSTMENT,
+					generation: COLD_WAR_GENERATION.id,
+				},
+			]);
+			expect(screen.getByText(GENERATING_MESSAGE)).toBeOnTheScreen();
+		});
+
+		it("does not send an empty adjustment", async () => {
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			await fireEvent.press(button("Detalhar"));
+			await fireEvent.press(button("Enviar ajuste"));
+			await advanceTime(0);
+
+			expect(
+				screen.getByText("Descreva o que ajustar no plano"),
+			).toBeOnTheScreen();
+			expect(feedbackBodies()).toHaveLength(0);
+		});
+
+		it("shows on the field the adjustment the API refused, keeping the text", async () => {
+			answerFeedbackWith(() =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					instructions: ["Descreva o que ajustar."],
+				}),
+			);
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			await fireEvent.press(button("Detalhar"));
+			const field = screen.getByLabelText(INSTRUCTIONS_LABEL);
+			await fireEvent.changeText(field, ADJUSTMENT);
+			await fireEvent.press(button("Enviar ajuste"));
+			await advanceTime(0);
+
+			expect(screen.getByText("Descreva o que ajustar.")).toBeOnTheScreen();
+			expect(screen.getByLabelText(INSTRUCTIONS_LABEL).props.value).toBe(
+				ADJUSTMENT,
+			);
+			expect(button("Enviar ajuste")).toBeEnabled();
+		});
+
+		it("offers approving or creating another plan when the limit of versions is reached", async () => {
+			answerFeedbackWith(() =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					action: ["Limite atingido."],
+				}),
+			);
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			await fireEvent.press(button("Não"));
+			await advanceTime(0);
+
+			expect(screen.getByRole("alert")).toHaveTextContent(
+				REGENERATION_LIMIT_MESSAGE,
+			);
+			expect(button("Ok")).toBeEnabled();
+			expect(feedbackBodies()).toHaveLength(1);
+		});
+
+		it("explains the daily quota and never sends the answer again by itself", async () => {
+			answerFeedbackWith(() =>
+				errorResponse(
+					429,
+					"RATE_LIMITED",
+					"Muitas requisições. Tente novamente mais tarde.",
+				),
+			);
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			await fireEvent.press(button("Não"));
+			await advanceTime(10 * POLLING_INTERVAL_MS);
+
+			expect(screen.getByRole("alert")).toHaveTextContent(DAILY_LIMIT_MESSAGE);
+			expect(feedbackBodies()).toHaveLength(1);
+		});
+
+		it("offers reloading when the plan changed, and shows the plan as it is now", async () => {
+			answerFeedbackWith(() =>
+				errorResponse(400, "VALIDATION", "Dados inválidos.", {
+					status: ["Esta versão do plano já recebeu feedback."],
+				}),
+			);
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			await fireEvent.press(button("Ok"));
+			await advanceTime(0);
+
+			expect(screen.getByRole("alert")).toHaveTextContent(PLAN_CHANGED_MESSAGE);
+			const requestsBeforeReload = detailRequests(
+				COLD_WAR_AWAITING_FEEDBACK,
+			).length;
+			servePlan(COLD_WAR);
+			await fireEvent.press(button("Recarregar"));
+			await advanceTime(0);
+
+			expect(detailRequests(COLD_WAR_AWAITING_FEEDBACK)).toHaveLength(
+				requestsBeforeReload + 1,
+			);
+			expect(
+				screen.queryByRole("header", { name: FEEDBACK_QUESTION }),
+			).toBeNull();
+			expect(screen.queryByText(PLAN_CHANGED_MESSAGE)).toBeNull();
+		});
+
+		it("sends a single answer when Ok is pressed twice", async () => {
+			const answerGate = deferred<FakeApiResponse>();
+			answerFeedbackWith(() => answerGate.promise);
+			await openLoadedPlan(COLD_WAR_AWAITING_FEEDBACK);
+
+			await fireEvent.press(button("Ok"));
+			await fireEvent.press(button("Ok"));
+
+			for (const name of ["Ok", "Não", "Detalhar"]) {
+				expect(button(name)).toBeDisabled();
+			}
+			await act(async () =>
+				answerGate.resolve({ status: 200, body: COLD_WAR }),
+			);
+			await advanceTime(0);
+
+			expect(feedbackBodies()).toHaveLength(1);
+			expect(
+				screen.queryByRole("header", { name: FEEDBACK_QUESTION }),
+			).toBeNull();
+		});
+
+		it("keeps the answers disabled without connection, for a cached plan", async () => {
+			queryClient.setQueryData(
+				queryKeys.lessonPlan(COLD_WAR_AWAITING_FEEDBACK.id),
+				COLD_WAR_AWAITING_FEEDBACK,
+			);
+			onlineManager.setOnline(false);
+			await openPlan(COLD_WAR_AWAITING_FEEDBACK.id);
+
+			await fireEvent.press(button("Ok"));
+
+			expect(screen.getByLabelText(OFFLINE_NOTICE_MESSAGE)).toBeOnTheScreen();
+			for (const name of ["Ok", "Não", "Detalhar"]) {
+				expect(button(name)).toBeDisabled();
+			}
+			expect(feedbackBodies()).toHaveLength(0);
 		});
 	});
 

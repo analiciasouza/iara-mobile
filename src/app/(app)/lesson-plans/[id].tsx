@@ -1,9 +1,15 @@
 import { useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 
-import { useLessonPlan, useRetryLessonPlan } from "@/api/lesson-plans";
+import {
+	type LessonPlanFeedbackChoice,
+	useLessonPlan,
+	useLessonPlanFeedback,
+	useRetryLessonPlan,
+} from "@/api/lesson-plans";
 import { CurvedHeader } from "@/components/curved-header";
 import { LessonPlanContent } from "@/components/lesson-plan-content";
+import { LessonPlanFeedbackCard } from "@/components/lesson-plan-feedback-card";
 import { LessonPlanGenerationStatus } from "@/components/lesson-plan-generation-status";
 import { PlanStatusBadge } from "@/components/plan-status-badge";
 import { QueryStateView } from "@/components/query-state-view";
@@ -14,6 +20,7 @@ import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { apiErrorMessage } from "@/lib/api-error-message";
+import { generationAwaitingFeedback } from "@/lib/lesson-plan-feedback";
 import { lessonPlanProgressPercent } from "@/lib/lesson-plan-progress";
 
 const SCREEN_TITLE = "Planos de Aula";
@@ -25,10 +32,20 @@ export default function LessonPlanScreen() {
 	const goBack = useGoBack("/lesson-plans");
 	const planQuery = useLessonPlan(id);
 	const retryPlan = useRetryLessonPlan();
+	const sendFeedback = useLessonPlanFeedback();
 	const canWrite = useCanWrite();
 	const state = useQueryScreenState([planQuery]);
 
 	const plan = planQuery.data;
+	const feedbackGenerationId = plan ? generationAwaitingFeedback(plan) : null;
+
+	// Ok, Não ou Detalhar sobre a versão na tela. Depois de Não e Detalhar o plano volta em
+	// `PENDING`, e a tela passa ao acompanhamento da geração pelo polling de `useLessonPlan`.
+	const feedbackSubmitter =
+		(planId: string, generationId: string) =>
+		async (choice: LessonPlanFeedbackChoice) => {
+			await sendFeedback.mutateAsync({ ...choice, planId, generationId });
+		};
 
 	return (
 		<Screen header={<CurvedHeader title={SCREEN_TITLE} onBackPress={goBack} />}>
@@ -67,9 +84,21 @@ export default function LessonPlanScreen() {
 							{plan.status === "COMPLETED" ? (
 								// `content` só chega preenchido em `COMPLETED`; o `null` aqui seria resposta fora
 								// do contrato, e a tela fica só com o cabeçalho.
-								plan.content ? (
-									<LessonPlanContent content={plan.content} />
-								) : null
+								<>
+									{plan.content ? (
+										<LessonPlanContent content={plan.content} />
+									) : null}
+									{feedbackGenerationId ? (
+										<LessonPlanFeedbackCard
+											onSubmit={feedbackSubmitter(
+												plan.id,
+												feedbackGenerationId,
+											)}
+											onReload={() => void planQuery.refetch()}
+											isReloading={planQuery.isFetching}
+										/>
+									) : null}
+								</>
 							) : (
 								<LessonPlanGenerationStatus
 									status={plan.status}
