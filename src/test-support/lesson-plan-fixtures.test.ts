@@ -4,6 +4,8 @@ import { type FakeApi, installFakeApi } from "./fake-api";
 import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
+	COLD_WAR_AWAITING_FEEDBACK,
+	COLD_WAR_GENERATION,
 	ETHICS,
 	lessonPlanPath,
 	lessonPlansPage,
@@ -29,6 +31,16 @@ describe("lesson plan fixtures", () => {
 		expect(
 			[COLD_WAR, ETHICS, VARGAS_ERA, BRAZIL_EMPIRE].map(({ status }) => status),
 		).toEqual(["COMPLETED", "PROCESSING", "FAILED", "PENDING"]);
+	});
+
+	it("has the completed plan approved, and a copy of it awaiting feedback", () => {
+		expect(COLD_WAR.approved_generation).toBe(COLD_WAR_GENERATION.id);
+		expect(COLD_WAR_AWAITING_FEEDBACK).toMatchObject({
+			id: COLD_WAR.id,
+			status: "COMPLETED",
+			approved_generation: null,
+			current_generation: { id: COLD_WAR_GENERATION.id, feedback: "" },
+		});
 	});
 
 	it("builds a last page that counts its own plans", () => {

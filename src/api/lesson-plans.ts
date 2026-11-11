@@ -22,6 +22,22 @@ export type LessonPlanStatus = components["schemas"]["StatusEnum"];
 export type LessonPlanPage = components["schemas"]["PaginatedLessonPlanList"];
 export type PlanContent = components["schemas"]["PlanContent"];
 export type PlanStep = components["schemas"]["PlanStep"];
+export type LessonPlanGeneration =
+	components["schemas"]["LessonPlanGenerationSummary"];
+export type LessonPlanFeedbackAction = components["schemas"]["ActionEnum"];
+
+// O que o professor responde sobre a versão na tela: Sim (`APPROVE`) e Não (`REJECT`) não levam
+// texto; Detalhar (`REFINE`) leva o ajuste pedido.
+export type LessonPlanFeedbackChoice =
+	| { action: Exclude<LessonPlanFeedbackAction, "REFINE"> }
+	| { action: "REFINE"; instructions: string };
+
+export type LessonPlanFeedbackRequest = LessonPlanFeedbackChoice & {
+	planId: string;
+	// `id` de `current_generation` na tela: com ele, o backend recusa a resposta sobre uma versão
+	// que já mudou (outra aba, outro aparelho) em vez de aplicá-la à versão nova.
+	generationId: string;
+};
 
 // As quatro respostas da conversa. `duration_minutes` e `notes` também são aceitos no `POST`, mas
 // são opcionais, o design não os pergunta e o backend aplica o padrão (50 e "").
@@ -85,6 +101,30 @@ export function createLessonPlan({
 export function retryLessonPlan(id: string): Promise<LessonPlan> {
 	return apiRequest("post", "/lesson-plans/{id}/retry/", {
 		pathParams: { id },
+	});
+}
+
+/**
+ * Resposta do professor sobre a versão atual. Sim responde `200`, já aprovado; Não e Detalhar
+ * respondem `202` com o plano de volta em `PENDING`, gerando a versão nova.
+ */
+export function sendLessonPlanFeedback(
+	request: LessonPlanFeedbackRequest,
+): Promise<LessonPlan> {
+	const { planId, generationId } = request;
+	// `instructions` só vai no `REFINE`: nas outras ações o backend o descarta.
+	const body =
+		request.action === "REFINE"
+			? {
+					action: request.action,
+					instructions: request.instructions,
+					generation: generationId,
+				}
+			: { action: request.action, generation: generationId };
+
+	return apiRequest("post", "/lesson-plans/{id}/feedback/", {
+		pathParams: { id: planId },
+		body,
 	});
 }
 
@@ -166,6 +206,23 @@ export function useRetryLessonPlan() {
 
 	return useMutation({
 		mutationFn: retryLessonPlan,
+		onSuccess: (plan) => {
+			queryClient.setQueryData(queryKeys.lessonPlan(plan.id), plan);
+			invalidateLessonPlanLists(queryClient);
+		},
+	});
+}
+
+/**
+ * Sim, Não e Detalhar do plano concluído. O plano devolvido vai para o cache do detalhe: aprovado,
+ * a tela esconde os botões; em `PENDING`, ela volta ao acompanhamento da geração, e o polling de
+ * `useLessonPlan` recomeça. O envio nunca é repetido sozinho (Não e Detalhar gastam a cota diária).
+ */
+export function useLessonPlanFeedback() {
+	const queryClient = useQueryClient();
+
+	return useMutation({
+		mutationFn: sendLessonPlanFeedback,
 		onSuccess: (plan) => {
 			queryClient.setQueryData(queryKeys.lessonPlan(plan.id), plan);
 			invalidateLessonPlanLists(queryClient);

@@ -4,6 +4,94 @@
  */
 
 export interface paths {
+    "/api/v1/ai/providers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/ai/providers/` — modelos de IA cadastrados pelo administrador (§4.8). Só admin. */
+        get: operations["ai_providers_list"];
+        put?: never;
+        /** @description `/ai/providers/` — modelos de IA cadastrados pelo administrador (§4.8). Só admin. */
+        post: operations["ai_providers_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/providers/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/ai/providers/` — modelos de IA cadastrados pelo administrador (§4.8). Só admin. */
+        get: operations["ai_providers_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description `/ai/providers/` — modelos de IA cadastrados pelo administrador (§4.8). Só admin. */
+        delete: operations["ai_providers_destroy"];
+        options?: never;
+        head?: never;
+        /** @description `/ai/providers/` — modelos de IA cadastrados pelo administrador (§4.8). Só admin. */
+        patch: operations["ai_providers_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/ai/providers/{id}/activate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `/ai/providers/` — modelos de IA cadastrados pelo administrador (§4.8). Só admin. */
+        post: operations["ai_providers_activate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/providers/{id}/models/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `/ai/providers/` — modelos de IA cadastrados pelo administrador (§4.8). Só admin. */
+        get: operations["ai_providers_models_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/providers/{id}/test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description `/ai/providers/` — modelos de IA cadastrados pelo administrador (§4.8). Só admin. */
+        post: operations["ai_providers_test_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/logout/": {
         parameters: {
             query?: never;
@@ -154,15 +242,49 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description `GET/POST /institutions/`, `POST /institutions/{id}/memberships/` — só admin. */
+        /**
+         * @description `GET/POST /institutions/`, `GET/PATCH/DELETE /institutions/{id}/`,
+         *     `POST /institutions/{id}/memberships/` — só admin.
+         */
         get: operations["institutions_list"];
         put?: never;
-        /** @description `GET/POST /institutions/`, `POST /institutions/{id}/memberships/` — só admin. */
+        /**
+         * @description `GET/POST /institutions/`, `GET/PATCH/DELETE /institutions/{id}/`,
+         *     `POST /institutions/{id}/memberships/` — só admin.
+         */
         post: operations["institutions_create"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/institutions/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description `GET/POST /institutions/`, `GET/PATCH/DELETE /institutions/{id}/`,
+         *     `POST /institutions/{id}/memberships/` — só admin.
+         */
+        get: operations["institutions_retrieve"];
+        put?: never;
+        post?: never;
+        /**
+         * @description `GET/POST /institutions/`, `GET/PATCH/DELETE /institutions/{id}/`,
+         *     `POST /institutions/{id}/memberships/` — só admin.
+         */
+        delete: operations["institutions_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * @description `GET/POST /institutions/`, `GET/PATCH/DELETE /institutions/{id}/`,
+         *     `POST /institutions/{id}/memberships/` — só admin.
+         */
+        patch: operations["institutions_partial_update"];
         trace?: never;
     };
     "/api/v1/institutions/{id}/memberships/": {
@@ -174,7 +296,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description `GET/POST /institutions/`, `POST /institutions/{id}/memberships/` — só admin. */
+        /**
+         * @description `GET/POST /institutions/`, `GET/PATCH/DELETE /institutions/{id}/`,
+         *     `POST /institutions/{id}/memberships/` — só admin.
+         */
         post: operations["institutions_memberships_create"];
         delete?: never;
         options?: never;
@@ -189,10 +314,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` (§6.1). */
+        /**
+         * @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` e
+         *     `POST .../feedback/` (§6.1).
+         */
         get: operations["lesson_plans_list"];
         put?: never;
-        /** @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` (§6.1). */
+        /**
+         * @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` e
+         *     `POST .../feedback/` (§6.1).
+         */
         post: operations["lesson_plans_create"];
         delete?: never;
         options?: never;
@@ -207,12 +338,38 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` (§6.1). */
+        /**
+         * @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` e
+         *     `POST .../feedback/` (§6.1).
+         */
         get: operations["lesson_plans_retrieve"];
         put?: never;
         post?: never;
-        /** @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` (§6.1). */
+        /**
+         * @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` e
+         *     `POST .../feedback/` (§6.1).
+         */
         delete: operations["lesson_plans_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lesson-plans/{id}/feedback/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` e
+         *     `POST .../feedback/` (§6.1).
+         */
+        post: operations["lesson_plans_feedback_create"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -227,7 +384,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` (§6.1). */
+        /**
+         * @description `GET/POST /lesson-plans/`, `GET/DELETE /lesson-plans/{id}/`, `POST .../retry/` e
+         *     `POST .../feedback/` (§6.1).
+         */
         post: operations["lesson_plans_retry_create"];
         delete?: never;
         options?: never;
@@ -303,6 +463,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reports/lesson-plans/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /reports/lesson-plans/` — relatório de planos de aula, só admin. */
+        get: operations["reports_lesson_plans_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/lesson-plans/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /reports/lesson-plans/export/` — um plano por linha, em CSV ou XLSX. */
+        get: operations["reports_lesson_plans_export_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/summary/": {
         parameters: {
             query?: never;
@@ -312,6 +506,40 @@ export interface paths {
         };
         /** @description `GET /reports/summary/` — os três números do painel, só admin (§4.7, §6.1). */
         get: operations["reports_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/teachers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /reports/teachers/` — uso por professor, paginado, só admin. */
+        get: operations["reports_teachers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/teachers/export/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description `GET /reports/teachers/export/` — a tabela inteira de uso por professor, em CSV ou XLSX. */
+        get: operations["reports_teachers_export_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -437,10 +665,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description `GET /wellbeing/categories/` — qualquer usuário autenticado (§6.1). */
+        /** @description `GET` para qualquer autenticado; `POST`/`PATCH`/`DELETE` só `IsAdmin` (§6.1). */
         get: operations["wellbeing_categories_list"];
         put?: never;
-        post?: never;
+        /** @description `GET` para qualquer autenticado; `POST`/`PATCH`/`DELETE` só `IsAdmin` (§6.1). */
+        post: operations["wellbeing_categories_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -454,14 +683,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description `GET /wellbeing/categories/` — qualquer usuário autenticado (§6.1). */
+        /** @description `GET` para qualquer autenticado; `POST`/`PATCH`/`DELETE` só `IsAdmin` (§6.1). */
         get: operations["wellbeing_categories_retrieve"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** @description `GET` para qualquer autenticado; `POST`/`PATCH`/`DELETE` só `IsAdmin` (§6.1). */
+        delete: operations["wellbeing_categories_destroy"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** @description `GET` para qualquer autenticado; `POST`/`PATCH`/`DELETE` só `IsAdmin` (§6.1). */
+        patch: operations["wellbeing_categories_partial_update"];
         trace?: never;
     };
     "/api/v1/wellbeing/modules/": {
@@ -546,6 +777,42 @@ export interface paths {
         patch: operations["wellbeing_modules_partial_update"];
         trace?: never;
     };
+    "/api/v1/wellbeing/modules/{id}/cover/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description `GET` para qualquer autenticado; `POST`/`PATCH`/`DELETE` só `IsAdmin` (§6.1).
+         *
+         *     Decisão sinalizada — upload de mídia: a arquitetura não especifica se entra como
+         *     serializer aninhado no `PATCH` do módulo ou como sub-rota dedicada. Optamos pela
+         *     sub-rota (`POST /wellbeing/modules/{id}/media/`,
+         *     `DELETE /wellbeing/modules/{id}/media/{media_id}/`) por ser o padrão já usado no
+         *     domínio `accounts` para sub-recurso (`/institutions/{id}/memberships/`) e por não
+         *     exigir um serializer aninhado com múltiplos arquivos no `PATCH` do módulo.
+         */
+        post: operations["wellbeing_modules_cover_create"];
+        /**
+         * @description `GET` para qualquer autenticado; `POST`/`PATCH`/`DELETE` só `IsAdmin` (§6.1).
+         *
+         *     Decisão sinalizada — upload de mídia: a arquitetura não especifica se entra como
+         *     serializer aninhado no `PATCH` do módulo ou como sub-rota dedicada. Optamos pela
+         *     sub-rota (`POST /wellbeing/modules/{id}/media/`,
+         *     `DELETE /wellbeing/modules/{id}/media/{media_id}/`) por ser o padrão já usado no
+         *     domínio `accounts` para sub-recurso (`/institutions/{id}/memberships/`) e por não
+         *     exigir um serializer aninhado com múltiplos arquivos no `PATCH` do módulo.
+         */
+        delete: operations["wellbeing_modules_cover_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/wellbeing/modules/{id}/media/": {
         parameters: {
             query?: never;
@@ -602,6 +869,51 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Saída do provedor. A chave nunca sai: só os 4 últimos caracteres. */
+        AIProvider: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly provider_type: components["schemas"]["ProviderTypeEnum"];
+            /** Format: uri */
+            readonly base_url: string;
+            readonly model: string;
+            readonly api_key_last4: string | null;
+            readonly json_mode: boolean;
+            readonly timeout_seconds: number;
+            /** Format: decimal */
+            readonly price_input_per_million: string | null;
+            /** Format: decimal */
+            readonly price_output_per_million: string | null;
+            readonly is_active: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        AIProviderCreate: {
+            name: string;
+            provider_type: components["schemas"]["ProviderTypeEnum"];
+            /** Format: uri */
+            base_url: string;
+            model: string;
+            api_key: string;
+            /** @default true */
+            json_mode: boolean;
+            /** @default 60 */
+            timeout_seconds: number;
+            /** Format: decimal */
+            price_input_per_million?: string | null;
+            /** Format: decimal */
+            price_output_per_million?: string | null;
+        };
+        /**
+         * @description * `APPROVE` - Aprovar
+         *     * `REJECT` - Gerar de novo
+         *     * `REFINE` - Detalhar
+         * @enum {string}
+         */
+        ActionEnum: "APPROVE" | "REJECT" | "REFINE";
         Activity: {
             /** Format: uuid */
             readonly id: string;
@@ -627,12 +939,30 @@ export interface components {
             starts_at: string;
             reminder_enabled?: boolean;
         };
+        BreakdownRow: {
+            name: string;
+            total: number;
+            completed: number;
+        };
+        ConnectionCheck: {
+            readonly model: string;
+            readonly latency_ms: number;
+            readonly input_tokens: number;
+            readonly output_tokens: number;
+        };
         /** @description Só para documentação do schema (`drf-spectacular`) — não valida entrada. */
         DailySummary: {
             lesson_plans: number;
             lessons: number;
             activities: number;
         };
+        /**
+         * @description * `APPROVE` - Aprovar
+         *     * `REJECT` - Gerar de novo
+         *     * `REFINE` - Detalhar
+         * @enum {string}
+         */
+        FeedbackEnum: "APPROVE" | "REJECT" | "REFINE";
         /** @description Só para documentação do schema (`drf-spectacular`) — não valida entrada. */
         HealthCheck: {
             status: string;
@@ -709,6 +1039,9 @@ export interface components {
             readonly estimated_cost: string | null;
             /** Format: date-time */
             readonly generated_at: string | null;
+            readonly current_generation: components["schemas"]["LessonPlanGenerationSummary"] | null;
+            /** Format: uuid */
+            readonly approved_generation: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -721,6 +1054,39 @@ export interface components {
             topic: string;
             duration_minutes?: number;
             notes?: string;
+        };
+        /** @description `instructions` só vale em `REFINE`; nas outras ações é descartado. */
+        LessonPlanFeedback: {
+            action: components["schemas"]["ActionEnum"];
+            instructions?: string;
+            /** Format: uuid */
+            generation?: string;
+        };
+        /** @description Versão mais recente do plano: o `id` e o `feedback` que o app usa no fluxo. */
+        LessonPlanGenerationSummary: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly version: number;
+            readonly status: components["schemas"]["StatusEnum"];
+            readonly refinement_instructions: string;
+            readonly feedback: components["schemas"]["FeedbackEnum"];
+            /** Format: date-time */
+            readonly feedback_at: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /** @description Só para documentação do schema (`drf-spectacular`) — não valida entrada. */
+        LessonPlanReport: {
+            total: number;
+            completed: number;
+            failed: number;
+            in_progress: number;
+            /** Format: double */
+            success_rate: number;
+            /** Format: double */
+            average_generation_seconds: number | null;
+            by_subject: components["schemas"]["BreakdownRow"][];
+            by_grade: components["schemas"]["BreakdownRow"][];
         };
         Logout: {
             refresh: string;
@@ -774,6 +1140,21 @@ export interface components {
          * @enum {string}
          */
         NotificationKindEnum: "ACTIVITY_REMINDER" | "LESSON_PLAN_COMPLETED" | "LESSON_PLAN_FAILED";
+        PaginatedAIProviderList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["AIProvider"][];
+        };
         PaginatedActivityList: {
             /** @example 123 */
             count: number;
@@ -849,6 +1230,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Notification"][];
         };
+        PaginatedTeacherUsageList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["TeacherUsage"][];
+        };
         PaginatedUserList: {
             /** @example 123 */
             count: number;
@@ -907,6 +1303,21 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /** @description Todos os campos opcionais. `api_key` em branco ou ausente mantém a chave atual. */
+        PatchedAIProviderUpdate: {
+            name?: string;
+            provider_type?: components["schemas"]["ProviderTypeEnum"];
+            /** Format: uri */
+            base_url?: string;
+            model?: string;
+            api_key?: string;
+            json_mode?: boolean;
+            timeout_seconds?: number;
+            /** Format: decimal */
+            price_input_per_million?: string | null;
+            /** Format: decimal */
+            price_output_per_million?: string | null;
+        };
         PatchedActivityUpdate: {
             /** Format: uuid */
             lesson_id?: string | null;
@@ -916,6 +1327,10 @@ export interface components {
             starts_at?: string;
             is_done?: boolean;
             reminder_enabled?: boolean;
+        };
+        PatchedInstitutionUpdate: {
+            name?: string;
+            is_active?: boolean;
         };
         PatchedLessonUpdate: {
             /** Format: uuid */
@@ -939,6 +1354,10 @@ export interface components {
             name?: string;
             is_active?: boolean;
         };
+        PatchedWellbeingCategoryUpdate: {
+            name?: string;
+            is_active?: boolean;
+        };
         PatchedWellbeingModuleUpdate: {
             /** Format: uuid */
             category?: string;
@@ -946,6 +1365,13 @@ export interface components {
             summary?: string;
             /** @description Markdown. */
             body?: string;
+            /**
+             * Format: uri
+             * @description Link público opcional (https). Vazio quando o módulo não tem link.
+             */
+            link_url?: string;
+            /** @description Obrigatório quando houver `link_url`; vazio quando não houver. */
+            link_title?: string;
             is_published?: boolean;
             position?: number;
         };
@@ -968,6 +1394,21 @@ export interface components {
          * @enum {string}
          */
         PlatformEnum: "IOS" | "ANDROID";
+        ProviderModels: {
+            readonly models: string[];
+        };
+        /**
+         * @description * `openai` - OpenAI
+         *     * `qwen` - Qwen
+         *     * `gemini` - Gemini
+         *     * `anthropic` - Claude
+         *     * `groq` - Groq
+         *     * `openrouter` - OpenRouter
+         *     * `ollama` - Ollama (local)
+         *     * `custom` - Outro compatível
+         * @enum {string}
+         */
+        ProviderTypeEnum: "openai" | "qwen" | "gemini" | "anthropic" | "groq" | "openrouter" | "ollama" | "custom";
         PushDevice: {
             /** Format: uuid */
             readonly id: string;
@@ -1009,6 +1450,19 @@ export interface components {
             email: string;
             name: string;
         };
+        TeacherUsage: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            /** Format: email */
+            readonly email: string;
+            readonly is_active: boolean;
+            readonly institutions: string[];
+            lesson_plans: number;
+            completed_lesson_plans: number;
+            /** Format: date-time */
+            last_lesson_plan_at: string | null;
+        };
         TokenObtainPair: {
             email: string;
             password: string;
@@ -1041,6 +1495,10 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        WellbeingCategoryCreate: {
+            name: string;
+            position?: number;
+        };
         WellbeingMedia: {
             /** Format: uuid */
             readonly id: string;
@@ -1072,6 +1530,18 @@ export interface components {
             readonly summary: string;
             /** @description Markdown. */
             readonly body: string;
+            /**
+             * Format: uri
+             * @description Link público opcional (https). Vazio quando o módulo não tem link.
+             */
+            readonly link_url: string;
+            /** @description Obrigatório quando houver `link_url`; vazio quando não houver. */
+            readonly link_title: string;
+            /**
+             * Format: uri
+             * @description URL da imagem de capa; `null` sem capa.
+             */
+            readonly cover: string | null;
             readonly is_published: boolean;
             readonly position: number;
             readonly media: components["schemas"]["WellbeingMedia"][];
@@ -1080,6 +1550,13 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        WellbeingModuleCover: {
+            /**
+             * Format: binary
+             * @description Imagem JPEG, PNG ou WebP de até 5 MB.
+             */
+            cover: string;
+        };
         WellbeingModuleCreate: {
             /** Format: uuid */
             category: string;
@@ -1087,6 +1564,13 @@ export interface components {
             summary?: string;
             /** @description Markdown. */
             body?: string;
+            /**
+             * Format: uri
+             * @description Link público opcional (https). Vazio quando o módulo não tem link.
+             */
+            link_url?: string;
+            /** @description Obrigatório quando houver `link_url`; vazio quando não houver. */
+            link_title?: string;
             is_published?: boolean;
             position?: number;
         };
@@ -1111,6 +1595,264 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    ai_providers_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAIProviderList"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ai_providers_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIProviderCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["AIProviderCreate"];
+                "multipart/form-data": components["schemas"]["AIProviderCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProvider"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ai_providers_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this ai provider. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProvider"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ai_providers_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this ai provider. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ai_providers_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this ai provider. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAIProviderUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAIProviderUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedAIProviderUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProvider"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ai_providers_activate_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this ai provider. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProvider"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ai_providers_models_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this ai provider. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderModels"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    ai_providers_test_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this ai provider. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionCheck"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     auth_logout_create: {
         parameters: {
             query?: never;
@@ -1467,6 +2209,104 @@ export interface operations {
             };
         };
     };
+    institutions_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this institution. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Institution"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    institutions_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this institution. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    institutions_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this institution. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedInstitutionUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedInstitutionUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedInstitutionUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Institution"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     institutions_memberships_create: {
         parameters: {
             query?: never;
@@ -1620,6 +2460,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    lesson_plans_feedback_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LessonPlanFeedback"];
+                "application/x-www-form-urlencoded": components["schemas"]["LessonPlanFeedback"];
+                "multipart/form-data": components["schemas"]["LessonPlanFeedback"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlan"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlan"];
+                };
             };
             /** @description Erro */
             default: {
@@ -1789,6 +2673,76 @@ export interface operations {
             };
         };
     };
+    reports_lesson_plans_retrieve: {
+        parameters: {
+            query?: {
+                end_date?: string;
+                institution?: string;
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonPlanReport"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reports_lesson_plans_export_retrieve: {
+        parameters: {
+            query?: {
+                end_date?: string;
+                /**
+                 * @description * `csv` - csv
+                 *     * `xlsx` - xlsx
+                 */
+                file_type?: "csv" | "xlsx";
+                institution?: string;
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo CSV (`;`) ou XLSX, conforme `file_type`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     reports_summary_retrieve: {
         parameters: {
             query?: never;
@@ -1804,6 +2758,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Summary"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reports_teachers_list: {
+        parameters: {
+            query?: {
+                end_date?: string;
+                institution?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedTeacherUsageList"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reports_teachers_export_retrieve: {
+        parameters: {
+            query?: {
+                end_date?: string;
+                /**
+                 * @description * `csv` - csv
+                 *     * `xlsx` - xlsx
+                 */
+                file_type?: "csv" | "xlsx";
+                institution?: string;
+                start_date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo CSV (`;`) ou XLSX, conforme `file_type`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
                 };
             };
             /** @description Erro */
@@ -2312,6 +3340,40 @@ export interface operations {
             };
         };
     };
+    wellbeing_categories_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WellbeingCategoryCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["WellbeingCategoryCreate"];
+                "multipart/form-data": components["schemas"]["WellbeingCategoryCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WellbeingCategory"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     wellbeing_categories_retrieve: {
         parameters: {
             query?: never;
@@ -2322,6 +3384,71 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WellbeingCategory"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    wellbeing_categories_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    wellbeing_categories_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedWellbeingCategoryUpdate"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedWellbeingCategoryUpdate"];
+                "multipart/form-data": components["schemas"]["PatchedWellbeingCategoryUpdate"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -2485,6 +3612,70 @@ export interface operations {
                 "multipart/form-data": components["schemas"]["PatchedWellbeingModuleUpdate"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WellbeingModule"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    wellbeing_modules_cover_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["WellbeingModuleCover"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WellbeingModule"];
+                };
+            };
+            /** @description Erro */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    wellbeing_modules_cover_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
