@@ -399,6 +399,146 @@ describe("schedule api", () => {
 			await waitFor(() => expect(result.current.isError).toBe(true));
 			expect(result.current.error).toMatchObject({ code: "FORBIDDEN" });
 		});
+
+		describe("opening from a wider window in cache", () => {
+			const WEEK_LESSONS = [PHILOSOPHY, HISTORY, CANCELED_BIOLOGY, SOCIOLOGY];
+
+			function cacheWindow(
+				window: UtcWindow,
+				lessons: Lesson[],
+				updatedAt?: number,
+			) {
+				queryClient.setQueryData(queryKeys.lessonsInWindow(window), lessons, {
+					updatedAt,
+				});
+			}
+
+			it("opens with the lessons of the day cut out of the week, before the API answers", async () => {
+				const todayGate = deferred<FakeApiResponse>();
+				api.on("GET", lessonsPagePath(TODAY), () => todayGate.promise);
+				cacheWindow(THIS_WEEK, WEEK_LESSONS);
+
+				const { result } = await renderHook(
+					() => useLessonsInWindow(TODAY, { initialFromWiderWindow: true }),
+					{ wrapper: providerOf(queryClient) },
+				);
+
+				expect(subjectsOf(result.current.data)).toEqual([
+					"Filosofia",
+					"História",
+					"Biologia",
+				]);
+				await act(async () =>
+					todayGate.resolve({ status: 200, body: lessonsPage([HISTORY]) }),
+				);
+			});
+
+			it("keeps the age of the week, and still asks the API for the day", async () => {
+				const todayGate = deferred<FakeApiResponse>();
+				api.on("GET", lessonsPagePath(TODAY), () => todayGate.promise);
+				const weekUpdatedAt = Date.now() - 10 * ONE_MINUTE_MS;
+				cacheWindow(THIS_WEEK, [PHILOSOPHY], weekUpdatedAt);
+
+				const { result } = await renderHook(
+					() => useLessonsInWindow(TODAY, { initialFromWiderWindow: true }),
+					{ wrapper: providerOf(queryClient) },
+				);
+
+				expect(result.current.dataUpdatedAt).toBe(weekUpdatedAt);
+				await act(async () =>
+					todayGate.resolve({
+						status: 200,
+						body: lessonsPage([PHILOSOPHY, HISTORY, CANCELED_BIOLOGY]),
+					}),
+				);
+				await waitFor(() =>
+					expect(subjectsOf(result.current.data)).toEqual([
+						"Filosofia",
+						"História",
+						"Biologia",
+					]),
+				);
+				expect(requestedLessonWindows(api)).toEqual([TODAY]);
+			});
+
+			it("uses the newest of the windows that contain the day", async () => {
+				const todayGate = deferred<FakeApiResponse>();
+				api.on("GET", lessonsPagePath(TODAY), () => todayGate.promise);
+				const now = Date.now();
+				cacheWindow(THIS_WEEK, [PHILOSOPHY], now - ONE_MINUTE_MS);
+				cacheWindow(toUtcWindow(localDay(-7), localDay(7)), [HISTORY], now);
+				cacheWindow(toUtcWindow(localDay(-1), localDay(1)), [SOCIOLOGY], 0);
+
+				const { result } = await renderHook(
+					() => useLessonsInWindow(TODAY, { initialFromWiderWindow: true }),
+					{ wrapper: providerOf(queryClient) },
+				);
+
+				expect(subjectsOf(result.current.data)).toEqual(["História"]);
+				await act(async () =>
+					todayGate.resolve({ status: 200, body: lessonsPage([HISTORY]) }),
+				);
+			});
+
+			it("ignores windows that do not contain the whole day, and lessons cached by id", async () => {
+				const todayGate = deferred<FakeApiResponse>();
+				api.on("GET", lessonsPagePath(TODAY), () => todayGate.promise);
+				cacheWindow(TOMORROW, [SOCIOLOGY]);
+				cacheWindow(
+					{
+						startsAfter: instantAt(0, 12, 0),
+						startsBefore: THIS_WEEK.startsBefore,
+					},
+					[CANCELED_BIOLOGY],
+				);
+				queryClient.setQueryData(queryKeys.lesson(PHILOSOPHY.id), PHILOSOPHY);
+
+				const { result } = await renderHook(
+					() => useLessonsInWindow(TODAY, { initialFromWiderWindow: true }),
+					{ wrapper: providerOf(queryClient) },
+				);
+
+				expect(result.current.data).toBeUndefined();
+				await act(async () =>
+					todayGate.resolve({ status: 200, body: lessonsPage([HISTORY]) }),
+				);
+				await waitFor(() => expect(result.current.data).toEqual([HISTORY]));
+			});
+
+			it("ignores a list under the window prefix whose key does not carry a window", async () => {
+				const todayGate = deferred<FakeApiResponse>();
+				api.on("GET", lessonsPagePath(TODAY), () => todayGate.promise);
+				queryClient.setQueryData(
+					[...queryKeys.lessonWindows, THIS_WEEK.startsAfter],
+					WEEK_LESSONS,
+				);
+
+				const { result } = await renderHook(
+					() => useLessonsInWindow(TODAY, { initialFromWiderWindow: true }),
+					{ wrapper: providerOf(queryClient) },
+				);
+
+				expect(result.current.data).toBeUndefined();
+				await act(async () =>
+					todayGate.resolve({ status: 200, body: lessonsPage([HISTORY]) }),
+				);
+			});
+
+			it("does not look at the cache of other windows unless asked to", async () => {
+				const todayGate = deferred<FakeApiResponse>();
+				api.on("GET", lessonsPagePath(TODAY), () => todayGate.promise);
+				cacheWindow(THIS_WEEK, WEEK_LESSONS);
+
+				const { result } = await renderHook(() => useLessonsInWindow(TODAY), {
+					wrapper: providerOf(queryClient),
+				});
+
+				expect(result.current.data).toBeUndefined();
+				await act(async () =>
+					todayGate.resolve({ status: 200, body: lessonsPage([HISTORY]) }),
+				);
+			});
+		});
 	});
 
 	describe("useLesson", () => {

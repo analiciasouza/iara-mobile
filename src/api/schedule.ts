@@ -9,9 +9,9 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 
-import type { UtcWindow } from "@/lib/dates";
+import { isWithinUtcWindow, type UtcWindow } from "@/lib/dates";
 
-import { newestCachedItem } from "./cached-item";
+import { type CachedItem, newestCachedItem } from "./cached-item";
 import { apiRequest } from "./client";
 import { fetchAllPages } from "./pagination";
 import { queryKeys } from "./query-keys";
@@ -74,20 +74,84 @@ type LessonsInWindowOptions = {
 	// Trocar de janela mantém as aulas da anterior até as da nova chegarem. Serve a quem não pode
 	// sumir com o conteúdo durante a busca, como o formulário que lista as aulas como opções.
 	keepPreviousWindow?: boolean;
+	// Abre já com as aulas de uma janela maior em cache que contém esta, como a semana da Agenda
+	// para a tela de um dia: a tela aparece na hora e, sem rede, continua legível.
+	initialFromWiderWindow?: boolean;
 	enabled?: boolean;
 };
+
+function windowOfKey(queryKey: readonly unknown[]): UtcWindow | null {
+	const [, , startsAfter, startsBefore] = queryKey;
+	if (typeof startsAfter !== "string" || typeof startsBefore !== "string") {
+		return null;
+	}
+	return { startsAfter, startsBefore };
+}
+
+function containsWindow(outer: UtcWindow, inner: UtcWindow): boolean {
+	return (
+		isWithinUtcWindow(inner.startsAfter, outer) &&
+		isWithinUtcWindow(inner.startsBefore, outer)
+	);
+}
+
+/**
+ * As aulas da janela, recortadas da janela em cache que a contém. Se mais de uma a contém, vale a
+ * buscada por último, que traz a versão mais nova.
+ */
+export function cachedLessonsInWindow(
+	queryClient: QueryClient,
+	window: UtcWindow,
+): CachedItem<Lesson[]> | undefined {
+	let newest: CachedItem<Lesson[]> | undefined;
+	const windows = queryClient
+		.getQueryCache()
+		.findAll({ queryKey: queryKeys.lessonWindows });
+	for (const { queryKey, state } of windows) {
+		const cachedWindow = windowOfKey(queryKey);
+		const lessons = queryClient.getQueryData<Lesson[]>(queryKey);
+		const updatedAt = state.dataUpdatedAt;
+		if (
+			cachedWindow &&
+			lessons &&
+			containsWindow(cachedWindow, window) &&
+			(!newest || updatedAt > newest.updatedAt)
+		) {
+			newest = {
+				item: lessons.filter((lesson) =>
+					isWithinUtcWindow(lesson.starts_at, window),
+				),
+				updatedAt,
+			};
+		}
+	}
+	return newest;
+}
 
 /**
  * Aulas da janela (§7.2 da arquitetura): a tela pede só o intervalo que mostra, nunca o histórico.
  */
 export function useLessonsInWindow(
 	window: UtcWindow,
-	{ keepPreviousWindow = false, enabled = true }: LessonsInWindowOptions = {},
+	{
+		keepPreviousWindow = false,
+		initialFromWiderWindow = false,
+		enabled = true,
+	}: LessonsInWindowOptions = {},
 ) {
+	const queryClient = useQueryClient();
+	const cachedLessons = () =>
+		initialFromWiderWindow
+			? cachedLessonsInWindow(queryClient, window)
+			: undefined;
+
 	return useQuery({
 		queryKey: queryKeys.lessonsInWindow(window),
 		queryFn: () => fetchLessons(window),
 		placeholderData: keepPreviousWindow ? keepPreviousData : undefined,
+		// A idade do dado é a da janela maior, para ele ser atualizado no prazo normal.
+		initialData: () => cachedLessons()?.item,
+		initialDataUpdatedAt: () => cachedLessons()?.updatedAt,
 		enabled,
 	});
 }

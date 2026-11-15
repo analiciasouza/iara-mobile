@@ -440,6 +440,50 @@ describe("ActivityForm", () => {
 		});
 	});
 
+	describe("starting on a given day", () => {
+		const CHOSEN_DAY = new Date(2026, 10, 18);
+
+		it("opens with the day already chosen and the rest empty", async () => {
+			await renderForm({ initialDate: CHOSEN_DAY });
+
+			expect(pickerField(DATE_LABEL)).toHaveAccessibilityValue({
+				text: "18/11/2026",
+			});
+			expect(
+				screen.getByLabelText(`${TITLE_LABEL}, obrigatório`),
+			).toHaveDisplayValue("");
+			expect(typeOption(STANDALONE)).toBeChecked();
+		});
+
+		it("sends the activity on that day without asking for the date again", async () => {
+			const { onSubmit } = await renderForm({ initialDate: CHOSEN_DAY });
+			await fireEvent.changeText(
+				screen.getByLabelText(`${TITLE_LABEL}, obrigatório`),
+				"Correção de provas",
+			);
+			await pick(TIME_LABEL, TEN_O_CLOCK);
+			await fireEvent.changeText(
+				screen.getByLabelText(`${DESCRIPTION_LABEL}, obrigatório`),
+				"Corrigir as provas do bimestre.",
+			);
+
+			await submit();
+
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+			expect(onSubmit.mock.calls[0][0]).toMatchObject({
+				startsAt: toUtcIso(new Date(2026, 10, 18, 10, 0)),
+			});
+		});
+
+		it("prefers the activity being edited over the given day", async () => {
+			await renderForm({ initialActivity: READING, initialDate: CHOSEN_DAY });
+
+			expect(pickerField(DATE_LABEL)).toHaveAccessibilityValue({
+				text: "14/09/2026",
+			});
+		});
+	});
+
 	describe("editing", () => {
 		it("opens filled with the activity, in local time", async () => {
 			await renderForm({ initialActivity: READING });

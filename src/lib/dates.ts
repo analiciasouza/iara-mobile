@@ -5,6 +5,8 @@ import {
 	endOfDay,
 	format,
 	isSameDay,
+	isValid,
+	parse,
 	set,
 	startOfDay,
 	startOfWeek,
@@ -20,6 +22,11 @@ const WEEKDAY_PATTERN = "EEEE";
 const WEEKDAY_ABBREVIATION_PATTERN = "EEEEEE";
 const DAY_OF_MONTH_PATTERN = "d";
 const MONTH_AND_YEAR_PATTERN = "MMMM yyyy";
+const DAY_KEY_PATTERN = "yyyy-MM-dd";
+// O `parse` do date-fns aceita ano e mês com menos dígitos: o formato é conferido antes.
+const DAY_KEY_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
+// "segunda-feira" a "sexta-feira"; sábado e domingo não têm o sufixo.
+const WEEKDAY_SUFFIX = /-feira$/;
 
 // A semana da agenda vai de segunda a domingo, como no design (decisão de 15 de outubro de 2026).
 const MONDAY = 1;
@@ -125,6 +132,38 @@ function capitalized(text: string): string {
 export function localWeekdayDayAndMonth(localDate: Date): string {
 	const weekday = format(localDate, WEEKDAY_PATTERN, { locale: ptBR });
 	return `${capitalized(weekday)}, ${localDayAndMonth(localDate)}`;
+}
+
+/**
+ * Dia da semana sem o "-feira", dia e mês (`Quarta, 18 de novembro`), lidos dos campos de relógio
+ * local de `localDate`: o título da tela do dia, mais curto que o de `localWeekdayDayAndMonth`.
+ */
+export function localShortWeekdayDayAndMonth(localDate: Date): string {
+	const weekday = format(localDate, WEEKDAY_PATTERN, { locale: ptBR }).replace(
+		WEEKDAY_SUFFIX,
+		"",
+	);
+	return `${capitalized(weekday)}, ${localDayAndMonth(localDate)}`;
+}
+
+/**
+ * Dia do relógio local em `AAAA-MM-DD` (`2026-11-18`), como vai no endereço da tela do dia. Não é
+ * um instante: o mesmo texto vale para o dia inteiro, no fuso do aparelho.
+ */
+export function localDayKey(localDate: Date): string {
+	return format(localDate, DAY_KEY_PATTERN);
+}
+
+/**
+ * O dia, à 0h do relógio local, de um texto `AAAA-MM-DD` de `localDayKey`. Devolve `null` para
+ * texto ausente, fora do formato ou de data que não existe (`2026-02-30`), como pode chegar num link.
+ */
+export function parseLocalDayKey(dayKey: string | undefined): Date | null {
+	if (!dayKey || !DAY_KEY_FORMAT.test(dayKey)) {
+		return null;
+	}
+	const localDay = parse(dayKey, DAY_KEY_PATTERN, new Date());
+	return isValid(localDay) ? startOfDay(localDay) : null;
 }
 
 /** Abreviação do dia da semana em maiúsculas (`SEG`), como na faixa de dias da agenda. */

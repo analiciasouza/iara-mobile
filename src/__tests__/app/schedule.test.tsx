@@ -15,6 +15,7 @@ import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
 import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
 import { queryClient } from "@/lib/query-client";
+import { serveActivities } from "@/test-support/activity-fixtures";
 import {
 	deferred,
 	errorResponse,
@@ -660,6 +661,69 @@ describe("schedule screen", () => {
 			await fireEvent.press(button("Voltar"));
 
 			expect(router.getPathname()).toBe("/");
+		});
+
+		it("opens the day pressed on the strip, in the Agenda tab", async () => {
+			serveActivities(api, []);
+			const { router } = await openLoadedSchedule();
+
+			await fireEvent.press(button("Terça-feira, 15 de setembro"));
+
+			expect(router.getPathname()).toBe("/schedule/day/2026-09-15");
+			expect(
+				await screen.findByRole("header", { name: "Terça, 15 de setembro" }),
+			).toBeOnTheScreen();
+			expect(selectedTabLabels()).toEqual(["Agenda"]);
+		});
+
+		it("opens the day of another week shown", async () => {
+			serveActivities(api, []);
+			const { router } = await openLoadedSchedule();
+			await goToNextWeek();
+
+			await fireEvent.press(button("Domingo, 27 de setembro"));
+
+			expect(router.getPathname()).toBe("/schedule/day/2026-09-27");
+		});
+	});
+
+	describe("create shortcut", () => {
+		it("opens the menu from the + button and the new lesson form, without a date", async () => {
+			const { router } = await openLoadedSchedule();
+
+			await fireEvent.press(button("Cadastrar"));
+			await fireEvent.press(
+				screen.getByRole("menuitem", { name: "Nova aula" }),
+			);
+
+			expect(router.getPathname()).toBe("/lesson-plans/lessons/new");
+			expect(router.getSearchParams()).toEqual({});
+			expect(
+				await screen.findByRole("header", { name: "Nova aula" }),
+			).toBeOnTheScreen();
+		});
+
+		it("opens the new activity form, and its back arrow lands on Planos de Aula", async () => {
+			const { router } = await openLoadedSchedule();
+			await fireEvent.press(button("Cadastrar"));
+			await fireEvent.press(
+				screen.getByRole("menuitem", { name: "Nova atividade" }),
+			);
+			expect(router.getPathname()).toBe("/lesson-plans/activities/new");
+			await screen.findByRole("button", { name: "Salvar" });
+
+			await fireEvent.press(button("Voltar"));
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+			expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
+		});
+
+		it("is disabled without connection", async () => {
+			cacheLessonsAndPlans();
+			onlineManager.setOnline(false);
+			await openLoadedSchedule();
+
+			expect(button("Cadastrar")).toBeDisabled();
 		});
 	});
 });

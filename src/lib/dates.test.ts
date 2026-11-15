@@ -5,17 +5,20 @@ import {
 	isSameLocalDay,
 	isWithinUtcWindow,
 	localDayAndMonth,
+	localDayKey,
 	localDayOfMonth,
 	localLongDate,
 	localMonthAndYear,
 	localShortDate,
 	localShortTime,
+	localShortWeekdayDayAndMonth,
 	localToday,
 	localWeekDays,
 	localWeekdayAbbreviation,
 	localWeekdayDayAndMonth,
 	localWeekEnd,
 	localWeekStart,
+	parseLocalDayKey,
 	relativeDayLabel,
 	relativeShortDateTime,
 	shortTime,
@@ -617,6 +620,69 @@ describe("dates", () => {
 			expect(localWeekdayDayAndMonth(wallClock(2026, 8, 20, 23, 59))).toBe(
 				"Domingo, 20 de setembro",
 			);
+		});
+	});
+
+	describe("localShortWeekdayDayAndMonth", () => {
+		it("drops the -feira suffix of the weekdays, keeping the day and the month", () => {
+			const titles = [16, 17, 18, 19, 20, 21, 22].map((day) =>
+				localShortWeekdayDayAndMonth(wallClock(2026, 10, day, 23, 59)),
+			);
+
+			expect(titles).toEqual([
+				"Segunda, 16 de novembro",
+				"Terça, 17 de novembro",
+				"Quarta, 18 de novembro",
+				"Quinta, 19 de novembro",
+				"Sexta, 20 de novembro",
+				"Sábado, 21 de novembro",
+				"Domingo, 22 de novembro",
+			]);
+		});
+	});
+
+	describe("localDayKey", () => {
+		it("writes the local day as year, month and day, padded with zeros", () => {
+			expect(localDayKey(wallClock(2026, 0, 5))).toBe("2026-01-05");
+			expect(localDayKey(wallClock(2026, 10, 18, 23, 59))).toBe("2026-11-18");
+		});
+
+		it("reads the wall clock fields, whatever the device time zone", () => {
+			mockDeviceTimeZone(TOKYO);
+
+			expect(localDayKey(wallClock(2026, 10, 18, 0, 0))).toBe("2026-11-18");
+		});
+	});
+
+	describe("parseLocalDayKey", () => {
+		it("reads the day back at midnight of the local clock", () => {
+			const localDay = parseLocalDayKey("2026-11-18");
+
+			expect(localDay && wallClockFields(localDay)).toEqual({
+				year: 2026,
+				monthIndex: 10,
+				day: 18,
+				hours: 0,
+				minutes: 0,
+			});
+		});
+
+		it("undoes localDayKey", () => {
+			const localDay = wallClock(2026, 1, 28);
+
+			expect(parseLocalDayKey(localDayKey(localDay))).toEqual(localDay);
+		});
+
+		it.each([
+			["missing", undefined],
+			["empty", ""],
+			["out of the format", "18/11/2026"],
+			["with a short month", "2026-1-05"],
+			["with the time", "2026-11-18T10:00"],
+			["of a day that does not exist", "2026-02-30"],
+			["of a month that does not exist", "2026-13-01"],
+		])("gives no day for a text %s", (_case, dayKey) => {
+			expect(parseLocalDayKey(dayKey)).toBeNull();
 		});
 	});
 

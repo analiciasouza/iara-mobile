@@ -41,6 +41,8 @@ export type ActivityFormValues = {
 type ActivityFormProps = {
 	// Atividade que preenche o formulário na edição; sem ela, o formulário abre vazio.
 	initialActivity?: Activity;
+	// Dia, em relógio local, que já vem escolhido no formulário vazio, como o dia aberto na Agenda.
+	initialDate?: Date | null;
 	lessonOptions: readonly SelectOption<string>[];
 	// Avisam a tela da data e da aula escolhidas: as opções de aula dependem das duas.
 	onDateChange?: (localDay: Date) => void;
@@ -135,6 +137,7 @@ function valuesOf({
 /** Formulário do cadastro e da edição de atividade: os mesmos campos, com o botão "Salvar". */
 export function ActivityForm({
 	initialActivity,
+	initialDate = null,
 	lessonOptions,
 	onDateChange,
 	onLessonChange,
@@ -152,7 +155,9 @@ export function ActivityForm({
 		ActivityFormOutput
 	>({
 		resolver: zodResolver(activitySchema),
-		defaultValues: initialActivity ? formOf(initialActivity) : EMPTY_FORM,
+		defaultValues: initialActivity
+			? formOf(initialActivity)
+			: { ...EMPTY_FORM, date: initialDate },
 	});
 
 	const showFailure = (error: unknown) => {

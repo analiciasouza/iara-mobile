@@ -31,6 +31,8 @@ export type LessonFormValues = {
 type LessonFormProps = {
 	// Aula que preenche o formulário na edição; sem ela, o formulário abre vazio.
 	initialLesson?: Lesson;
+	// Dia, em relógio local, que já vem escolhido no formulário vazio, como o dia aberto na Agenda.
+	initialDate?: Date | null;
 	planOptions: readonly SelectOption<string>[];
 	submitLabel: string;
 	// Rejeitar com o erro da API marca os campos e mostra o alerta; o formulário não é limpo.
@@ -116,6 +118,7 @@ function valuesOf({
 /** Formulário de "Nova aula" e de "Editar Aula": os mesmos blocos, com o botão de cada tela. */
 export function LessonForm({
 	initialLesson,
+	initialDate = null,
 	planOptions,
 	submitLabel,
 	onSubmit,
@@ -129,7 +132,9 @@ export function LessonForm({
 		LessonFormOutput
 	>({
 		resolver: zodResolver(lessonSchema),
-		defaultValues: initialLesson ? formOf(initialLesson) : EMPTY_FORM,
+		defaultValues: initialLesson
+			? formOf(initialLesson)
+			: { ...EMPTY_FORM, date: initialDate },
 	});
 
 	const showFailure = (error: unknown) => {

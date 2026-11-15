@@ -13,6 +13,7 @@ import { queryKeys } from "@/api/query-keys";
 import type { Activity } from "@/api/schedule";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
+import { localDayKey } from "@/lib/dates";
 import { lessonOptionsWindow } from "@/lib/lesson-options";
 import { queryClient } from "@/lib/query-client";
 import {
@@ -266,6 +267,63 @@ describe("new activity screen", () => {
 			);
 			// A aula escolhida veio da janela anterior, que ficou em cache.
 			expect(api.requestsTo("GET", lessonPath(HISTORY.id))).toHaveLength(0);
+		});
+
+		describe("opened on a day of the Agenda", () => {
+			async function openOnDay(daysFromToday: number) {
+				await renderRouter(APP_DIRECTORY, {
+					initialUrl: `${NEW_ACTIVITY_URL}?date=${localDayKey(localDay(daysFromToday))}`,
+				});
+				await screen.findByRole("button", { name: SUBMIT_LABEL });
+			}
+
+			it("opens with the day of the route already chosen", async () => {
+				await openOnDay(TOMORROW);
+
+				expect(
+					screen.getByRole("button", {
+						name: DATE_LABEL,
+						includeHiddenElements: true,
+					}),
+				).toHaveAccessibilityValue({ text: "15/09/2026" });
+			});
+
+			it("offers the lessons around that day, and not around today", async () => {
+				serveLessons(api, [PHILOSOPHY, HISTORY, FAR_LESSON]);
+				await openOnDay(FAR_DAY);
+
+				await fireEvent.press(
+					screen.getByRole("combobox", { name: LESSON_LABEL }),
+				);
+
+				await waitFor(() =>
+					expect(lessonOptionLabels()).toEqual([FAR_LESSON_OPTION]),
+				);
+				expect(requestedLessonWindows(api)).toEqual([
+					lessonOptionsWindow(localDay(FAR_DAY)),
+				]);
+			});
+
+			it("posts the activity on that day", async () => {
+				acceptPost();
+				await openOnDay(TOMORROW);
+				await fireEvent.changeText(
+					screen.getByLabelText(TITLE_LABEL),
+					CREATED_ACTIVITY.title,
+				);
+				await pick(TIME_LABEL, new Date(2026, 0, 1, 15, 0));
+				await fireEvent.changeText(
+					screen.getByLabelText(DESCRIPTION_LABEL),
+					CREATED_ACTIVITY.description,
+				);
+
+				await fireEvent.press(button(SUBMIT_LABEL));
+
+				await waitFor(() => expect(postRequests()).toHaveLength(1));
+				expect(postRequests()[0].body).toMatchObject({
+					starts_at: CREATED_ACTIVITY.starts_at,
+				});
+			});
 		});
 
 		it("keeps the Planos de Aula tab selected", async () => {

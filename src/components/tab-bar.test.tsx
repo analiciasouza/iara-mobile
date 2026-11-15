@@ -1,7 +1,12 @@
-import { Stack, Tabs, useNavigation } from "expo-router";
+import { router as appRouter, Stack, Tabs, useNavigation } from "expo-router";
 import type { ParamListBase } from "expo-router/react-navigation";
 import type { BottomTabNavigationProp } from "expo-router/tabs";
-import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import {
+	act,
+	fireEvent,
+	renderRouter,
+	screen,
+} from "expo-router/testing-library";
 import { useEffect } from "react";
 import { StyleSheet, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -166,6 +171,75 @@ describe("TabBar", () => {
 
 		expect(router.getPathname()).toBe("/");
 		expect(selectedTabLabels()).toEqual(["Início"]);
+	});
+
+	describe("pressing the selected tab of a stack", () => {
+		// A pilha de Planos de Aula com uma tela de segundo nível, e a primeira tela como âncora.
+		function lessonPlansStack(
+			listener?: TabPressListener,
+		): Record<string, unknown> {
+			const stack = listener
+				? homeStackListeningToTabPress(listener)
+				: HomeStackLayout;
+			return {
+				"lesson-plans/_layout": {
+					default: stack,
+					unstable_settings: { anchor: "index" },
+				},
+				"lesson-plans/index": screenNamed("Planos de Aula"),
+				"lesson-plans/activities": screenNamed("Atividades"),
+			};
+		}
+
+		function routesWith(listener?: TabPressListener) {
+			const { "lesson-plans": _flatLessonPlans, ...otherTabs } =
+				FIVE_TAB_ROUTES;
+			return { ...otherTabs, ...lessonPlansStack(listener) };
+		}
+
+		async function openActivities(initialUrl: string) {
+			const router = await renderRouter(routesWith(), { initialUrl });
+			await act(async () => appRouter.push("/lesson-plans/activities"));
+			return router;
+		}
+
+		it("goes back to the first screen of the tab, without waiting for the next frame", async () => {
+			const router = await openActivities("/lesson-plans");
+
+			await fireEvent.press(
+				screen.getByRole("tab", { name: "Planos de Aula" }),
+			);
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+			expect(screen.getByText("Tela Planos de Aula")).toBeOnTheScreen();
+		});
+
+		it("goes to the first screen of the tab when the screen came from another tab", async () => {
+			const router = await openActivities("/");
+
+			await fireEvent.press(
+				screen.getByRole("tab", { name: "Planos de Aula" }),
+			);
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+			expect(screen.getByText("Tela Planos de Aula")).toBeOnTheScreen();
+			expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
+		});
+
+		it("stays on the screen when the press is cancelled", async () => {
+			const router = await renderRouter(
+				routesWith((tabPress) => tabPress.preventDefault()),
+				{ initialUrl: "/lesson-plans" },
+			);
+			await act(async () => appRouter.push("/lesson-plans/activities"));
+
+			await fireEvent.press(
+				screen.getByRole("tab", { name: "Planos de Aula" }),
+			);
+			await act(async () => jest.runOnlyPendingTimers());
+
+			expect(router.getPathname()).toBe("/lesson-plans/activities");
+		});
 	});
 
 	it("shows no tab for a route that is not one of the five", async () => {

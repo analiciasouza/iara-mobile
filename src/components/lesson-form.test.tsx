@@ -386,6 +386,64 @@ describe("LessonForm", () => {
 		});
 	});
 
+	describe("starting on a given day", () => {
+		const CHOSEN_DAY = new Date(2026, 10, 18);
+
+		it("opens with the day already chosen and the rest empty", async () => {
+			await renderForm({ initialDate: CHOSEN_DAY });
+
+			expect(pickerField(DATE_LABEL)).toHaveAccessibilityValue({
+				text: "18/11/2026",
+			});
+			expect(screen.getByLabelText(SUBJECT_LABEL)).toHaveDisplayValue("");
+			expect(pickerField(START_LABEL)).toHaveAccessibilityValue({
+				text: "--:--",
+			});
+		});
+
+		it("sends the lesson on that day without asking for the date again", async () => {
+			const { onSubmit } = await renderForm({ initialDate: CHOSEN_DAY });
+			await fireEvent.changeText(
+				screen.getByLabelText(SUBJECT_LABEL),
+				"Sociologia",
+			);
+			await fireEvent.changeText(
+				screen.getByLabelText(CLASS_LABEL),
+				"3º Médio B",
+			);
+			await pick(START_LABEL, HALF_PAST_SEVEN);
+			await pick(END_LABEL, TEN_PAST_NINE);
+
+			await submit();
+
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+			expect(onSubmit.mock.calls[0][0]).toMatchObject({
+				startsAt: toUtcIso(new Date(2026, 10, 18, 7, 30)),
+				endsAt: toUtcIso(new Date(2026, 10, 18, 9, 10)),
+			});
+		});
+
+		it("lets the day be changed", async () => {
+			const { onSubmit } = await renderForm({ initialDate: CHOSEN_DAY });
+			await fillRequiredFields();
+
+			await submit();
+
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+			expect(onSubmit.mock.calls[0][0]).toMatchObject({
+				startsAt: toUtcIso(new Date(2026, 2, 20, 7, 30)),
+			});
+		});
+
+		it("prefers the lesson being edited over the given day", async () => {
+			await renderForm({ initialLesson: PHILOSOPHY, initialDate: CHOSEN_DAY });
+
+			expect(pickerField(DATE_LABEL)).toHaveAccessibilityValue({
+				text: "14/09/2026",
+			});
+		});
+	});
+
 	describe("editing", () => {
 		it("opens filled with the lesson, in local time", async () => {
 			await renderForm({ initialLesson: PHILOSOPHY });

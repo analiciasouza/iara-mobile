@@ -1,3 +1,4 @@
+import { type Href, useRouter } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import type { LucideIcon } from "lucide-react-native";
 // Um arquivo por ícone: o Metro não elimina o que não é usado, e o import pela raiz do
@@ -14,6 +15,8 @@ import { Colors, Sizes } from "@/constants/theme";
 
 type TabDefinition = {
 	routeName: string;
+	// Endereço da primeira tela da aba, para onde a pilha volta quando a aba é tocada de novo.
+	firstScreen: Href;
 	label: string;
 	Icon: LucideIcon;
 };
@@ -21,11 +24,31 @@ type TabDefinition = {
 // A ordem desta lista é a ordem das abas na tela, independentemente da ordem em que o
 // Expo Router descobre os arquivos de rota.
 const TABS: readonly TabDefinition[] = [
-	{ routeName: "(home)", label: "Início", Icon: House },
-	{ routeName: "lesson-plans", label: "Planos de Aula", Icon: NotebookText },
-	{ routeName: "schedule", label: "Agenda", Icon: CalendarDays },
-	{ routeName: "wellbeing", label: "Bem-Estar", Icon: Sprout },
-	{ routeName: "profile", label: "Perfil", Icon: UserRound },
+	{ routeName: "(home)", firstScreen: "/", label: "Início", Icon: House },
+	{
+		routeName: "lesson-plans",
+		firstScreen: "/lesson-plans",
+		label: "Planos de Aula",
+		Icon: NotebookText,
+	},
+	{
+		routeName: "schedule",
+		firstScreen: "/schedule",
+		label: "Agenda",
+		Icon: CalendarDays,
+	},
+	{
+		routeName: "wellbeing",
+		firstScreen: "/wellbeing",
+		label: "Bem-Estar",
+		Icon: Sprout,
+	},
+	{
+		routeName: "profile",
+		firstScreen: "/profile",
+		label: "Perfil",
+		Icon: UserRound,
+	},
 ];
 
 /** Rotas das abas, na ordem da barra: o layout das abas declara uma tela para cada uma. */
@@ -37,6 +60,7 @@ type TabBarProps = Pick<
 >;
 
 export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
+	const router = useRouter();
 	const { bottom: bottomInset } = useSafeAreaInsets();
 	const focusedRouteKey = state.routes[state.index].key;
 
@@ -46,7 +70,7 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
 			style={{ paddingBottom: bottomInset }}
 		>
 			<View accessibilityRole="tablist" className="h-tab-bar flex-row">
-				{TABS.map(({ routeName, label, Icon }) => {
+				{TABS.map(({ routeName, firstScreen, label, Icon }) => {
 					const route = state.routes.find(({ name }) => name === routeName);
 					if (!route) {
 						return null;
@@ -54,17 +78,25 @@ export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
 
 					const isSelected = route.key === focusedRouteKey;
 
-					// O evento `tabPress` é emitido mesmo na aba já ativa: é por ele que a pilha da
-					// aba volta para a primeira tela quando o usuário toca de novo na aba.
+					// O `tabPress` é emitido mesmo na aba já ativa, e quem o ouve pode cancelar o toque.
 					const selectTab = () => {
 						const tabPress = emitter.emit({
 							type: "tabPress",
 							target: route.key,
 							canPreventDefault: true,
 						});
-						if (!isSelected && !tabPress.defaultPrevented) {
-							navigateToTab(route.key);
+						if (tabPress.defaultPrevented) {
+							return;
 						}
+						if (!isSelected) {
+							navigateToTab(route.key);
+							return;
+						}
+						// Na aba já ativa, a pilha volta à primeira tela. A pilha do Expo Router também
+						// ouve o `tabPress`, mas só volta quando há tela por baixo: aberta a partir de
+						// outra aba, a tela entra sozinha na pilha, sem a primeira. O `dismissTo` fecha
+						// as telas até a primeira ou, se ela não está na pilha, troca a tela por ela.
+						router.dismissTo(firstScreen);
 					};
 
 					return (

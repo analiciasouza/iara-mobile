@@ -6,16 +6,19 @@ import { SectionList, Text, View } from "react-native";
 
 import { useAllLessonPlans } from "@/api/lesson-plans";
 import { type Lesson, useLessonsInWindow } from "@/api/schedule";
+import { CreateShortcutButton } from "@/components/create-shortcut-button";
 import { CurvedHeader } from "@/components/curved-header";
 import { LessonCard } from "@/components/lesson-card";
 import { QueryStateView } from "@/components/query-state-view";
 import { Screen } from "@/components/screen";
 import { EmptyState } from "@/components/ui/empty-state";
+import { FloatingActionButtonSpacer } from "@/components/ui/floating-action-button";
 import { IconButton } from "@/components/ui/icon-button";
 import { SectionTitle } from "@/components/ui/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WeekLessonsSummary } from "@/components/week-lessons-summary";
 import { WeekStrip } from "@/components/week-strip";
+import { useCreateShortcuts } from "@/hooks/use-create-shortcuts";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
 import {
@@ -27,6 +30,7 @@ import {
 	addLocalWeeks,
 	isSameLocalDay,
 	isWithinUtcWindow,
+	localDayKey,
 	localLongDate,
 	localMonthAndYear,
 	localToday,
@@ -62,6 +66,7 @@ type ScheduleSection = {
 export default function ScheduleScreen() {
 	const router = useRouter();
 	const goBack = useGoBack("/");
+	const { openNewLesson, openNewActivity } = useCreateShortcuts();
 	const isOnline = useIsOnline();
 	const today = localToday();
 	// Segunda-feira da semana exibida. A semana começa na de hoje.
@@ -139,102 +144,124 @@ export default function ScheduleScreen() {
 		);
 	};
 
+	const openDay = (day: Date) =>
+		router.push({
+			pathname: "/schedule/day/[date]",
+			params: { date: localDayKey(day) },
+		});
+
 	return (
-		<Screen
-			scrollable={false}
-			header={<CurvedHeader title={SCREEN_TITLE} onBackPress={goBack} />}
-		>
-			<View className="flex-1 gap-three pt-four">
-				<QueryStateView
-					state={state}
-					loadingLabel="Carregando agenda"
-					skeleton={
-						<>
-							<Skeleton />
-							<Skeleton shape="line" />
-							<Skeleton />
-							<Skeleton shape="line" />
-							<Skeleton />
-						</>
-					}
-				>
-					<SectionList
-						testID={SCHEDULE_LIST_TEST_ID}
-						sections={sections}
-						keyExtractor={(lesson) => lesson.id}
-						stickySectionHeadersEnabled={false}
-						showsVerticalScrollIndicator={false}
-						contentContainerClassName="gap-three pb-four"
-						refreshing={isRefreshing}
-						onRefresh={refresh}
-						ListHeaderComponent={
-							<View className="gap-four">
-								<WeekLessonsSummary
-									lessonCount={scheduledLessonCount(weekLessons)}
-									// Minhas Aulas abre no dia de hoje, o padrão daquela tela (decisão de 15 de
-									// outubro de 2026).
-									onDetailsPress={() => router.push(LESSONS_ROUTE)}
-								/>
-								<View className="gap-two">
-									<View className="flex-row items-center gap-one">
-										<View className="flex-1">
-											{/* O mês é o do primeiro dia da semana exibida. */}
-											<SectionTitle title={localMonthAndYear(weekStart)} />
-										</View>
-										{/* A seta de voltar não está no design: foi pedida pela usuária em 15 de
+		// O "+" flutua sobre a tela inteira, e não dentro da margem do conteúdo.
+		<View className="flex-1">
+			<Screen
+				scrollable={false}
+				header={<CurvedHeader title={SCREEN_TITLE} onBackPress={goBack} />}
+			>
+				<View className="flex-1 gap-three pt-four">
+					<QueryStateView
+						state={state}
+						loadingLabel="Carregando agenda"
+						skeleton={
+							<>
+								<Skeleton />
+								<Skeleton shape="line" />
+								<Skeleton />
+								<Skeleton shape="line" />
+								<Skeleton />
+							</>
+						}
+					>
+						<SectionList
+							testID={SCHEDULE_LIST_TEST_ID}
+							sections={sections}
+							keyExtractor={(lesson) => lesson.id}
+							stickySectionHeadersEnabled={false}
+							showsVerticalScrollIndicator={false}
+							contentContainerClassName="gap-three pb-four"
+							refreshing={isRefreshing}
+							onRefresh={refresh}
+							ListHeaderComponent={
+								<View className="gap-four">
+									<WeekLessonsSummary
+										lessonCount={scheduledLessonCount(weekLessons)}
+										// Minhas Aulas abre no dia de hoje, o padrão daquela tela (decisão de 15 de
+										// outubro de 2026).
+										onDetailsPress={() => router.push(LESSONS_ROUTE)}
+									/>
+									<View className="gap-two">
+										<View className="flex-row items-center gap-one">
+											<View className="flex-1">
+												{/* O mês é o do primeiro dia da semana exibida. */}
+												<SectionTitle title={localMonthAndYear(weekStart)} />
+											</View>
+											{/* A seta de voltar não está no design: foi pedida pela usuária em 15 de
 										outubro de 2026, junto com a de avançar uma semana. */}
-										<IconButton
-											icon={ChevronLeft}
-											accessibilityLabel="Semana anterior"
-											onPress={() => setWeekStart(addLocalWeeks(weekStart, -1))}
-										/>
-										<IconButton
-											icon={ChevronRight}
-											accessibilityLabel="Próxima semana"
-											onPress={() => setWeekStart(addLocalWeeks(weekStart, 1))}
+											<IconButton
+												icon={ChevronLeft}
+												accessibilityLabel="Semana anterior"
+												onPress={() =>
+													setWeekStart(addLocalWeeks(weekStart, -1))
+												}
+											/>
+											<IconButton
+												icon={ChevronRight}
+												accessibilityLabel="Próxima semana"
+												onPress={() =>
+													setWeekStart(addLocalWeeks(weekStart, 1))
+												}
+											/>
+										</View>
+										<WeekStrip
+											week={weekStart}
+											today={today}
+											onDayPress={openDay}
 										/>
 									</View>
-									<WeekStrip week={weekStart} today={today} />
 								</View>
-							</View>
-						}
-						renderSectionHeader={({ section }) => (
-							<View className="gap-half pt-two">
-								<SectionTitle title={section.title} />
-								{section.subtitle ? (
-									<Text className="font-sans text-caption text-text-muted uppercase">
-										{section.subtitle}
-									</Text>
-								) : null}
-							</View>
-						)}
-						renderSectionFooter={({ section }) =>
-							section.data.length === 0 ? (
-								<EmptyState message={section.emptyMessage} />
-							) : null
-						}
-						// TODO: o PDF desenha uma linha compacta (ícone, título, disciplina e seta), diferente
-						// do `LessonCard`. Por decisão da usuária em 15 de outubro de 2026, a Agenda reaproveita
-						// o card de Minhas Aulas até a linha ser desenhada como componente.
-						renderItem={({ item: lesson }) => (
-							<LessonCard
-								subject={lesson.subject}
-								classGroupAndRoom={classGroupAndRoom(lesson)}
-								topic={lessonTopic(lesson, plans)}
-								startsAt={lesson.starts_at}
-								endsAt={lesson.ends_at}
-								isCanceled={lesson.is_canceled}
-								onPress={() =>
-									router.push({
-										pathname: "/lesson-plans/lessons/[id]",
-										params: { id: lesson.id },
-									})
-								}
-							/>
-						)}
-					/>
-				</QueryStateView>
-			</View>
-		</Screen>
+							}
+							renderSectionHeader={({ section }) => (
+								<View className="gap-half pt-two">
+									<SectionTitle title={section.title} />
+									{section.subtitle ? (
+										<Text className="font-sans text-caption text-text-muted uppercase">
+											{section.subtitle}
+										</Text>
+									) : null}
+								</View>
+							)}
+							ListFooterComponent={<FloatingActionButtonSpacer />}
+							renderSectionFooter={({ section }) =>
+								section.data.length === 0 ? (
+									<EmptyState message={section.emptyMessage} />
+								) : null
+							}
+							// TODO: o PDF desenha uma linha compacta (ícone, título, disciplina e seta), diferente
+							// do `LessonCard`. Por decisão da usuária em 15 de outubro de 2026, a Agenda reaproveita
+							// o card de Minhas Aulas até a linha ser desenhada como componente.
+							renderItem={({ item: lesson }) => (
+								<LessonCard
+									subject={lesson.subject}
+									classGroupAndRoom={classGroupAndRoom(lesson)}
+									topic={lessonTopic(lesson, plans)}
+									startsAt={lesson.starts_at}
+									endsAt={lesson.ends_at}
+									isCanceled={lesson.is_canceled}
+									onPress={() =>
+										router.push({
+											pathname: "/lesson-plans/lessons/[id]",
+											params: { id: lesson.id },
+										})
+									}
+								/>
+							)}
+						/>
+					</QueryStateView>
+				</View>
+			</Screen>
+			<CreateShortcutButton
+				onNewLesson={openNewLesson}
+				onNewActivity={openNewActivity}
+			/>
+		</View>
 	);
 }

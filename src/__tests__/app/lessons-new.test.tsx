@@ -13,6 +13,7 @@ import { queryKeys } from "@/api/query-keys";
 import type { Lesson } from "@/api/schedule";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
+import { localDayKey } from "@/lib/dates";
 import { queryClient } from "@/lib/query-client";
 import {
 	deferred,
@@ -80,6 +81,11 @@ const CREATED_LESSON: Lesson = {
 	starts_at: instantAt(TOMORROW, 10, 0),
 	ends_at: instantAt(TOMORROW, 10, 50),
 };
+
+// O dia de amanhã no endereço, como o "+" da tela do dia o monta.
+function tomorrowKey() {
+	return localDayKey(localDay(TOMORROW));
+}
 
 async function openNewLesson() {
 	const router = await renderRouter(APP_DIRECTORY, {
@@ -210,6 +216,54 @@ describe("new lesson screen", () => {
 			expect(api.requestsTo("GET", lessonPlanPath(COLD_WAR.id))).toHaveLength(
 				0,
 			);
+		});
+
+		it("opens with the day of the route already chosen, as from a day of the Agenda", async () => {
+			await renderRouter(APP_DIRECTORY, {
+				initialUrl: `${NEW_LESSON_URL}?date=2026-11-18`,
+			});
+			await screen.findByRole("button", { name: SUBMIT_LABEL });
+
+			expect(button(DATE_LABEL)).toHaveAccessibilityValue({
+				text: "18/11/2026",
+			});
+		});
+
+		it("posts the lesson on the day of the route", async () => {
+			acceptPost();
+			await renderRouter(APP_DIRECTORY, {
+				initialUrl: `${NEW_LESSON_URL}?date=${tomorrowKey()}`,
+			});
+			await screen.findByRole("button", { name: SUBMIT_LABEL });
+			await fireEvent.changeText(
+				screen.getByLabelText(SUBJECT_LABEL),
+				CREATED_LESSON.subject,
+			);
+			await fireEvent.changeText(
+				screen.getByLabelText(CLASS_LABEL),
+				CREATED_LESSON.class_group,
+			);
+			await pick(START_LABEL, new Date(2026, 0, 1, 10, 0));
+			await pick(END_LABEL, new Date(2026, 0, 1, 10, 50));
+
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			await waitFor(() => expect(postRequests()).toHaveLength(1));
+			expect(postRequests()[0].body).toMatchObject({
+				starts_at: CREATED_LESSON.starts_at,
+				ends_at: CREATED_LESSON.ends_at,
+			});
+		});
+
+		it("opens without a date when the date of the route is not a day", async () => {
+			await renderRouter(APP_DIRECTORY, {
+				initialUrl: `${NEW_LESSON_URL}?date=amanha`,
+			});
+			await screen.findByRole("button", { name: SUBMIT_LABEL });
+
+			expect(button(DATE_LABEL)).toHaveAccessibilityValue({
+				text: "dd/mm/aaaa",
+			});
 		});
 
 		it("keeps the Planos de Aula tab selected", async () => {

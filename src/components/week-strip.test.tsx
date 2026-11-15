@@ -1,4 +1,11 @@
-import { render, screen, within } from "@testing-library/react-native";
+import {
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react-native";
+
+import { Spacing } from "@/constants/theme";
 
 import { WeekStrip } from "./week-strip";
 
@@ -28,13 +35,17 @@ function classesOf(label: string) {
 
 describe("WeekStrip", () => {
 	it("tells the screen reader which week it shows", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
 
 		expect(week()).toBeOnTheScreen();
 	});
 
 	it("lists the seven days from Monday to Sunday, naming today in text", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
 
 		expect(dayLabels()).toEqual([
 			"Segunda-feira, 14 de setembro",
@@ -48,7 +59,9 @@ describe("WeekStrip", () => {
 	});
 
 	it("marks only today as selected", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
 
 		const selected = daysOf().filter(
 			(day) => day.props.accessibilityState?.selected === true,
@@ -64,7 +77,9 @@ describe("WeekStrip", () => {
 	});
 
 	it("paints today in the dark highlight and the other days in mint", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
 
 		expect(classesOf("Hoje, Quarta-feira, 16 de setembro")).toContain(
 			"bg-primary-dark",
@@ -75,7 +90,9 @@ describe("WeekStrip", () => {
 	});
 
 	it("shows the weekday abbreviation and the day of the month in each pill", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
 
 		const today = screen.getByLabelText("Hoje, Quarta-feira, 16 de setembro");
 
@@ -87,7 +104,9 @@ describe("WeekStrip", () => {
 	});
 
 	it("hides the repeated row of abbreviations from the screen reader", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
 
 		// Cada abreviação aparece na linha de cima e na pílula; só a da pílula é acessível.
 		expect(screen.getAllByText("SEG")).toHaveLength(1);
@@ -97,7 +116,9 @@ describe("WeekStrip", () => {
 	});
 
 	it("highlights no day when today is outside the week shown", async () => {
-		await render(<WeekStrip week={NEXT_WEEK} today={WEDNESDAY} />);
+		await render(
+			<WeekStrip week={NEXT_WEEK} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
 
 		const nextWeekLabel = "Semana de 21 de setembro a 27 de setembro";
 
@@ -109,7 +130,11 @@ describe("WeekStrip", () => {
 
 	it("follows a week that crosses into the next month", async () => {
 		await render(
-			<WeekStrip week={MONTH_CROSSING_WEEK} today={MONTH_CROSSING_WEEK} />,
+			<WeekStrip
+				week={MONTH_CROSSING_WEEK}
+				today={MONTH_CROSSING_WEEK}
+				onDayPress={jest.fn()}
+			/>,
 		);
 
 		const label = "Semana de 28 de setembro a 4 de outubro";
@@ -123,5 +148,44 @@ describe("WeekStrip", () => {
 			"Sábado, 3 de outubro",
 			"Domingo, 4 de outubro",
 		]);
+	});
+
+	it("makes each day a button named by its date", async () => {
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
+
+		expect(
+			screen.getByRole("button", { name: "Sexta-feira, 18 de setembro" }),
+		).toBeOnTheScreen();
+		expect(
+			screen.getByRole("button", {
+				name: "Hoje, Quarta-feira, 16 de setembro",
+			}),
+		).toBeSelected();
+	});
+
+	it("hands the pressed day, at midnight of the local clock, to the screen", async () => {
+		const onDayPress = jest.fn();
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={onDayPress} />,
+		);
+
+		await fireEvent.press(
+			screen.getByRole("button", { name: "Sexta-feira, 18 de setembro" }),
+		);
+
+		expect(onDayPress).toHaveBeenCalledTimes(1);
+		expect(onDayPress).toHaveBeenCalledWith(new Date(2026, 8, 18));
+	});
+
+	it("widens the touch area of each day into half of the gap to its neighbors", async () => {
+		await render(
+			<WeekStrip week={WEDNESDAY} today={WEDNESDAY} onDayPress={jest.fn()} />,
+		);
+
+		expect(
+			screen.getByRole("button", { name: "Sábado, 19 de setembro" }),
+		).toHaveProp("hitSlop", { left: Spacing.half, right: Spacing.half });
 	});
 });
