@@ -7,7 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Pressable, Text, View } from "react-native";
 import { z } from "zod";
 
-import type { Activity } from "@/api/schedule";
+import type { Activity, ReminderLeadMinutes } from "@/api/schedule";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormAlert } from "@/components/ui/form-alert";
@@ -21,6 +21,11 @@ import { STANDALONE_LABEL, WITH_LESSON_LABEL } from "@/lib/activity-lesson";
 import { toLocal, toUtcIso, withLocalTime } from "@/lib/dates";
 import { formApiErrors } from "@/lib/form-api-errors";
 import { requiredDate } from "@/lib/form-schemas";
+import {
+	DEFAULT_REMINDER_LEAD_MINUTES,
+	isReminderLeadMinutes,
+	REMINDER_LEAD_OPTIONS,
+} from "@/lib/reminder-lead";
 
 import { FormSection } from "./form-section";
 
@@ -30,6 +35,7 @@ export type ActivityFormValues = {
 	description: string;
 	startsAt: string;
 	lessonId: string | null;
+	reminderLeadMinutes: ReminderLeadMinutes;
 };
 
 type ActivityFormProps = {
@@ -50,6 +56,10 @@ const TYPE_LABEL = "Tipo de atividade";
 const DATE_AND_TIME_LABEL = "Data e horário";
 const NO_LESSONS_MESSAGE = "Você ainda não tem aulas.";
 const SUBMIT_LABEL = "Salvar";
+const REMINDER_LEAD_LABEL = "Lembrar";
+// Decisão da usuária (15 de novembro de 2026): com o lembrete desligado, a antecedência continua
+// à vista, com o valor guardado, mas não muda por aqui.
+const REMINDER_OFF_HELPER_TEXT = "Lembrete desativado";
 
 // O `zod` só confere preenchimento e formato, para dar retorno rápido: a regra é do backend.
 // A descrição é opcional na API, mas obrigatória no app, por decisão da usuária (14 e 24 de
@@ -60,6 +70,10 @@ const activitySchema = z.object({
 	date: requiredDate("Informe a data da atividade"),
 	time: requiredDate("Informe o horário da atividade"),
 	description: z.string().trim().min(1, "Informe a descrição da atividade"),
+	reminderLeadMinutes: z.custom<ReminderLeadMinutes>(
+		isReminderLeadMinutes,
+		"Escolha quando lembrar",
+	),
 });
 
 type ActivityFormInput = z.input<typeof activitySchema>;
@@ -72,6 +86,7 @@ const FORM_FIELD_BY_API_FIELD = {
 	description: "description",
 	starts_at: "date",
 	lesson_id: "lessonId",
+	reminder_lead_minutes: "reminderLeadMinutes",
 } as const satisfies Record<string, ActivityFormField>;
 
 type ApiField = keyof typeof FORM_FIELD_BY_API_FIELD;
@@ -84,6 +99,7 @@ const EMPTY_FORM: ActivityFormInput = {
 	date: null,
 	time: null,
 	description: "",
+	reminderLeadMinutes: DEFAULT_REMINDER_LEAD_MINUTES,
 };
 
 function formOf(activity: Activity): ActivityFormInput {
@@ -95,6 +111,7 @@ function formOf(activity: Activity): ActivityFormInput {
 		date: localStart,
 		time: localStart,
 		description: activity.description,
+		reminderLeadMinutes: activity.reminder_lead_minutes,
 	};
 }
 
@@ -104,12 +121,14 @@ function valuesOf({
 	date,
 	time,
 	description,
+	reminderLeadMinutes,
 }: ActivityFormOutput): ActivityFormValues {
 	return {
 		title,
 		description,
 		startsAt: toUtcIso(withLocalTime(date, time)),
 		lessonId,
+		reminderLeadMinutes,
 	};
 }
 
@@ -123,6 +142,8 @@ export function ActivityForm({
 }: ActivityFormProps) {
 	// Sem rede o envio fica desabilitado, e os campos continuam editáveis com o que foi digitado.
 	const canWrite = useCanWrite();
+	// Só a edição traz o lembrete desligado: o cadastro sempre cria a atividade com ele ligado.
+	const isReminderOff = initialActivity?.reminder_enabled === false;
 	const [formError, setFormError] = useState<string | null>(null);
 	const [isLessonListOpen, setIsLessonListOpen] = useState(false);
 	const { control, handleSubmit, setError, formState } = useForm<
@@ -262,6 +283,21 @@ export function ActivityForm({
 						</View>
 					</View>
 				</View>
+				<Controller
+					control={control}
+					name="reminderLeadMinutes"
+					render={({ field, fieldState }) => (
+						<SelectField
+							label={REMINDER_LEAD_LABEL}
+							options={REMINDER_LEAD_OPTIONS}
+							value={field.value}
+							onChange={field.onChange}
+							disabled={isReminderOff}
+							helperText={isReminderOff ? REMINDER_OFF_HELPER_TEXT : undefined}
+							error={fieldState.error?.message}
+						/>
+					)}
+				/>
 				<Controller
 					control={control}
 					name="description"

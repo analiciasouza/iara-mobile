@@ -58,7 +58,7 @@ const DONE_MESSAGE = "Atividade marcada como concluída.";
 const NOT_DONE_MESSAGE = "Atividade marcada como não concluída.";
 const DELETE_TITLE = "Excluir esta atividade?";
 const DELETE_MESSAGE = "Essa ação não pode ser desfeita.";
-const REMINDER_ON_LABEL = "Lembrete";
+const REMINDER_ON_LABEL = "Lembrete 30 minutos antes";
 const REMINDER_OFF_LABEL = "Ativar lembrete";
 const REMINDER_DISABLED_TITLE = "Lembrete desativado";
 const REMINDER_TITLE = "Lembrete ativado!";
@@ -514,13 +514,46 @@ describe("activity detail screen", () => {
 			api.on("PATCH", activityPath(READING.id), () => response);
 		}
 
-		it("shows the reminder on as Lembrete, checked", async () => {
+		it("shows the reminder on as Lembrete with the default lead, checked", async () => {
 			await openLoadedActivity(READING);
 
 			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeChecked();
 			expect(reminderSwitch(REMINDER_ON_LABEL)).toBeEnabled();
 			expect(
 				screen.queryByRole("switch", { name: REMINDER_OFF_LABEL }),
+			).toBeNull();
+		});
+
+		it.each([
+			[60, "Lembrete 1 hora antes"],
+			[1440, "Lembrete 1 dia antes"],
+			[4320, "Lembrete 3 dias antes"],
+			[10080, "Lembrete 7 dias antes"],
+		] as const)(
+			"shows a lead of %i minutes as %s",
+			async (leadMinutes, label) => {
+				const withLead: Activity = {
+					...READING,
+					reminder_lead_minutes: leadMinutes,
+				};
+				serveActivities(api, [withLead]);
+				await openLoadedActivity(withLead);
+
+				expect(reminderSwitch(label)).toBeChecked();
+			},
+		);
+
+		it("keeps Ativar lembrete when the reminder is off, whatever the lead", async () => {
+			const offWithLead: Activity = {
+				...READING_WITHOUT_REMINDER,
+				reminder_lead_minutes: 1440,
+			};
+			serveActivities(api, [offWithLead]);
+			await openLoadedActivity(offWithLead);
+
+			expect(reminderSwitch(REMINDER_OFF_LABEL)).not.toBeChecked();
+			expect(
+				screen.queryByRole("switch", { name: "Lembrete 1 dia antes" }),
 			).toBeNull();
 		});
 

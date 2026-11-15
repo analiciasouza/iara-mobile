@@ -29,6 +29,8 @@ export type LessonUpdate = {
 export type Activity = components["schemas"]["Activity"];
 export type NewActivity = components["schemas"]["ActivityCreate"];
 export type ActivityChanges = components["schemas"]["PatchedActivityUpdate"];
+export type ReminderLeadMinutes =
+	components["schemas"]["ReminderLeadMinutesEnum"];
 
 export type ActivityUpdate = {
 	id: string;

@@ -346,6 +346,23 @@ describe("new activity screen", () => {
 				description: CREATED_ACTIVITY.description,
 				starts_at: CREATED_ACTIVITY.starts_at,
 				lesson_id: null,
+				reminder_lead_minutes: 30,
+			});
+		});
+
+		it("sends the chosen reminder lead", async () => {
+			acceptPost();
+			await openLoadedForm();
+			await fireEvent.press(screen.getByRole("combobox", { name: "Lembrar" }));
+			await fireEvent.press(
+				await screen.findByRole("radio", { name: "3 dias antes" }),
+			);
+
+			await sendActivity();
+
+			await waitFor(() => expect(postRequests()).toHaveLength(1));
+			expect(postRequests()[0].body).toMatchObject({
+				reminder_lead_minutes: 4320,
 			});
 		});
 
@@ -440,6 +457,7 @@ describe("new activity screen", () => {
 				errorResponse(400, "VALIDATION", "Dados inválidos.", {
 					starts_at: ["Escolha um horário futuro."],
 					description: ["Descreva a atividade."],
+					reminder_lead_minutes: ["Escolha uma antecedência válida."],
 				}),
 			);
 			const { router } = await openLoadedForm();
@@ -455,6 +473,10 @@ describe("new activity screen", () => {
 					includeHiddenElements: true,
 				}),
 			).toHaveProp("accessibilityHint", "Escolha um horário futuro.");
+			expect(screen.getByRole("combobox", { name: "Lembrar" })).toHaveProp(
+				"accessibilityHint",
+				"Escolha uma antecedência válida.",
+			);
 			expect(router.getPathname()).toBe(NEW_ACTIVITY_URL);
 			expect(screen.getByLabelText(TITLE_LABEL)).toHaveDisplayValue(
 				CREATED_ACTIVITY.title,

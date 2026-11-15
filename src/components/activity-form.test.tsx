@@ -9,6 +9,7 @@ import {
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ApiError } from "@/api/client";
+import type { Activity } from "@/api/schedule";
 import { toUtcIso } from "@/lib/dates";
 import { lessonOptions } from "@/lib/lesson-options";
 import { PARENTS_MEETING, READING } from "@/test-support/activity-fixtures";
@@ -27,6 +28,8 @@ const LESSON_LABEL = "Vincular a uma aula";
 const DATE_LABEL = "Data da atividade";
 const TIME_LABEL = "Horário da atividade";
 const DESCRIPTION_LABEL = "Descrição";
+const REMINDER_LEAD_LABEL = "Lembrar";
+const REMINDER_OFF_TEXT = "Lembrete desativado";
 const SUBMIT_LABEL = "Salvar";
 const WITH_LESSON = "Com aula";
 const STANDALONE = "Avulsa";
@@ -69,6 +72,15 @@ function pickerField(label: string) {
 
 function lessonField() {
 	return screen.getByRole("combobox", { name: `${LESSON_LABEL}, opcional` });
+}
+
+function reminderLeadField() {
+	return screen.getByRole("combobox", { name: REMINDER_LEAD_LABEL });
+}
+
+async function chooseReminderLead(label: string) {
+	await fireEvent.press(reminderLeadField());
+	await fireEvent.press(await screen.findByRole("radio", { name: label }));
 }
 
 function typeOption(name: string) {
@@ -405,6 +417,7 @@ describe("ActivityForm", () => {
 				description: "Corrigir as provas do bimestre.",
 				startsAt: toUtcIso(new Date(2026, 8, 24, 10, 0)),
 				lessonId: HISTORY.id,
+				reminderLeadMinutes: 30,
 			});
 		});
 
@@ -469,7 +482,140 @@ describe("ActivityForm", () => {
 				description: READING.description,
 				startsAt: READING.starts_at,
 				lessonId: READING.lesson,
+				reminderLeadMinutes: READING.reminder_lead_minutes,
 			});
+		});
+	});
+
+	describe("reminder lead", () => {
+		const READING_A_DAY_BEFORE: Activity = {
+			...READING,
+			reminder_lead_minutes: 1440,
+		};
+		const READING_WITHOUT_REMINDER: Activity = {
+			...READING_A_DAY_BEFORE,
+			reminder_enabled: false,
+		};
+
+		it("sits below the date and time and above the description", async () => {
+			await renderForm();
+
+			// A busca devolve os rótulos na ordem em que aparecem na tela.
+			expect(
+				screen.getAllByText(/^(Data e horário|Lembrar|Descrição \*)$/),
+			).toEqual([
+				screen.getByText("Data e horário"),
+				screen.getByText(REMINDER_LEAD_LABEL),
+				screen.getByText(`${DESCRIPTION_LABEL} *`),
+			]);
+		});
+
+		it("starts at 30 minutos antes on a new activity, enabled and without helper text", async () => {
+			await renderForm();
+
+			expect(reminderLeadField()).toHaveAccessibilityValue({
+				text: "30 minutos antes",
+			});
+			expect(reminderLeadField()).toBeEnabled();
+			expect(screen.queryByText(REMINDER_OFF_TEXT)).toBeNull();
+		});
+
+		it("offers the five leads of the API, in order", async () => {
+			await renderForm();
+
+			await fireEvent.press(reminderLeadField());
+
+			expect(
+				screen
+					.getAllByRole("radio", { name: /antes$/ })
+					.map((option) => option.props.accessibilityLabel),
+			).toEqual([
+				"30 minutos antes",
+				"1 hora antes",
+				"1 dia antes",
+				"3 dias antes",
+				"7 dias antes",
+			]);
+			expect(
+				screen.getByRole("radio", { name: "30 minutos antes" }),
+			).toBeChecked();
+		});
+
+		it.each([
+			["30 minutos antes", 30],
+			["1 hora antes", 60],
+			["1 dia antes", 1440],
+			["3 dias antes", 4320],
+			["7 dias antes", 10080],
+		] as const)("delivers %s as %i minutes", async (label, leadMinutes) => {
+			const { onSubmit } = await renderForm();
+			await fillRequiredFields();
+			await chooseReminderLead(label);
+
+			expect(reminderLeadField()).toHaveAccessibilityValue({ text: label });
+			await submit();
+
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+			expect(onSubmit.mock.calls[0][0].reminderLeadMinutes).toBe(leadMinutes);
+		});
+
+		it("opens the edition with the lead of the activity, and delivers the new choice", async () => {
+			const { onSubmit } = await renderForm({
+				initialActivity: READING_A_DAY_BEFORE,
+			});
+
+			expect(reminderLeadField()).toHaveAccessibilityValue({
+				text: "1 dia antes",
+			});
+			expect(reminderLeadField()).toBeEnabled();
+			await chooseReminderLead("7 dias antes");
+			await submit();
+
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+			expect(onSubmit.mock.calls[0][0].reminderLeadMinutes).toBe(10080);
+		});
+
+		it("is disabled with the saved lead and says why when the reminder is off", async () => {
+			const { onSubmit } = await renderForm({
+				initialActivity: READING_WITHOUT_REMINDER,
+			});
+			const field = screen.getByRole("combobox", {
+				name: REMINDER_LEAD_LABEL,
+				disabled: true,
+			});
+
+			expect(field).toHaveAccessibilityValue({ text: "1 dia antes" });
+			expect(field).toHaveProp("accessibilityHint", REMINDER_OFF_TEXT);
+			expect(screen.getByText(REMINDER_OFF_TEXT)).toBeOnTheScreen();
+			await fireEvent.press(field);
+			expect(screen.queryAllByRole("radio", { name: /antes$/ })).toHaveLength(
+				0,
+			);
+			await submit();
+
+			await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+			expect(onSubmit.mock.calls[0][0].reminderLeadMinutes).toBe(1440);
+		});
+
+		it("puts the VALIDATION detail of the lead on its field", async () => {
+			const onSubmit = rejectingWith(
+				validationError({
+					reminder_lead_minutes: ["Escolha uma antecedência válida."],
+				}),
+			);
+			await renderForm({ onSubmit });
+			await fillRequiredFields();
+
+			await submit();
+
+			expect(
+				await screen.findByText("Escolha uma antecedência válida."),
+			).toBeOnTheScreen();
+			expect(reminderLeadField()).toHaveProp(
+				"accessibilityHint",
+				"Escolha uma antecedência válida.",
+			);
+			expect(screen.queryByText("Dados inválidos.")).toBeNull();
 		});
 	});
 

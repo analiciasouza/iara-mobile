@@ -32,6 +32,7 @@ export function SelectField<Value extends string | number>({
 	required,
 	optional,
 	error,
+	helperText,
 	options,
 	value,
 	onChange,
@@ -54,10 +55,17 @@ export function SelectField<Value extends string | number>({
 			required={required}
 			optional={optional}
 			error={error}
+			helperText={helperText}
 		>
 			<Pressable
 				accessibilityRole="combobox"
-				{...fieldAccessibilityProps({ label, required, optional, error })}
+				{...fieldAccessibilityProps({
+					label,
+					required,
+					optional,
+					error,
+					helperText,
+				})}
 				accessibilityValue={{ text: selectedOption?.label ?? placeholder }}
 				accessibilityState={{ expanded: isOpen, disabled }}
 				disabled={disabled}

@@ -925,6 +925,7 @@ export interface components {
             readonly starts_at: string;
             readonly is_done: boolean;
             readonly reminder_enabled: boolean;
+            readonly reminder_lead_minutes: components["schemas"]["ReminderLeadMinutesEnum"];
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -938,6 +939,7 @@ export interface components {
             /** Format: date-time */
             starts_at: string;
             reminder_enabled?: boolean;
+            reminder_lead_minutes?: components["schemas"]["ReminderLeadMinutesEnum"];
         };
         BreakdownRow: {
             name: string;
@@ -1230,6 +1232,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Notification"][];
         };
+        PaginatedTeacherList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Teacher"][];
+        };
         PaginatedTeacherUsageList: {
             /** @example 123 */
             count: number;
@@ -1244,21 +1261,6 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["TeacherUsage"][];
-        };
-        PaginatedUserList: {
-            /** @example 123 */
-            count: number;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=4
-             */
-            next?: string | null;
-            /**
-             * Format: uri
-             * @example http://api.example.org/accounts/?page=2
-             */
-            previous?: string | null;
-            results: components["schemas"]["User"][];
         };
         PaginatedWellbeingCategoryList: {
             /** @example 123 */
@@ -1327,6 +1329,7 @@ export interface components {
             starts_at?: string;
             is_done?: boolean;
             reminder_enabled?: boolean;
+            reminder_lead_minutes?: components["schemas"]["ReminderLeadMinutesEnum"];
         };
         PatchedInstitutionUpdate: {
             name?: string;
@@ -1425,6 +1428,15 @@ export interface components {
             platform: components["schemas"]["PlatformEnum"];
         };
         /**
+         * @description * `30` - 30 minutos antes
+         *     * `60` - 1 hora antes
+         *     * `1440` - 1 dia antes
+         *     * `4320` - 3 dias antes
+         *     * `10080` - 7 dias antes
+         * @enum {integer}
+         */
+        ReminderLeadMinutesEnum: 30 | 60 | 1440 | 4320 | 10080;
+        /**
          * @description * `TEACHER` - Professor
          *     * `ADMIN` - Administrador
          * @enum {string}
@@ -1444,6 +1456,19 @@ export interface components {
             lesson_plans_generated: number;
             /** Format: double */
             success_rate: number;
+        };
+        /** @description Professor com os vínculos de instituição, para o painel administrativo. */
+        Teacher: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: email */
+            readonly email: string;
+            readonly name: string;
+            readonly role: components["schemas"]["RoleEnum"];
+            readonly is_active: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+            readonly memberships: components["schemas"]["MembershipSummary"][];
         };
         TeacherCreate: {
             /** Format: email */
@@ -3191,7 +3216,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedUserList"];
+                    "application/json": components["schemas"]["PaginatedTeacherList"];
                 };
             };
             /** @description Erro */
@@ -3225,7 +3250,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["Teacher"];
                 };
             };
             /** @description Erro */
@@ -3256,7 +3281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["Teacher"];
                 };
             };
             /** @description Erro */
@@ -3293,7 +3318,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["Teacher"];
                 };
             };
             /** @description Erro */

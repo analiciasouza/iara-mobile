@@ -51,6 +51,7 @@ export default function EditActivityScreen() {
 		description,
 		startsAt,
 		lessonId,
+		reminderLeadMinutes,
 	}: ActivityFormValues) => {
 		await updateActivity.mutateAsync({
 			id,
@@ -59,6 +60,7 @@ export default function EditActivityScreen() {
 				description,
 				starts_at: startsAt,
 				lesson_id: lessonId,
+				reminder_lead_minutes: reminderLeadMinutes,
 			},
 		});
 		// Volta para o detalhe que já está na pilha; quem abriu a edição direto por um link é
