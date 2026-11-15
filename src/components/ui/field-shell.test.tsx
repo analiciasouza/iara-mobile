@@ -45,6 +45,27 @@ describe("fieldAccessibilityProps", () => {
 
 		expect(accessibilityHint).toBe("Informe a turma");
 	});
+
+	it("carries the helper text as the hint when there is no error", () => {
+		const { accessibilityHint } = fieldAccessibilityProps({
+			label: "Lembrar",
+			helperText: "Lembrete desativado",
+		});
+
+		expect(accessibilityHint).toBe("Lembrete desativado");
+	});
+
+	it("reads the error before the helper text", () => {
+		const { accessibilityHint } = fieldAccessibilityProps({
+			label: "Lembrar",
+			error: "Escolha quando lembrar",
+			helperText: "Lembrete desativado",
+		});
+
+		expect(accessibilityHint).toBe(
+			"Escolha quando lembrar. Lembrete desativado",
+		);
+	});
 });
 
 describe("FIELD_BOX_CLASS", () => {
@@ -117,6 +138,30 @@ describe("FieldShell", () => {
 
 		expect(label).toHaveProp("accessible", false);
 		expect(label).toHaveProp("importantForAccessibility", "no");
+	});
+
+	it("shows the helper text below the control in the muted color, left to the control to announce", async () => {
+		await render(
+			<FieldShell label="Lembrar" helperText="Lembrete desativado">
+				<Text>controle</Text>
+			</FieldShell>,
+		);
+
+		const helper = screen.getByText("Lembrete desativado");
+
+		expect(helper).toHaveProp("accessible", false);
+		expect(helper).toHaveProp("importantForAccessibility", "no");
+		expect(classesOf(helper.props.className)).toContain("text-text-muted");
+	});
+
+	it("shows no helper text by default", async () => {
+		await render(
+			<FieldShell label="Lembrar">
+				<Text>controle</Text>
+			</FieldShell>,
+		);
+
+		expect(screen.queryByText("Lembrete desativado")).toBeNull();
 	});
 
 	it("hides the visible label when asked, keeping the error below the control", async () => {

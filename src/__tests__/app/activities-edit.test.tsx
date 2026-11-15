@@ -286,6 +286,7 @@ describe("edit activity screen", () => {
 				description: READING.description,
 				starts_at: READING.starts_at,
 				lesson_id: PHILOSOPHY.id,
+				reminder_lead_minutes: READING.reminder_lead_minutes,
 			});
 			expect(
 				await screen.findByRole("header", { name: "Leitura Cap. 5" }),
@@ -293,6 +294,50 @@ describe("edit activity screen", () => {
 			expect(
 				screen.getByText("Filosofia – 3º Médio B • Sala 14"),
 			).toBeOnTheScreen();
+		});
+
+		it("patches the chosen reminder lead", async () => {
+			acceptPatch(READING, { reminder_lead_minutes: 1440 });
+			await openLoadedEdit(READING);
+			const leadField = screen.getByRole("combobox", { name: "Lembrar" });
+
+			expect(leadField).toHaveAccessibilityValue({ text: "30 minutos antes" });
+			await fireEvent.press(leadField);
+			await fireEvent.press(
+				await screen.findByRole("radio", { name: "1 dia antes" }),
+			);
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			await waitFor(() => expect(patchRequests(READING)).toHaveLength(1));
+			expect(patchRequests(READING)[0].body).toMatchObject({
+				reminder_lead_minutes: 1440,
+			});
+		});
+
+		it("keeps the saved lead, disabled, when the reminder is off", async () => {
+			const readingWithoutReminder: Activity = {
+				...READING,
+				reminder_enabled: false,
+				reminder_lead_minutes: 10080,
+			};
+			serveActivities(api, [readingWithoutReminder]);
+			acceptPatch(readingWithoutReminder, {});
+			await openLoadedEdit(readingWithoutReminder);
+			const leadField = screen.getByRole("combobox", {
+				name: "Lembrar",
+				disabled: true,
+			});
+
+			expect(leadField).toHaveAccessibilityValue({ text: "7 dias antes" });
+			expect(screen.getByText("Lembrete desativado")).toBeOnTheScreen();
+			await fireEvent.press(button(SUBMIT_LABEL));
+
+			await waitFor(() =>
+				expect(patchRequests(readingWithoutReminder)).toHaveLength(1),
+			);
+			expect(patchRequests(readingWithoutReminder)[0].body).toMatchObject({
+				reminder_lead_minutes: 10080,
+			});
 		});
 
 		it("unlinks the lesson with Avulsa", async () => {
@@ -358,6 +403,7 @@ describe("edit activity screen", () => {
 				errorResponse(400, "VALIDATION", "Dados inválidos.", {
 					title: ["Já existe uma atividade com este título."],
 					lesson_id: ["Aula não encontrada."],
+					reminder_lead_minutes: ["Escolha uma antecedência válida."],
 				}),
 			);
 			const { router } = await openLoadedEdit(READING);
@@ -370,6 +416,10 @@ describe("edit activity screen", () => {
 			expect(screen.getByRole("combobox", { name: LESSON_LABEL })).toHaveProp(
 				"accessibilityHint",
 				"Aula não encontrada.",
+			);
+			expect(screen.getByRole("combobox", { name: "Lembrar" })).toHaveProp(
+				"accessibilityHint",
+				"Escolha uma antecedência válida.",
 			);
 			expect(router.getPathname()).toBe(editUrl(READING));
 		});

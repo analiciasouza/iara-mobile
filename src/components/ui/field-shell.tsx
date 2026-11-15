@@ -24,6 +24,9 @@ export type FieldLabelProps = {
 	// Esconde o rótulo visível quando um título acima já nomeia o grupo de campos ("Data e
 	// horário"). O leitor de tela continua ouvindo o rótulo, pelo controle.
 	labelHidden?: boolean;
+	// Texto de apoio abaixo do controle, que explica o estado do campo (por exemplo, por que ele
+	// está desabilitado).
+	helperText?: string;
 };
 
 const REQUIRED_ANNOUNCEMENT = "obrigatório";
@@ -38,6 +41,7 @@ export function fieldAccessibilityProps({
 	required = false,
 	optional = false,
 	error,
+	helperText,
 }: FieldLabelProps) {
 	const announcements = [
 		label,
@@ -47,8 +51,19 @@ export function fieldAccessibilityProps({
 
 	return {
 		accessibilityLabel: announcements.join(", "),
-		accessibilityHint: error,
+		accessibilityHint: fieldHint(error, helperText),
 	};
+}
+
+const HINT_SEPARATOR = ". ";
+
+// O texto de apoio fica fora da árvore de acessibilidade, como o rótulo: quem o lê é o controle,
+// depois do erro, que é o mais urgente.
+function fieldHint(error?: string, helperText?: string): string | undefined {
+	if (!helperText) {
+		return error;
+	}
+	return error ? `${error}${HINT_SEPARATOR}${helperText}` : helperText;
 }
 
 type FieldShellProps = FieldLabelProps & {
@@ -61,6 +76,7 @@ export function FieldShell({
 	optional = false,
 	error,
 	labelHidden = false,
+	helperText,
 	children,
 }: FieldShellProps) {
 	// No Android quem anuncia o erro é a região viva do texto; o iOS não tem região viva e
@@ -89,6 +105,15 @@ export function FieldShell({
 				</Text>
 			)}
 			{children}
+			{helperText ? (
+				<Text
+					accessible={false}
+					importantForAccessibility="no"
+					className="font-sans text-caption text-text-muted"
+				>
+					{helperText}
+				</Text>
+			) : null}
 			{error ? (
 				<Text
 					accessibilityRole="alert"

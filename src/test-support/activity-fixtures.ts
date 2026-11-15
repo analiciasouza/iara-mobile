@@ -18,6 +18,7 @@ export const READING: Activity = {
 	starts_at: instantAt(0, 10, 0),
 	is_done: false,
 	reminder_enabled: true,
+	reminder_lead_minutes: 30,
 	created_at: TIMESTAMP,
 	updated_at: TIMESTAMP,
 };

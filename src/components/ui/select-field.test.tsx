@@ -324,6 +324,28 @@ describe("SelectField", () => {
 		expect(screen.queryAllByRole("radio")).toHaveLength(0);
 	});
 
+	it("shows the helper text and reads it with the field", async () => {
+		await renderOnDevice(
+			<SelectField
+				label={LABEL}
+				options={PLANS}
+				value={12}
+				onChange={jest.fn()}
+				disabled
+				helperText="Lembrete desativado"
+			/>,
+		);
+
+		expect(screen.getByText("Lembrete desativado")).toBeOnTheScreen();
+		expect(screen.getByRole("combobox", { name: LABEL })).toHaveProp(
+			"accessibilityHint",
+			"Lembrete desativado",
+		);
+		expect(screen.getByRole("combobox")).toHaveAccessibilityValue({
+			text: "Revolução Industrial",
+		});
+	});
+
 	it("announces that it is required and shows the asterisk", async () => {
 		await renderOnDevice(
 			<SelectField

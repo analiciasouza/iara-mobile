@@ -35,6 +35,7 @@ import {
 } from "@/lib/activity-lesson";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { relativeShortDateTime } from "@/lib/dates";
+import { reminderLeadLabel } from "@/lib/reminder-lead";
 
 const HEADER_TITLE = "Atividades";
 const ACTIVITIES_ROUTE = "/lesson-plans/activities";
@@ -45,7 +46,8 @@ const DONE_MESSAGE = "Atividade marcada como concluída.";
 const NOT_DONE_MESSAGE = "Atividade marcada como não concluída.";
 const DELETE_TITLE = "Excluir esta atividade?";
 const DELETE_MESSAGE = "Essa ação não pode ser desfeita.";
-// A ação diz o estado do lembrete quando ele está ligado e o que ela faz quando está desligado.
+// A ação diz o estado do lembrete, com a antecedência, quando ele está ligado ("Lembrete 1 dia
+// antes"), e o que ela faz quando está desligado.
 const REMINDER_ON_LABEL = "Lembrete";
 const REMINDER_OFF_LABEL = "Ativar lembrete";
 
@@ -273,7 +275,7 @@ export default function ActivityScreen() {
 									icon={Bell}
 									label={
 										activity.reminder_enabled
-											? REMINDER_ON_LABEL
+											? `${REMINDER_ON_LABEL} ${reminderLeadLabel(activity.reminder_lead_minutes)}`
 											: REMINDER_OFF_LABEL
 									}
 									checked={activity.reminder_enabled}

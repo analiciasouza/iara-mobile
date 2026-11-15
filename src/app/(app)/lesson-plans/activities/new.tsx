@@ -37,12 +37,14 @@ export default function NewActivityScreen() {
 		description,
 		startsAt,
 		lessonId,
+		reminderLeadMinutes,
 	}: ActivityFormValues) => {
 		const activity = await createActivity.mutateAsync({
 			title,
 			description,
 			starts_at: startsAt,
 			lesson_id: lessonId,
+			reminder_lead_minutes: reminderLeadMinutes,
 		});
 		// O detalhe da atividade criada toma o lugar do formulário: voltar dali leva a Minhas
 		// Atividades, que a invalidação já buscou de novo, e não ao formulário já enviado.
