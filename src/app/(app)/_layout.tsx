@@ -1,11 +1,15 @@
 import { Tabs } from "expo-router";
 
-import { TAB_ROUTE_NAMES, TabBar } from "@/components/tab-bar";
+import {
+	TAB_ROUTE_NAMES,
+	TAB_SCREEN_OPTIONS,
+	TabBar,
+} from "@/components/tab-bar";
 
 export default function AppLayout() {
 	return (
 		<Tabs
-			screenOptions={{ headerShown: false }}
+			screenOptions={TAB_SCREEN_OPTIONS}
 			tabBar={({ state, emitter, navigateToTab }) => (
 				<TabBar state={state} emitter={emitter} navigateToTab={navigateToTab} />
 			)}

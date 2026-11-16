@@ -35,6 +35,7 @@ import {
 	BRAZIL_EMPIRE,
 	COLD_WAR,
 	ETHICS,
+	lessonPlanPath,
 	lessonPlansPage,
 	lessonPlansPagePath,
 	serveLessonPlans,
@@ -78,6 +79,23 @@ const RETRY_LABEL = "Tentar novamente";
 const NOTIFICATIONS_LOADING_LABEL = "Carregando notificações";
 const NO_NOTIFICATIONS_MESSAGE = "Nenhuma notificação no momento.";
 const SUMMARY_PATH = "/reports/daily-summary/";
+const LESSON_PLANS_PATH = "/lesson-plans/";
+const LESSON_PLANS_TITLE = "Planos de Aula";
+const PLAN_ANSWERS = {
+	Disciplina: "Biologia",
+	"Turma & ano": "2º ano Ensino Médio",
+	"Qual título da aula?": "A Célula Viva e suas Organelas",
+	"Qual conceito / objeto do conhecimento da aula?": "Organelas celulares",
+};
+// O plano que o backend aceita, em `PENDING`, com os padrões dos campos que o app não envia.
+const CREATED_PLAN: LessonPlan = {
+	...BRAZIL_EMPIRE,
+	id: "dd000000-0000-4000-8000-0000000000aa",
+	subject: PLAN_ANSWERS.Disciplina,
+	grade: PLAN_ANSWERS["Turma & ano"],
+	title: PLAN_ANSWERS["Qual título da aula?"],
+	topic: PLAN_ANSWERS["Qual conceito / objeto do conhecimento da aula?"],
+};
 const NOTIFICATIONS_PATH = "/notifications/";
 
 const CREATED_TODAY: LessonPlan = {
@@ -149,6 +167,30 @@ function recentPlanLinks() {
 	return screen
 		.queryAllByRole("link", { name: / • / })
 		.map((link) => String(link.props.accessibilityLabel));
+}
+
+async function pressBackArrow() {
+	await fireEvent.press(screen.getByRole("button", { name: "Voltar" }));
+}
+
+async function pressTab(label: string) {
+	await fireEvent.press(screen.getByRole("tab", { name: label }));
+}
+
+async function createPlanFromHome() {
+	await fireEvent.press(
+		screen.getByRole("button", { name: "Criar Plano com IARA" }),
+	);
+	for (const [label, answer] of Object.entries(PLAN_ANSWERS)) {
+		await fireEvent.changeText(screen.getByLabelText(label), answer);
+	}
+	await fireEvent.press(
+		screen.getByRole("button", { name: "Gerar Plano de Aula" }),
+	);
+	await fireEvent.press(
+		await screen.findByRole("button", { name: "Ok, Entendi." }),
+	);
+	await screen.findByRole("header", { name: CREATED_PLAN.title });
 }
 
 function retryButtons() {
@@ -435,6 +477,74 @@ describe("home screen", () => {
 
 			expect(router.getPathname()).toBe("/lesson-plans/new");
 		});
+
+		it("goes back from the creation to Planos de Aula, not to Início", async () => {
+			const { router } = await openLoadedHome();
+			await fireEvent.press(
+				screen.getByRole("button", { name: "Criar Plano com IARA" }),
+			);
+
+			await pressBackArrow();
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+			expect(
+				await screen.findByRole("header", { name: LESSON_PLANS_TITLE }),
+			).toBeOnTheScreen();
+		});
+
+		describe("after the plan is created", () => {
+			beforeEach(() => {
+				api.on("POST", LESSON_PLANS_PATH, () => ({
+					status: 202,
+					body: CREATED_PLAN,
+				}));
+				api.on("GET", lessonPlanPath(CREATED_PLAN.id), () => ({
+					status: 200,
+					body: CREATED_PLAN,
+				}));
+			});
+
+			it("goes back from the plan to Planos de Aula, with the access to Minhas Aulas and Minhas Atividades", async () => {
+				const { router } = await openLoadedHome();
+				await createPlanFromHome();
+				expect(router.getPathname()).toBe(`/lesson-plans/${CREATED_PLAN.id}`);
+
+				await pressBackArrow();
+
+				expect(router.getPathname()).toBe("/lesson-plans");
+				expect(
+					await screen.findByRole("header", { name: LESSON_PLANS_TITLE }),
+				).toBeOnTheScreen();
+				expect(
+					screen.getByRole("link", { name: "Minhas aulas" }),
+				).toBeOnTheScreen();
+				expect(
+					screen.getByRole("link", { name: "Minhas atividades" }),
+				).toBeOnTheScreen();
+			});
+
+			it("opens Planos de Aula from its tab, not the plan, after leaving for Início", async () => {
+				const { router } = await openLoadedHome();
+				await createPlanFromHome();
+				await pressTab("Início");
+				// A pilha da aba deixada só volta à tela inicial quando a troca de aba termina de animar.
+				await waitFor(() =>
+					expect(
+						screen.queryByRole("header", {
+							name: CREATED_PLAN.title,
+							includeHiddenElements: true,
+						}),
+					).toBeNull(),
+				);
+
+				await pressTab(LESSON_PLANS_TITLE);
+
+				expect(router.getPathname()).toBe("/lesson-plans");
+				expect(
+					await screen.findByRole("header", { name: LESSON_PLANS_TITLE }),
+				).toBeOnTheScreen();
+			});
+		});
 	});
 
 	describe("Planos recentes", () => {
@@ -459,6 +569,20 @@ describe("home screen", () => {
 			);
 
 			expect(router.getPathname()).toBe(`/lesson-plans/${COLD_WAR.id}`);
+		});
+
+		it("goes back from the opened plan to Planos de Aula, not to Início", async () => {
+			const { router } = await openLoadedHome();
+			await fireEvent.press(
+				screen.getByRole("link", { name: new RegExp(`^${COLD_WAR.title},`) }),
+			);
+
+			await pressBackArrow();
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+			expect(
+				await screen.findByRole("header", { name: LESSON_PLANS_TITLE }),
+			).toBeOnTheScreen();
 		});
 
 		it("says there is no plan yet when the list is empty", async () => {
@@ -573,6 +697,20 @@ describe("home screen", () => {
 			await fireEvent.press(within(carousel).getByText(BODY_AND_MIND.title));
 
 			expect(router.getPathname()).toBe(`/wellbeing/${BODY_AND_MIND.id}`);
+		});
+
+		it("goes back from the opened module to Bem-Estar, not to Início", async () => {
+			const { router } = await openLoadedHome();
+			const carousel = screen.getByTestId("home-wellbeing-carousel");
+			await fireEvent.press(within(carousel).getByText(BODY_AND_MIND.title));
+			await screen.findByRole("header", { name: BODY_AND_MIND.title });
+
+			await pressBackArrow();
+
+			expect(router.getPathname()).toBe("/wellbeing");
+			expect(
+				await screen.findByRole("header", { name: "Bem-Estar" }),
+			).toBeOnTheScreen();
 		});
 
 		it("says there is no content when there is no module", async () => {

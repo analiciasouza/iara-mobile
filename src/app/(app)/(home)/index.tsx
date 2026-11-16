@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { FlatList, useWindowDimensions, View } from "react-native";
 
@@ -20,6 +19,7 @@ import { SectionTitle } from "@/components/ui/section-title";
 import { Skeleton } from "@/components/ui/skeleton";
 import { WellbeingCard } from "@/components/wellbeing-card";
 import { useIsOnline } from "@/hooks/use-is-online";
+import { useOpenInAnotherTab } from "@/hooks/use-open-in-another-tab";
 import {
 	type QueryScreenState,
 	useQueryScreenState,
@@ -50,7 +50,8 @@ function isCachedWhileOffline(state: QueryScreenState): boolean {
 }
 
 export default function HomeScreen() {
-	const router = useRouter();
+	// Tudo o que o Início abre fica em outra aba: Planos de Aula ou Bem-Estar.
+	const openInAnotherTab = useOpenInAnotherTab();
 	const { width: windowWidth } = useWindowDimensions();
 	const today = localToday();
 	const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -161,7 +162,7 @@ export default function HomeScreen() {
 				não tem ícone nem essa cor, como em Planos de Aula. */}
 				<Button
 					label="Criar Plano com IARA"
-					onPress={() => router.push("/lesson-plans/new")}
+					onPress={() => openInAnotherTab("/lesson-plans/new")}
 				/>
 				<View className="gap-three">
 					<SectionTitle title="Planos recentes" />
@@ -188,7 +189,7 @@ export default function HomeScreen() {
 										subject={plan.subject}
 										grade={plan.grade}
 										onPress={() =>
-											router.push({
+											openInAnotherTab({
 												pathname: "/lesson-plans/[id]",
 												params: { id: plan.id },
 											})
@@ -232,7 +233,7 @@ export default function HomeScreen() {
 											summary={module.summary}
 											imageUrl={coverUrlOf(module)}
 											onPress={() =>
-												router.push({
+												openInAnotherTab({
 													pathname: "/wellbeing/[id]",
 													params: { id: module.id },
 												})

@@ -22,6 +22,7 @@ import { useCanWrite } from "@/hooks/use-can-write";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
 import { useLessonPlanDeletion } from "@/hooks/use-lesson-plan-deletion";
+import { useOpenInAnotherTab } from "@/hooks/use-open-in-another-tab";
 import { useQueryScreenState } from "@/hooks/use-query-screen-state";
 import { nameInitials } from "@/lib/person-name";
 import {
@@ -39,6 +40,7 @@ const NO_SEARCH_RESULTS_MESSAGE = "Nenhum item do histórico com esse título.";
 
 export default function ProfileScreen() {
 	const router = useRouter();
+	const openInAnotherTab = useOpenInAnotherTab();
 	const goBack = useGoBack("/");
 	const isOnline = useIsOnline();
 	const canWrite = useCanWrite();
@@ -169,7 +171,7 @@ export default function ProfileScreen() {
 								typeLabel={MOCKED_HISTORY_ITEM_TYPE}
 								createdAt={plan.created_at}
 								onViewPress={() =>
-									router.push({
+									openInAnotherTab({
 										pathname: "/lesson-plans/[id]",
 										params: { id: plan.id },
 									})

@@ -98,7 +98,8 @@ export default function NewLessonPlanScreen() {
 		void sendAnswers();
 	};
 
-	// O detalhe ocupa o lugar desta tela na pilha: de lá, o voltar cai na lista de planos.
+	// O detalhe ocupa o lugar desta tela na pilha da aba: o voltar cai na tela Planos de Aula,
+	// que fica por baixo mesmo quando a criação foi aberta pelo Início (`useOpenInAnotherTab`).
 	const followPlan = (planId: string) => {
 		router.replace({ pathname: "/lesson-plans/[id]", params: { id: planId } });
 	};

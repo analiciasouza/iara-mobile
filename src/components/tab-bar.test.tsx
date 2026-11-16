@@ -1,12 +1,17 @@
 import { Stack, Tabs, useNavigation } from "expo-router";
 import type { ParamListBase } from "expo-router/react-navigation";
 import type { BottomTabNavigationProp } from "expo-router/tabs";
-import { fireEvent, renderRouter, screen } from "expo-router/testing-library";
+import {
+	act,
+	fireEvent,
+	renderRouter,
+	screen,
+} from "expo-router/testing-library";
 import { useEffect } from "react";
 import { StyleSheet, Text } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { TAB_ROUTE_NAMES, TabBar } from "./tab-bar";
+import { TAB_ROUTE_NAMES, TAB_SCREEN_OPTIONS, TabBar } from "./tab-bar";
 
 const TAB_LABELS = [
 	"Início",
@@ -25,7 +30,7 @@ function TabsLayout() {
 	return (
 		<SafeAreaProvider initialMetrics={DEVICE_METRICS}>
 			<Tabs
-				screenOptions={{ headerShown: false }}
+				screenOptions={TAB_SCREEN_OPTIONS}
 				tabBar={({ state, emitter, navigateToTab }) => (
 					<TabBar
 						state={state}
@@ -78,15 +83,38 @@ function homeStackListeningToTabPress(onTabPress: TabPressListener) {
 	};
 }
 
-const FIVE_TAB_ROUTES = {
+const ROUTES_BUT_LESSON_PLANS = {
 	_layout: TabsLayout,
 	"(home)/_layout": HomeStackLayout,
 	"(home)/index": screenNamed("Início"),
-	"lesson-plans": screenNamed("Planos de Aula"),
 	schedule: screenNamed("Agenda"),
 	wellbeing: screenNamed("Bem-Estar"),
 	profile: screenNamed("Perfil"),
 };
+
+const FIVE_TAB_ROUTES = {
+	...ROUTES_BUT_LESSON_PLANS,
+	"lesson-plans": screenNamed("Planos de Aula"),
+};
+
+// Planos de Aula com a própria pilha, como no app: a lista por baixo e uma tela de segundo nível.
+const ROUTES_WITH_LESSON_PLANS_STACK = {
+	...ROUTES_BUT_LESSON_PLANS,
+	"lesson-plans/_layout": {
+		default: HomeStackLayout,
+		unstable_settings: { anchor: "index" },
+	},
+	"lesson-plans/index": screenNamed("Planos de Aula"),
+	"lesson-plans/new": screenNamed("Criar plano"),
+};
+
+// A pilha da aba deixada só volta à tela inicial quando a troca de aba termina de animar, e os
+// relógios do Jest são falsos neste projeto.
+async function finishTabTransition() {
+	await act(async () => {
+		jest.runOnlyPendingTimers();
+	});
+}
 
 function tabLabels() {
 	return screen.getAllByRole("tab").map((tab) => tab.props.accessibilityLabel);
@@ -148,6 +176,21 @@ describe("TabBar", () => {
 		expect(onTabPress).toHaveBeenCalledTimes(1);
 		expect(router.getPathname()).toBe("/");
 		expect(selectedTabLabels()).toEqual(["Início"]);
+	});
+
+	it("opens the first screen of a tab pressed from another tab, even with a second level screen open there", async () => {
+		const router = await renderRouter(ROUTES_WITH_LESSON_PLANS_STACK, {
+			initialUrl: "/lesson-plans/new",
+		});
+		expect(screen.getByText("Tela Criar plano")).toBeOnTheScreen();
+		await fireEvent.press(screen.getByRole("tab", { name: "Início" }));
+
+		await finishTabTransition();
+		await fireEvent.press(screen.getByRole("tab", { name: "Planos de Aula" }));
+
+		expect(screen.getByText("Tela Planos de Aula")).toBeOnTheScreen();
+		expect(router.getPathname()).toBe("/lesson-plans");
+		expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
 	});
 
 	it("does not leave the screen when the pressed tab cancels the press", async () => {

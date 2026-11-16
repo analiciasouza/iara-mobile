@@ -219,6 +219,18 @@ describe("profile screen", () => {
 			expect(router.getPathname()).toBe(`/lesson-plans/${MIDDLE.id}`);
 		});
 
+		it("goes back from the opened plan to Planos de Aula, where the plan lives", async () => {
+			const { router } = await openLoadedProfile();
+			await fireEvent.press(button(`Ver: ${MIDDLE.title}`));
+
+			await fireEvent.press(button("Voltar"));
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+			expect(
+				await screen.findByRole("header", { name: "Planos de Aula" }),
+			).toBeOnTheScreen();
+		});
+
 		it("announces the loading until the plans arrive", async () => {
 			const plansGate = deferred<FakeApiResponse>();
 			api.on("GET", lessonPlansPagePath(), () => plansGate.promise);

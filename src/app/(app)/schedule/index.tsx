@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import ChevronLeft from "lucide-react-native/icons/chevron-left";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { useState } from "react";
@@ -25,6 +24,7 @@ import { WeekLessonsSummary } from "@/components/week-lessons-summary";
 import { WeekStrip } from "@/components/week-strip";
 import { useGoBack } from "@/hooks/use-go-back";
 import { useIsOnline } from "@/hooks/use-is-online";
+import { useOpenInAnotherTab } from "@/hooks/use-open-in-another-tab";
 import {
 	useQueryScreenState,
 	withoutOfflinePlaceholder,
@@ -94,7 +94,8 @@ function byStartTime(item: ScheduleItem, otherItem: ScheduleItem): number {
 }
 
 export default function ScheduleScreen() {
-	const router = useRouter();
+	// Aulas e atividades moram na aba Planos de Aula: a Agenda as abre naquela aba.
+	const openInAnotherTab = useOpenInAnotherTab();
 	const goBack = useGoBack("/");
 	const isOnline = useIsOnline();
 	const today = localToday();
@@ -209,13 +210,13 @@ export default function ScheduleScreen() {
 	};
 
 	const openLesson = (lesson: Lesson) =>
-		router.push({
+		openInAnotherTab({
 			pathname: "/lesson-plans/lessons/[id]",
 			params: { id: lesson.id },
 		});
 
 	const openActivity = (activity: Activity) =>
-		router.push({
+		openInAnotherTab({
 			pathname: "/lesson-plans/activities/[id]",
 			params: { id: activity.id },
 		});
@@ -258,7 +259,7 @@ export default function ScheduleScreen() {
 									lessonCount={scheduledLessonCount(weekLessons)}
 									// Minhas Aulas abre no dia de hoje, o padrão daquela tela (decisão de 15 de
 									// outubro de 2026).
-									onDetailsPress={() => router.push(LESSONS_ROUTE)}
+									onDetailsPress={() => openInAnotherTab(LESSONS_ROUTE)}
 								/>
 								<View className="gap-two">
 									<View className="flex-row items-center gap-one">

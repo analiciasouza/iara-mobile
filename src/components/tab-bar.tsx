@@ -31,6 +31,17 @@ const TABS: readonly TabDefinition[] = [
 /** Rotas das abas, na ordem da barra: o layout das abas declara uma tela para cada uma. */
 export const TAB_ROUTE_NAMES = TABS.map(({ routeName }) => routeName);
 
+/**
+ * Opções das telas das abas. O `popToTopOnBlur` volta a pilha da aba à tela inicial quando a
+ * pessoa sai dela: assim o ícone de uma aba sempre abre a tela inicial, mesmo que outra aba
+ * tenha aberto ali uma tela de segundo nível. A barra não tem como fazer isso sozinha: o
+ * `navigateToTab` só troca de aba, e a pilha da aba de destino não é alcançável daqui.
+ */
+export const TAB_SCREEN_OPTIONS = {
+	headerShown: false,
+	popToTopOnBlur: true,
+} as const;
+
 type TabBarProps = Pick<
 	BottomTabBarProps,
 	"state" | "emitter" | "navigateToTab"

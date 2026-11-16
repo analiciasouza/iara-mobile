@@ -468,6 +468,19 @@ describe("schedule screen", () => {
 			expect(api.requestsTo("GET", activityPath(READING.id))).toHaveLength(0);
 		});
 
+		it("goes back from the opened activity to Planos de Aula, where the activity lives", async () => {
+			serveActivities(api, [READING]);
+			const { router } = await openLoadedSchedule();
+			await fireEvent.press(screen.getByRole("link", { name: READING_LABEL }));
+
+			await fireEvent.press(button("Voltar"));
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+			expect(
+				await screen.findByRole("header", { name: "Planos de Aula" }),
+			).toBeOnTheScreen();
+		});
+
 		it("shows the error when the activities cannot be loaded", async () => {
 			api.on("GET", activitiesPagePath(), () =>
 				errorResponse(403, "FORBIDDEN", "Você não tem acesso às atividades."),
@@ -850,6 +863,19 @@ describe("schedule screen", () => {
 				await screen.findByRole("header", { name: "Dados da Aula" }),
 			).toBeOnTheScreen();
 			expect(api.requestsTo("GET", lessonPath(SOCIOLOGY.id))).toHaveLength(0);
+		});
+
+		it("goes back from the opened lesson to Planos de Aula, where the lesson lives", async () => {
+			const { router } = await openLoadedSchedule();
+			await fireEvent.press(cardOf(SOCIOLOGY));
+			await screen.findByRole("header", { name: "Dados da Aula" });
+
+			await fireEvent.press(button("Voltar"));
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+			expect(
+				await screen.findByRole("header", { name: "Planos de Aula" }),
+			).toBeOnTheScreen();
 		});
 
 		it("goes back to Início from the back arrow", async () => {
