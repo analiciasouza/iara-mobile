@@ -2,7 +2,11 @@ import { render, screen } from "@testing-library/react-native";
 
 import type { LessonPlanStatus } from "@/api/lesson-plans";
 
-import { PLAN_STATUS_LABEL, PlanStatusBadge } from "./plan-status-badge";
+import {
+	PLAN_STATUS_LABEL,
+	PlanStatusBadge,
+	planStatusText,
+} from "./plan-status-badge";
 
 function classesOf(text: string) {
 	const pill = screen.getByText(text).parent;
@@ -46,5 +50,10 @@ describe("PlanStatusBadge", () => {
 
 		expect(screen.getByText("Erro ao Processar")).toBeOnTheScreen();
 		expect(screen.queryByText(/%/)).toBeNull();
+	});
+
+	it("gives the same text as the chip, for whoever reads the status aloud", () => {
+		expect(planStatusText("COMPLETED", 100)).toBe("Concluído 100%");
+		expect(planStatusText("FAILED")).toBe("Erro ao Processar");
 	});
 });

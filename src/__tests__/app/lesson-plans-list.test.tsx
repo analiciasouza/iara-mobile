@@ -735,6 +735,35 @@ describe("lesson plans list screen", () => {
 			).toBeOnTheScreen();
 		});
 
+		it("opens the detail of the plan when the card is pressed, without the menu", async () => {
+			api.on("GET", lessonPlanPath(COLD_WAR.id), () => ({
+				status: 200,
+				body: COLD_WAR,
+			}));
+			const { router } = await openLoadedLessonPlans();
+
+			await fireEvent.press(
+				screen.getByRole("link", {
+					name: `${COLD_WAR.title}, ${COLD_WAR.subject}, ${COLD_WAR.grade}, Concluído 100%`,
+				}),
+			);
+
+			expect(router.getPathname()).toBe(`/lesson-plans/${COLD_WAR.id}`);
+			expect(selectedTabLabels()).toEqual(["Planos de Aula"]);
+			expect(
+				await screen.findByRole("header", { name: COLD_WAR.title }),
+			).toBeOnTheScreen();
+			expect(screen.queryByRole("menuitem")).toBeNull();
+		});
+
+		it("opens only the menu, not the plan, when the card menu button is pressed", async () => {
+			const { router } = await openLoadedLessonPlans();
+
+			await openMenuOf(COLD_WAR);
+
+			expect(router.getPathname()).toBe("/lesson-plans");
+		});
+
 		it("closes without doing anything on the back button", async () => {
 			const { router } = await openLoadedLessonPlans();
 			await openMenuOf(COLD_WAR);

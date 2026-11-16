@@ -221,6 +221,7 @@ export default function LessonPlansScreen() {
 								grade={plan.grade}
 								status={plan.status}
 								progressPercent={lessonPlanProgressPercent(plan.status)}
+								onPress={() => openPlan(plan)}
 								onMenuPress={() => setMenuPlan(plan)}
 							/>
 						)}

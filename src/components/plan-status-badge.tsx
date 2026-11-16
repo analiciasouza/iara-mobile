@@ -22,18 +22,27 @@ const PLAN_STATUS_TONE: Record<LessonPlanStatus, ChipTone> = {
 	FAILED: "error",
 };
 
+/** Texto do chip de status ("Concluído 100%"), também usado no nome lido do card do plano. */
+export function planStatusText(
+	status: LessonPlanStatus,
+	progressPercent: number | null = null,
+): string {
+	const statusLabel = PLAN_STATUS_LABEL[status];
+	return progressPercent === null
+		? statusLabel
+		: `${statusLabel} ${progressPercent}%`;
+}
+
 /** Chip de status do plano de aula. O status está sempre no texto, nunca só na cor. */
 export function PlanStatusBadge({
 	status,
 	progressPercent = null,
 }: PlanStatusBadgeProps) {
-	const statusLabel = PLAN_STATUS_LABEL[status];
-	const label =
-		progressPercent === null
-			? statusLabel
-			: `${statusLabel} ${progressPercent}%`;
-
 	return (
-		<Chip variant="status" tone={PLAN_STATUS_TONE[status]} label={label} />
+		<Chip
+			variant="status"
+			tone={PLAN_STATUS_TONE[status]}
+			label={planStatusText(status, progressPercent)}
+		/>
 	);
 }

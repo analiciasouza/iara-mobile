@@ -4,6 +4,7 @@ import { LessonPlanCard } from "./lesson-plan-card";
 
 const TITLE = "Geopolítica da Guerra Fria";
 const MENU_LABEL = `Mais ações: ${TITLE}`;
+const CARD_LABEL = `${TITLE}, Sociologia, Ensino Médio, Concluído 100%`;
 
 type CardProps = Partial<Parameters<typeof LessonPlanCard>[0]>;
 
@@ -15,6 +16,7 @@ function renderCard(props: CardProps = {}) {
 			grade="Ensino Médio"
 			status="COMPLETED"
 			progressPercent={100}
+			onPress={jest.fn()}
 			onMenuPress={jest.fn()}
 			{...props}
 		/>,
@@ -57,19 +59,55 @@ describe("LessonPlanCard", () => {
 		);
 	});
 
-	it("calls the menu action when the menu button is pressed", async () => {
+	it("calls only the menu action when the menu button is pressed", async () => {
+		const onPress = jest.fn();
 		const onMenuPress = jest.fn();
-		await renderCard({ onMenuPress });
+		await renderCard({ onPress, onMenuPress });
 
 		await fireEvent.press(screen.getByRole("button", { name: MENU_LABEL }));
 
 		expect(onMenuPress).toHaveBeenCalledTimes(1);
+		expect(onPress).not.toHaveBeenCalled();
 	});
 
-	it("has no other control: the plan opens from the menu", async () => {
+	it("opens the plan when the card is pressed, without opening the menu", async () => {
+		const onPress = jest.fn();
+		const onMenuPress = jest.fn();
+		await renderCard({ onPress, onMenuPress });
+
+		await fireEvent.press(screen.getByRole("link", { name: CARD_LABEL }));
+
+		expect(onPress).toHaveBeenCalledTimes(1);
+		expect(onMenuPress).not.toHaveBeenCalled();
+	});
+
+	it("opens the plan when the text of the card is pressed", async () => {
+		const onPress = jest.fn();
+		await renderCard({ onPress });
+
+		await fireEvent.press(screen.getByText(TITLE));
+
+		expect(onPress).toHaveBeenCalledTimes(1);
+	});
+
+	it("names the card link after the title, subject, class and status", async () => {
+		await renderCard({ status: "FAILED", progressPercent: null });
+
+		expect(
+			screen.getByRole("link", {
+				name: `${TITLE}, Sociologia, Ensino Médio, Erro ao Processar`,
+			}),
+		).toBeOnTheScreen();
+	});
+
+	it("keeps the menu button outside the card link, reachable by the screen reader", async () => {
 		await renderCard();
 
+		const cardLink = screen.getByRole("link", { name: CARD_LABEL });
+		const menuButton = screen.getByRole("button", { name: MENU_LABEL });
+
+		expect(cardLink).not.toContainElement(menuButton);
+		expect(screen.getAllByRole("link")).toHaveLength(1);
 		expect(screen.getAllByRole("button")).toHaveLength(1);
-		expect(screen.queryByRole("link")).toBeNull();
 	});
 });
