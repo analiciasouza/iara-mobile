@@ -1,4 +1,9 @@
-import { render, screen, within } from "@testing-library/react-native";
+import {
+	fireEvent,
+	render,
+	screen,
+	within,
+} from "@testing-library/react-native";
 
 import { WeekStrip } from "./week-strip";
 
@@ -8,7 +13,34 @@ const NEXT_WEEK = new Date(2026, 8, 23);
 // Semana que atravessa o mês: de 28 de setembro a 4 de outubro.
 const MONTH_CROSSING_WEEK = new Date(2026, 9, 1);
 
+const FRIDAY = new Date(2026, 8, 18);
+
 const WEEK_LABEL = "Semana de 14 de setembro a 20 de setembro";
+const TODAY_LABEL = "Hoje, Quarta-feira, 16 de setembro";
+const FRIDAY_LABEL = "Sexta-feira, 18 de setembro";
+
+type StripOptions = {
+	week?: Date;
+	today?: Date;
+	selectedDay?: Date;
+	onSelectDay?: (day: Date) => void;
+};
+
+async function renderStrip({
+	week = WEDNESDAY,
+	today = WEDNESDAY,
+	selectedDay = today,
+	onSelectDay = jest.fn(),
+}: StripOptions = {}) {
+	await render(
+		<WeekStrip
+			week={week}
+			today={today}
+			selectedDay={selectedDay}
+			onSelectDay={onSelectDay}
+		/>,
+	);
+}
 
 function week(name = WEEK_LABEL) {
 	return screen.getByLabelText(name);
@@ -28,13 +60,13 @@ function classesOf(label: string) {
 
 describe("WeekStrip", () => {
 	it("tells the screen reader which week it shows", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await renderStrip();
 
 		expect(week()).toBeOnTheScreen();
 	});
 
 	it("lists the seven days from Monday to Sunday, naming today in text", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await renderStrip();
 
 		expect(dayLabels()).toEqual([
 			"Segunda-feira, 14 de setembro",
@@ -47,37 +79,70 @@ describe("WeekStrip", () => {
 		]);
 	});
 
-	it("marks only today as selected", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+	it("marks only the selected day as selected, today by default", async () => {
+		await renderStrip();
 
 		const selected = daysOf().filter(
 			(day) => day.props.accessibilityState?.selected === true,
 		);
 
 		expect(selected).toHaveLength(1);
-		expect(
-			screen.getByLabelText("Hoje, Quarta-feira, 16 de setembro"),
-		).toBeSelected();
+		expect(screen.getByLabelText(TODAY_LABEL)).toBeSelected();
 		expect(
 			screen.getByLabelText("Terça-feira, 15 de setembro"),
 		).not.toBeSelected();
 	});
 
-	it("paints today in the dark highlight and the other days in mint", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+	it("selects another day, keeping today named in text", async () => {
+		await renderStrip({ selectedDay: FRIDAY });
 
-		expect(classesOf("Hoje, Quarta-feira, 16 de setembro")).toContain(
-			"bg-primary-dark",
+		expect(screen.getByRole("button", { name: FRIDAY_LABEL })).toBeSelected();
+		expect(
+			screen.getByRole("button", { name: TODAY_LABEL }),
+		).not.toBeSelected();
+	});
+
+	it("paints the selected day in the dark highlight and the other days in mint", async () => {
+		await renderStrip({ selectedDay: FRIDAY });
+
+		expect(classesOf(FRIDAY_LABEL)).toEqual(
+			expect.arrayContaining(["bg-primary-dark", "border-primary-dark"]),
 		);
-		expect(classesOf("Quinta-feira, 17 de setembro")).toContain(
-			"bg-surface-mint",
+		expect(classesOf("Quinta-feira, 17 de setembro")).toEqual(
+			expect.arrayContaining(["bg-surface-mint", "border-surface-mint"]),
 		);
 	});
 
-	it("shows the weekday abbreviation and the day of the month in each pill", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+	it("marks today with a dark border when it is not selected", async () => {
+		await renderStrip({ selectedDay: FRIDAY });
 
-		const today = screen.getByLabelText("Hoje, Quarta-feira, 16 de setembro");
+		expect(classesOf(TODAY_LABEL)).toEqual(
+			expect.arrayContaining(["bg-surface-mint", "border-primary-dark"]),
+		);
+	});
+
+	it("tells which day was pressed", async () => {
+		const onSelectDay = jest.fn();
+		await renderStrip({ onSelectDay });
+
+		await fireEvent.press(screen.getByRole("button", { name: FRIDAY_LABEL }));
+
+		expect(onSelectDay).toHaveBeenCalledTimes(1);
+		expect(onSelectDay).toHaveBeenCalledWith(FRIDAY);
+	});
+
+	it("gives each day a touch area at least 44pt high", async () => {
+		await renderStrip();
+
+		for (const day of daysOf()) {
+			expect(String(day.props.className).split(" ")).toContain("min-h-touch");
+		}
+	});
+
+	it("shows the weekday abbreviation and the day of the month in each pill", async () => {
+		await renderStrip();
+
+		const today = screen.getByLabelText(TODAY_LABEL);
 
 		expect(within(today).getByText("QUA")).toBeOnTheScreen();
 		expect(within(today).getByText("16")).toBeOnTheScreen();
@@ -87,7 +152,7 @@ describe("WeekStrip", () => {
 	});
 
 	it("hides the repeated row of abbreviations from the screen reader", async () => {
-		await render(<WeekStrip week={WEDNESDAY} today={WEDNESDAY} />);
+		await renderStrip();
 
 		// Cada abreviação aparece na linha de cima e na pílula; só a da pílula é acessível.
 		expect(screen.getAllByText("SEG")).toHaveLength(1);
@@ -96,8 +161,8 @@ describe("WeekStrip", () => {
 		).toHaveLength(2);
 	});
 
-	it("highlights no day when today is outside the week shown", async () => {
-		await render(<WeekStrip week={NEXT_WEEK} today={WEDNESDAY} />);
+	it("names no day as today when today is outside the week shown", async () => {
+		await renderStrip({ week: NEXT_WEEK, selectedDay: NEXT_WEEK });
 
 		const nextWeekLabel = "Semana de 21 de setembro a 27 de setembro";
 
@@ -108,9 +173,10 @@ describe("WeekStrip", () => {
 	});
 
 	it("follows a week that crosses into the next month", async () => {
-		await render(
-			<WeekStrip week={MONTH_CROSSING_WEEK} today={MONTH_CROSSING_WEEK} />,
-		);
+		await renderStrip({
+			week: MONTH_CROSSING_WEEK,
+			today: MONTH_CROSSING_WEEK,
+		});
 
 		const label = "Semana de 28 de setembro a 4 de outubro";
 

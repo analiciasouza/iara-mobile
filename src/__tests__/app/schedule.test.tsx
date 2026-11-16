@@ -10,11 +10,20 @@ import {
 } from "expo-router/testing-library";
 
 import { queryKeys } from "@/api/query-keys";
-import type { Lesson } from "@/api/schedule";
+import type { Activity, Lesson } from "@/api/schedule";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
 import { OFFLINE_MESSAGE } from "@/lib/api-error-message";
 import { queryClient } from "@/lib/query-client";
+import {
+	ACTIVITIES_PATH,
+	activitiesPagePath,
+	activityPath,
+	EXERCISES,
+	PARENTS_MEETING,
+	READING,
+	serveActivities,
+} from "@/test-support/activity-fixtures";
 import {
 	deferred,
 	errorResponse,
@@ -61,10 +70,12 @@ const LIST_TEST_ID = "schedule-list";
 const SCREEN_TITLE = "Agenda";
 const LOADING_LABEL = "Carregando agenda";
 const TODAY_TITLE = "Compromissos de hoje";
+const SELECTED_DAY_TITLE = "Compromissos do dia";
 const UPCOMING_TITLE = "Próximas aulas";
 const PREVIOUS_WEEK_LABEL = "Semana anterior";
 const NEXT_WEEK_LABEL = "Próxima semana";
-const NO_LESSONS_TODAY = "Nenhuma aula hoje.";
+const NOTHING_TODAY = "Nenhum compromisso hoje.";
+const NOTHING_ON_SELECTED_DAY = "Nenhum compromisso neste dia.";
 const NO_OTHER_LESSONS_THIS_WEEK = "Nenhuma outra aula nesta semana.";
 const NO_LESSONS_THIS_WEEK = "Nenhuma aula nesta semana.";
 const FORBIDDEN_MESSAGE = "Você não tem acesso às aulas.";
@@ -120,6 +131,25 @@ const LAST_FRIDAY_PHYSICS: Lesson = {
 };
 
 const DEFAULT_LESSONS = [PHILOSOPHY, SOCIOLOGY, HISTORY, CANCELED_BIOLOGY];
+
+const TODAY_LABEL = "Hoje, Segunda-feira, 14 de setembro";
+const TUESDAY_LABEL = "Terça-feira, 15 de setembro";
+
+const READING_LABEL =
+	"Leitura Cap. 4, História – 2º Médio A • Sala 3, Hoje, 10:00, Não concluída";
+const EXERCISES_LABEL =
+	"Exercícios de ética, Filosofia – 3º Médio B • Sala 14, Hoje, 14:00, Concluída";
+const PARENTS_MEETING_LABEL =
+	"Reunião de pais, Avulsa, Amanhã, 16:00, Não concluída";
+
+/** Atividade de quarta-feira, 23 de setembro, vinculada a uma aula de outra semana. */
+const NEXT_WEEK_ESSAY: Activity = {
+	...READING,
+	id: "aa000000-0000-4000-8000-0000000000b1",
+	title: "Redação",
+	lesson: LAST_FRIDAY_PHYSICS.id,
+	starts_at: instantAt(9, 9, 0),
+};
 
 async function openSchedule() {
 	const router = await renderRouter(APP_DIRECTORY, {
@@ -197,6 +227,15 @@ describe("schedule screen", () => {
 			);
 		}
 		queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
+		queryClient.setQueryData(queryKeys.activitiesList("all"), [READING]);
+	}
+
+	function activityRequests() {
+		return api.requestsTo("GET", activitiesPagePath());
+	}
+
+	async function selectDay(label: string) {
+		await fireEvent.press(screen.getByRole("button", { name: label }));
 	}
 
 	beforeEach(async () => {
@@ -204,6 +243,7 @@ describe("schedule screen", () => {
 		api = installFakeApi();
 		serveLessons(api, DEFAULT_LESSONS);
 		serveLessonPlans(api, [COLD_WAR, ETHICS, VARGAS_ERA]);
+		serveActivities(api, []);
 		api.on("GET", "/auth/me/", () => ({ status: 200, body: TEACHER }));
 		await saveTokenPair(TOKEN_PAIR);
 	});
@@ -261,11 +301,9 @@ describe("schedule screen", () => {
 				screen.getByRole("header", { name: "Setembro 2026" }),
 			).toBeOnTheScreen();
 			expect(screen.getByLabelText(CURRENT_WEEK)).toBeOnTheScreen();
+			expect(screen.getByRole("button", { name: TODAY_LABEL })).toBeSelected();
 			expect(
-				screen.getByLabelText("Hoje, Segunda-feira, 14 de setembro"),
-			).toBeSelected();
-			expect(
-				screen.getByLabelText("Domingo, 20 de setembro"),
+				screen.getByRole("button", { name: "Domingo, 20 de setembro" }),
 			).not.toBeSelected();
 		});
 
@@ -308,7 +346,7 @@ describe("schedule screen", () => {
 			expect(screen.getByText(summary(4))).toBeOnTheScreen();
 		});
 
-		it("asks the API once for the lessons of the week, from Monday to Sunday, and not for activities", async () => {
+		it("asks the API once for the lessons of the week, from Monday to Sunday, and once for the activities", async () => {
 			await openLoadedSchedule();
 
 			expect(requestedLessonWindows(api)).toEqual([weekWindow()]);
@@ -316,8 +354,8 @@ describe("schedule screen", () => {
 				fetchedUrls().filter((url) => url.includes(LESSONS_PATH)),
 			).toHaveLength(1);
 			expect(
-				fetchedUrls().some((url) => url.includes("/schedule/activities/")),
-			).toBe(false);
+				fetchedUrls().filter((url) => url.includes(ACTIVITIES_PATH)),
+			).toHaveLength(1);
 		});
 
 		it("has no chip for a lesson whose plan is not among the loaded plans", async () => {
@@ -329,8 +367,122 @@ describe("schedule screen", () => {
 		});
 	});
 
+	describe("selected day", () => {
+		it("lists today's activities among today's lessons, in time order", async () => {
+			serveActivities(api, [EXERCISES, READING, PARENTS_MEETING]);
+			await openLoadedSchedule();
+
+			expect(cardLabels().slice(0, 5)).toEqual([
+				`Filosofia, 3º Médio B • Sala 14, ${ETHICS.title}, Hoje, 14 de setembro, 07:30 - 09:10`,
+				"História, 2º Médio A • Sala 3, Hoje, 14 de setembro, 10:00 - 10:50",
+				READING_LABEL,
+				"Biologia, 1º Médio C • Laboratório, Cancelada, Hoje, 14 de setembro, 13:00 - 13:50",
+				EXERCISES_LABEL,
+			]);
+			expect(
+				screen.queryByRole("link", { name: PARENTS_MEETING_LABEL }),
+			).toBeNull();
+		});
+
+		it("shows the lessons and activities of the pressed day, leaving it out of Próximas aulas", async () => {
+			serveLessons(api, [...DEFAULT_LESSONS, SUNDAY_NIGHT_MATH]);
+			serveActivities(api, [READING, PARENTS_MEETING]);
+			await openLoadedSchedule();
+
+			await selectDay(TUESDAY_LABEL);
+
+			expect(
+				screen.getByRole("button", { name: TUESDAY_LABEL }),
+			).toBeSelected();
+			expect(
+				screen.getByRole("button", { name: TODAY_LABEL }),
+			).not.toBeSelected();
+			expect(
+				screen.getByRole("header", { name: SELECTED_DAY_TITLE }),
+			).toBeOnTheScreen();
+			expect(screen.queryByRole("header", { name: TODAY_TITLE })).toBeNull();
+			expect(screen.getByText("15 de setembro de 2026")).toBeOnTheScreen();
+			expect(cardLabels()).toEqual([
+				`Sociologia, 3º Médio B • Sala 14, ${COLD_WAR.title}, Amanhã, 15 de setembro, 07:30 - 09:10`,
+				PARENTS_MEETING_LABEL,
+				"Matemática, 2º Médio A • Sala 3, Domingo, 20 de setembro, 23:30 - 00:20",
+			]);
+			// O dia é recortado do que já chegou: tocar num dia não pede nada à API.
+			expect(lessonRequests()).toHaveLength(1);
+			expect(activityRequests()).toHaveLength(1);
+		});
+
+		it("says the pressed day has nothing", async () => {
+			await openLoadedSchedule();
+
+			await selectDay("Quarta-feira, 16 de setembro");
+
+			expect(screen.getByText(NOTHING_ON_SELECTED_DAY)).toBeOnTheScreen();
+			expect(screen.queryByText(NOTHING_TODAY)).toBeNull();
+		});
+
+		it("goes back to today's section when today is pressed again", async () => {
+			await openLoadedSchedule();
+			await selectDay(TUESDAY_LABEL);
+
+			await selectDay(TODAY_LABEL);
+
+			expect(
+				screen.getByRole("header", { name: TODAY_TITLE }),
+			).toBeOnTheScreen();
+			expect(cardOf(PHILOSOPHY)).toBeOnTheScreen();
+			expect(cardOf(SOCIOLOGY)).toBeOnTheScreen();
+		});
+
+		it("names the lesson of an activity linked to a lesson of another week", async () => {
+			serveLessons(api, [LAST_FRIDAY_PHYSICS, NEXT_WEEK_GEOGRAPHY]);
+			api.on("GET", lessonPath(LAST_FRIDAY_PHYSICS.id), () => ({
+				status: 200,
+				body: LAST_FRIDAY_PHYSICS,
+			}));
+			serveActivities(api, [NEXT_WEEK_ESSAY]);
+			await openLoadedSchedule();
+			await goToNextWeek();
+
+			await selectDay("Quarta-feira, 23 de setembro");
+
+			expect(
+				await screen.findByRole("link", {
+					name: "Redação, Física – 2º Médio A • Sala 3, 23/09/2026, 09:00, Não concluída",
+				}),
+			).toBeOnTheScreen();
+			expect(
+				api.requestsTo("GET", lessonPath(LAST_FRIDAY_PHYSICS.id)),
+			).toHaveLength(1);
+		});
+
+		it("opens the pressed activity", async () => {
+			serveActivities(api, [READING]);
+			const { router } = await openLoadedSchedule();
+
+			await fireEvent.press(screen.getByRole("link", { name: READING_LABEL }));
+
+			expect(router.getPathname()).toBe(
+				`/lesson-plans/activities/${READING.id}`,
+			);
+			expect(api.requestsTo("GET", activityPath(READING.id))).toHaveLength(0);
+		});
+
+		it("shows the error when the activities cannot be loaded", async () => {
+			api.on("GET", activitiesPagePath(), () =>
+				errorResponse(403, "FORBIDDEN", "Você não tem acesso às atividades."),
+			);
+			await openSchedule();
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				"Você não tem acesso às atividades.",
+			);
+			expect(screen.queryByTestId(LIST_TEST_ID)).toBeNull();
+		});
+	});
+
 	describe("week navigation", () => {
-		it("moves one week ahead, asking the API for it and keeping today's lessons", async () => {
+		it("moves one week ahead, asking the API for it and selecting its Monday", async () => {
 			serveLessons(api, [
 				...DEFAULT_LESSONS,
 				NEXT_MONDAY_CHEMISTRY,
@@ -343,12 +495,15 @@ describe("schedule screen", () => {
 
 			expect(screen.getByLabelText(NEXT_WEEK)).toBeOnTheScreen();
 			expect(screen.queryByLabelText(/^Hoje, /)).toBeNull();
+			expect(
+				screen.getByRole("button", { name: "Segunda-feira, 21 de setembro" }),
+			).toBeSelected();
 			expect(await screen.findByText(summary(2))).toBeOnTheScreen();
-			expect(screen.getByText("14 de setembro de 2026")).toBeOnTheScreen();
+			expect(
+				screen.getByRole("header", { name: SELECTED_DAY_TITLE }),
+			).toBeOnTheScreen();
+			expect(screen.getByText("21 de setembro de 2026")).toBeOnTheScreen();
 			expect(cardLabels()).toEqual([
-				`Filosofia, 3º Médio B • Sala 14, ${ETHICS.title}, Hoje, 14 de setembro, 07:30 - 09:10`,
-				"História, 2º Médio A • Sala 3, Hoje, 14 de setembro, 10:00 - 10:50",
-				"Biologia, 1º Médio C • Laboratório, Cancelada, Hoje, 14 de setembro, 13:00 - 13:50",
 				"Química, 2º Médio A • Sala 3, Segunda-feira, 21 de setembro, 00:00 - 00:50",
 				"Artes, 2º Médio A • Sala 3, Cancelada, Terça-feira, 22 de setembro, 14:00 - 14:50",
 				`Geografia, 2º Médio A • Sala 3, ${VARGAS_ERA.title}, Quarta-feira, 23 de setembro, 08:00 - 08:50`,
@@ -392,16 +547,18 @@ describe("schedule screen", () => {
 			]);
 		});
 
-		it("comes back to the week of today, with today highlighted again", async () => {
+		it("comes back to the week of today, with today selected again", async () => {
 			await openLoadedSchedule();
+			await selectDay(TUESDAY_LABEL);
 			await goToNextWeek();
 
 			await fireEvent.press(button(PREVIOUS_WEEK_LABEL));
 
 			expect(screen.getByLabelText(CURRENT_WEEK)).toBeOnTheScreen();
+			expect(screen.getByRole("button", { name: TODAY_LABEL })).toBeSelected();
 			expect(
-				screen.getByLabelText("Hoje, Segunda-feira, 14 de setembro"),
-			).toBeSelected();
+				screen.getByRole("header", { name: TODAY_TITLE }),
+			).toBeOnTheScreen();
 			expect(screen.getByText(summary(3))).toBeOnTheScreen();
 			// A semana de hoje já estava em cache: só a seguinte foi pedida.
 			expect(lessonRequests()).toHaveLength(2);
@@ -443,16 +600,27 @@ describe("schedule screen", () => {
 			await openLoadedSchedule();
 
 			expect(screen.getByText(summary(0))).toBeOnTheScreen();
-			expect(screen.getByText(NO_LESSONS_TODAY)).toBeOnTheScreen();
+			expect(screen.getByText(NOTHING_TODAY)).toBeOnTheScreen();
 			expect(screen.getByText(NO_OTHER_LESSONS_THIS_WEEK)).toBeOnTheScreen();
 			expect(cardLabels()).toEqual([]);
+		});
+
+		it("says the other week has nothing else when its only lessons are on the selected day", async () => {
+			serveLessons(api, [...DEFAULT_LESSONS, NEXT_MONDAY_CHEMISTRY]);
+			await openLoadedSchedule();
+
+			await goToNextWeek();
+
+			expect(await screen.findByText(summary(1))).toBeOnTheScreen();
+			expect(cardOf(NEXT_MONDAY_CHEMISTRY)).toBeOnTheScreen();
+			expect(screen.getByText(NO_OTHER_LESSONS_THIS_WEEK)).toBeOnTheScreen();
 		});
 
 		it("says only today is empty when the rest of the week has lessons", async () => {
 			serveLessons(api, [SOCIOLOGY]);
 			await openLoadedSchedule();
 
-			expect(screen.getByText(NO_LESSONS_TODAY)).toBeOnTheScreen();
+			expect(screen.getByText(NOTHING_TODAY)).toBeOnTheScreen();
 			expect(screen.queryByText(NO_OTHER_LESSONS_THIS_WEEK)).toBeNull();
 			expect(cardLabels()).toHaveLength(1);
 		});
@@ -464,7 +632,8 @@ describe("schedule screen", () => {
 
 			expect(await screen.findByText(summary(0))).toBeOnTheScreen();
 			expect(screen.getByText(NO_LESSONS_THIS_WEEK)).toBeOnTheScreen();
-			expect(screen.queryByText(NO_LESSONS_TODAY)).toBeNull();
+			expect(screen.getByText(NOTHING_ON_SELECTED_DAY)).toBeOnTheScreen();
+			expect(screen.queryByText(NOTHING_TODAY)).toBeNull();
 		});
 
 		it("has nothing ahead on a Sunday, even with lessons earlier in the week", async () => {
@@ -473,9 +642,9 @@ describe("schedule screen", () => {
 
 			expect(screen.getByLabelText(CURRENT_WEEK)).toBeOnTheScreen();
 			expect(
-				screen.getByLabelText("Hoje, Domingo, 20 de setembro"),
+				screen.getByRole("button", { name: "Hoje, Domingo, 20 de setembro" }),
 			).toBeSelected();
-			expect(screen.getByText(NO_LESSONS_TODAY)).toBeOnTheScreen();
+			expect(screen.getByText(NOTHING_TODAY)).toBeOnTheScreen();
 			expect(screen.getByText(NO_OTHER_LESSONS_THIS_WEEK)).toBeOnTheScreen();
 			expect(screen.getByText(summary(3))).toBeOnTheScreen();
 		});
@@ -543,8 +712,12 @@ describe("schedule screen", () => {
 			expect(screen.getByText(summary(3))).toBeOnTheScreen();
 			expect(cardOf(PHILOSOPHY)).toBeOnTheScreen();
 			expect(cardOf(SOCIOLOGY)).toBeOnTheScreen();
+			expect(
+				screen.getByRole("link", { name: READING_LABEL }),
+			).toBeOnTheScreen();
 			expect(lessonRequests()).toHaveLength(0);
 			expect(api.requestsTo("GET", lessonPlansPagePath())).toHaveLength(0);
+			expect(activityRequests()).toHaveLength(0);
 		});
 
 		it("moves to a week already in cache", async () => {
@@ -556,7 +729,7 @@ describe("schedule screen", () => {
 
 			expect(screen.getByLabelText(NEXT_WEEK)).toBeOnTheScreen();
 			expect(cardOf(NEXT_WEEK_GEOGRAPHY)).toBeOnTheScreen();
-			expect(cardOf(PHILOSOPHY)).toBeOnTheScreen();
+			expect(screen.queryByRole("link", { name: /^Filosofia,/ })).toBeNull();
 			expect(lessonRequests()).toHaveLength(0);
 		});
 
@@ -587,37 +760,62 @@ describe("schedule screen", () => {
 	});
 
 	describe("pull to refresh", () => {
-		it("asks the API again for lessons and plans and shows what changed", async () => {
+		it("asks the API again for lessons, activities and plans and shows what changed", async () => {
 			await openLoadedSchedule();
 			serveLessons(api, [{ ...HISTORY, lesson_plan: VARGAS_ERA.id }]);
+			serveActivities(api, [READING]);
 
 			await fireEvent(list(), "refresh");
 
 			expect(await screen.findByText(VARGAS_ERA.title)).toBeOnTheScreen();
-			expect(cardLabels()).toHaveLength(1);
+			expect(
+				screen.getByRole("link", { name: READING_LABEL }),
+			).toBeOnTheScreen();
+			expect(cardLabels()).toHaveLength(2);
 			expect(lessonRequests()).toHaveLength(2);
+			expect(activityRequests()).toHaveLength(2);
 			expect(api.requestsTo("GET", lessonPlansPagePath())).toHaveLength(2);
 			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
 		});
 
-		it("asks again for the week shown and for the week of today when another week is shown", async () => {
+		it("asks again only for the week shown when another week is shown", async () => {
 			serveLessons(api, [...DEFAULT_LESSONS, NEXT_WEEK_GEOGRAPHY]);
 			await openLoadedSchedule();
 			await goToNextWeek();
 			expect(await screen.findByText(summary(1))).toBeOnTheScreen();
-			serveLessons(api, [HISTORY, NEXT_WEEK_GEOGRAPHY]);
+			serveLessons(api, [HISTORY]);
 
 			await fireEvent(list(), "refresh");
 
-			await waitFor(() => expect(cardLabels()).toHaveLength(2));
-			expect(cardOf(HISTORY)).toBeOnTheScreen();
-			expect(cardOf(NEXT_WEEK_GEOGRAPHY)).toBeOnTheScreen();
+			expect(await screen.findByText(summary(0))).toBeOnTheScreen();
+			expect(cardLabels()).toEqual([]);
 			expect(requestedLessonWindows(api)).toEqual([
 				weekWindow(),
 				weekWindow(1),
 				weekWindow(1),
-				weekWindow(),
 			]);
+			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
+		});
+
+		it("asks again for the lesson linked to an activity of the selected day", async () => {
+			serveLessons(api, [NEXT_WEEK_GEOGRAPHY]);
+			api.on("GET", lessonPath(LAST_FRIDAY_PHYSICS.id), () => ({
+				status: 200,
+				body: LAST_FRIDAY_PHYSICS,
+			}));
+			serveActivities(api, [NEXT_WEEK_ESSAY]);
+			await openLoadedSchedule();
+			await goToNextWeek();
+			await selectDay("Quarta-feira, 23 de setembro");
+			await screen.findByRole("link", { name: /^Redação, Física/ });
+
+			await fireEvent(list(), "refresh");
+
+			await waitFor(() =>
+				expect(
+					api.requestsTo("GET", lessonPath(LAST_FRIDAY_PHYSICS.id)),
+				).toHaveLength(2),
+			);
 			await waitFor(() => expect(list()).toHaveProp("refreshing", false));
 		});
 	});

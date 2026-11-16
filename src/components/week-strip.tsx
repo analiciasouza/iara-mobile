@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 
 import {
 	isSameLocalDay,
@@ -12,17 +12,25 @@ import {
 type WeekStripProps = {
 	// Qualquer dia da semana exibida, em relógio local: a faixa mostra de segunda a domingo.
 	week: Date;
-	// Hoje, em relógio local. Fora da semana exibida, nenhum dia fica em destaque.
+	// Hoje, em relógio local. Fora da semana exibida, nenhum dia é marcado como hoje.
 	today: Date;
+	// Dia selecionado, em relógio local: a pílula em destaque. Fora da semana, nenhuma fica.
+	selectedDay: Date;
+	onSelectDay: (day: Date) => void;
 };
 
 const TODAY_LABEL = "Hoje";
 
 /**
- * Faixa de dias da Agenda: os sete dias da semana em pílulas, com o dia de hoje em destaque. Só
- * exibe, não é tocável.
+ * Faixa de dias da Agenda: os sete dias da semana em pílulas tocáveis, com o dia selecionado em
+ * destaque e o dia de hoje marcado por uma borda.
  */
-export function WeekStrip({ week, today }: WeekStripProps) {
+export function WeekStrip({
+	week,
+	today,
+	selectedDay,
+	onSelectDay,
+}: WeekStripProps) {
 	const days = localWeekDays(week);
 	const firstDay = days[0];
 	const lastDay = days[days.length - 1];
@@ -55,6 +63,8 @@ export function WeekStrip({ week, today }: WeekStripProps) {
 						key={day.toISOString()}
 						day={day}
 						isToday={isSameLocalDay(day, today)}
+						isSelected={isSameLocalDay(day, selectedDay)}
+						onPress={() => onSelectDay(day)}
 					/>
 				))}
 			</View>
@@ -65,29 +75,40 @@ export function WeekStrip({ week, today }: WeekStripProps) {
 type WeekDayProps = {
 	day: Date;
 	isToday: boolean;
+	isSelected: boolean;
+	onPress: () => void;
 };
 
-function WeekDay({ day, isToday }: WeekDayProps) {
+// A borda existe em toda pílula, para o destaque de hoje não mudar o tamanho dela: nos demais
+// dias ela tem a cor do fundo.
+function pillClass(isToday: boolean, isSelected: boolean): string {
+	if (isSelected) {
+		return "border-primary-dark bg-primary-dark";
+	}
+	return isToday
+		? "border-primary-dark bg-surface-mint"
+		: "border-surface-mint bg-surface-mint";
+}
+
+function WeekDay({ day, isToday, isSelected, onPress }: WeekDayProps) {
 	const dayLabel = localWeekdayDayAndMonth(day);
+	const textColorClass = isSelected ? "text-on-primary" : "text-primary-dark";
 
 	return (
-		<View
-			accessible
-			// O destaque de hoje é dito em texto, e não só pela cor da pílula.
+		<Pressable
+			accessibilityRole="button"
+			// Hoje é dito em texto, e não só pela borda da pílula.
 			accessibilityLabel={isToday ? `${TODAY_LABEL}, ${dayLabel}` : dayLabel}
-			accessibilityState={{ selected: isToday }}
-			className={`flex-1 items-center gap-half rounded-full py-two ${isToday ? "bg-primary-dark" : "bg-surface-mint"}`}
+			accessibilityState={{ selected: isSelected }}
+			onPress={onPress}
+			className={`min-h-touch flex-1 items-center justify-center gap-half rounded-full border-2 py-two ${pillClass(isToday, isSelected)}`}
 		>
-			<Text
-				className={`font-sans-medium text-caption ${isToday ? "text-on-primary" : "text-primary-dark"}`}
-			>
+			<Text className={`font-sans-medium text-caption ${textColorClass}`}>
 				{localWeekdayAbbreviation(day)}
 			</Text>
-			<Text
-				className={`font-sans-semibold text-title ${isToday ? "text-on-primary" : "text-primary-dark"}`}
-			>
+			<Text className={`font-sans-semibold text-title ${textColorClass}`}>
 				{localDayOfMonth(day)}
 			</Text>
-		</View>
+		</Pressable>
 	);
 }

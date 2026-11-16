@@ -12,6 +12,7 @@ import { queryKeys } from "@/api/query-keys";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { OFFLINE_NOTICE_MESSAGE } from "@/components/ui/offline-notice";
 import { queryClient, queryPersistOptions } from "@/lib/query-client";
+import { READING } from "@/test-support/activity-fixtures";
 import { installFakeApi } from "@/test-support/fake-api";
 import {
 	freezeDateAt,
@@ -50,6 +51,7 @@ describe("schedule screen opened from the persisted cache", () => {
 			SOCIOLOGY,
 		]);
 		queryClient.setQueryData(queryKeys.lessonPlansAll, [COLD_WAR, ETHICS]);
+		queryClient.setQueryData(queryKeys.activitiesList("all"), [READING]);
 		await persistQueryClientSave({ queryClient, ...queryPersistOptions });
 		// O app foi fechado: nada sobra na memória, só no aparelho.
 		queryClient.clear();
@@ -71,6 +73,9 @@ describe("schedule screen opened from the persisted cache", () => {
 			screen.getByRole("link", {
 				name: /^Sociologia, .*Amanhã, 15 de setembro/,
 			}),
+		).toBeOnTheScreen();
+		expect(
+			screen.getByRole("link", { name: /^Leitura Cap\. 4, .*Hoje, 10:00/ }),
 		).toBeOnTheScreen();
 		expect(globalThis.fetch).not.toHaveBeenCalled();
 	});
