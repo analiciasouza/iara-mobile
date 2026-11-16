@@ -28,7 +28,7 @@ import { useRemindersPrompt } from "@/hooks/use-reminders-prompt";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { localToday, toUtcWindow } from "@/lib/dates";
 import { firstName, nameInitials } from "@/lib/person-name";
-import { coverImageOf } from "@/lib/wellbeing-media";
+import { coverUrlOf } from "@/lib/wellbeing-media";
 
 const WELLBEING_CAROUSEL_TEST_ID = "home-wellbeing-carousel";
 
@@ -230,7 +230,7 @@ export default function HomeScreen() {
 												categoryNameById.get(module.category) ?? null
 											}
 											summary={module.summary}
-											imageUrl={coverImageOf(module)?.file ?? null}
+											imageUrl={coverUrlOf(module)}
 											onPress={() =>
 												router.push({
 													pathname: "/wellbeing/[id]",

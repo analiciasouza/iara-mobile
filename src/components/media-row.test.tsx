@@ -45,4 +45,34 @@ describe("MediaRow", () => {
 			String(screen.getByRole("link").props.className).split(" "),
 		).toContain("min-h-touch");
 	});
+
+	it("shows the supporting text below the label", async () => {
+		await render(
+			<MediaRow
+				icon={Play}
+				label="Meditação guiada"
+				supportingText="youtube.com"
+				onPress={jest.fn()}
+			/>,
+		);
+
+		expect(screen.getByText("Meditação guiada")).toBeOnTheScreen();
+		expect(screen.getByText("youtube.com")).toBeOnTheScreen();
+	});
+
+	it("tells the screen reader what pressing does, when given a hint", async () => {
+		await render(
+			<MediaRow
+				icon={Play}
+				label={LABEL}
+				accessibilityHint="Abre no navegador"
+				onPress={jest.fn()}
+			/>,
+		);
+
+		expect(screen.getByRole("link", { name: LABEL })).toHaveProp(
+			"accessibilityHint",
+			"Abre no navegador",
+		);
+	});
 });

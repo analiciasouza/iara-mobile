@@ -44,7 +44,10 @@ import {
 	BALANCE,
 	BODY_AND_MIND,
 	BREATHE,
+	COVER_IMAGE,
 	MENTAL_HEALTH,
+	MINDFUL_BREAK,
+	MODULE_COVER_URL,
 	pagePath,
 	SLEEP_WELL,
 	serveWellbeing,
@@ -524,6 +527,19 @@ describe("home screen", () => {
 			expect(
 				within(carousel).getAllByText(MENTAL_HEALTH.name).length,
 			).toBeGreaterThan(0);
+		});
+
+		it("shows each card with its cover: the cover field, else the first image", async () => {
+			serveWellbeing(api, { modules: [MINDFUL_BREAK, BREATHE, SLEEP_WELL] });
+			await openHome();
+
+			const carousel = await screen.findByTestId("home-wellbeing-carousel");
+
+			expect(
+				within(carousel)
+					.getAllByTestId("expo-image", { includeHiddenElements: true })
+					.map((image) => image.props.source),
+			).toEqual([MODULE_COVER_URL, COVER_IMAGE.file]);
 		});
 
 		it("leaves out the category chip of a module whose category is not active", async () => {

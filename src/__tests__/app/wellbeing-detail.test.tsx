@@ -6,7 +6,9 @@ import {
 	fireEvent,
 	renderRouter,
 	screen,
+	waitFor,
 } from "expo-router/testing-library";
+import { openBrowserAsync, type WebBrowserResult } from "expo-web-browser";
 
 import { queryKeys } from "@/api/query-keys";
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
@@ -30,7 +32,11 @@ import {
 	COVER_IMAGE,
 	EXTRA_IMAGE,
 	INACTIVE_CATEGORY,
+	LINK_TITLE,
+	LINK_URL,
 	MENTAL_HEALTH,
+	MINDFUL_BREAK,
+	MODULE_COVER_URL,
 	modulePath,
 	PDF,
 	pagePath,
@@ -38,6 +44,8 @@ import {
 	serveWellbeing,
 	VIDEO,
 } from "@/test-support/wellbeing-fixtures";
+
+jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 
 const APP_DIRECTORY = "./src/app";
 const TOKEN_PAIR = { access: "access-token", refresh: "refresh-token" };
@@ -47,6 +55,18 @@ const VIDEO_ROW_WITHOUT_DURATION = `Vídeo: ${VIDEO.caption}`;
 const FIVE_MINUTES = 300;
 const PDF_ROW = `Material de apoio – PDF: ${PDF.caption}`;
 const NOT_FOUND_MESSAGE = "Este conteúdo não está mais disponível.";
+const LINK_HINT = "Abre no navegador";
+const LINK_DOMAIN = "youtube.com";
+const LINK_OFFLINE_MESSAGE =
+	"Abrir o link exige conexão com a internet. Conecte-se e tente novamente.";
+const LINK_OPEN_ERROR_MESSAGE =
+	"Não foi possível abrir o link. Tente novamente em instantes.";
+const BROWSER_OPENED = { type: "opened" } as WebBrowserResult;
+const WITH_LINK_ONLY = {
+	...SLEEP_WELL,
+	link_url: LINK_URL,
+	link_title: LINK_TITLE,
+};
 
 async function openModule(moduleId: string) {
 	const router = await renderRouter(APP_DIRECTORY, {
@@ -69,6 +89,7 @@ function images() {
 
 describe("wellbeing detail screen", () => {
 	let api: FakeApi;
+	const openBrowser = jest.mocked(openBrowserAsync);
 
 	function detailRequests(moduleId = BREATHE.id) {
 		return api.requestsTo("GET", modulePath(moduleId));
@@ -78,6 +99,8 @@ describe("wellbeing detail screen", () => {
 		api = installFakeApi();
 		serveWellbeing(api);
 		resetVideoPlayers();
+		openBrowser.mockReset();
+		openBrowser.mockResolvedValue(BROWSER_OPENED);
 		await saveTokenPair(TOKEN_PAIR);
 	});
 
@@ -210,6 +233,101 @@ describe("wellbeing detail screen", () => {
 			expect(screen.getByText(BREATHE.body)).toBeOnTheScreen();
 			expect(screen.queryByText(MENTAL_HEALTH.name)).toBeNull();
 			expect(screen.queryByRole("alert")).toBeNull();
+		});
+	});
+
+	describe("cover from the cover field", () => {
+		beforeEach(() => {
+			serveWellbeing(api, { modules: [MINDFUL_BREAK] });
+		});
+
+		it("shows the module cover, and lists every image as an attachment", async () => {
+			await openLoadedModule(MINDFUL_BREAK);
+
+			expect(images().map((image) => image.props.source)).toEqual([
+				MODULE_COVER_URL,
+				EXTRA_IMAGE.file,
+			]);
+			expect(
+				screen.getByRole("image", { name: EXTRA_IMAGE.caption }),
+			).toBeOnTheScreen();
+			expect(screen.getByText(EXTRA_IMAGE.caption)).toBeOnTheScreen();
+		});
+	});
+
+	describe("link", () => {
+		function linkRow() {
+			return screen.getByRole("link", { name: LINK_TITLE });
+		}
+
+		it("shows the link after the attachments, with its domain and the browser hint", async () => {
+			serveWellbeing(api, { modules: [MINDFUL_BREAK] });
+			await openLoadedModule(MINDFUL_BREAK);
+
+			expect(
+				screen.getAllByRole("link").map((row) => row.props.accessibilityLabel),
+			).toEqual([PDF_ROW, LINK_TITLE]);
+			expect(linkRow()).toHaveProp("accessibilityHint", LINK_HINT);
+			expect(screen.getByText(LINK_DOMAIN)).toBeOnTheScreen();
+		});
+
+		it("shows the link after the text when the module has no attachments", async () => {
+			serveWellbeing(api, { modules: [WITH_LINK_ONLY] });
+			await openLoadedModule(WITH_LINK_ONLY);
+
+			expect(screen.getAllByRole("link")).toHaveLength(1);
+			expect(linkRow()).toBeOnTheScreen();
+		});
+
+		it("shows no link when the module has none", async () => {
+			await openLoadedModule();
+
+			expect(screen.queryByRole("link", { name: LINK_TITLE })).toBeNull();
+			expect(screen.queryByText(LINK_DOMAIN)).toBeNull();
+		});
+
+		it("opens the URL in the browser when pressed", async () => {
+			serveWellbeing(api, { modules: [WITH_LINK_ONLY] });
+			await openLoadedModule(WITH_LINK_ONLY);
+
+			await fireEvent.press(linkRow());
+
+			expect(openBrowser).toHaveBeenCalledWith(LINK_URL);
+			expect(screen.queryByText(LINK_OPEN_ERROR_MESSAGE)).toBeNull();
+		});
+
+		it("says the link could not be opened, without technical detail, and lets it be tried again", async () => {
+			openBrowser.mockRejectedValueOnce(new Error("No browser activity found"));
+			serveWellbeing(api, { modules: [WITH_LINK_ONLY] });
+			await openLoadedModule(WITH_LINK_ONLY);
+
+			await fireEvent.press(linkRow());
+
+			expect(await screen.findByRole("alert")).toHaveTextContent(
+				LINK_OPEN_ERROR_MESSAGE,
+			);
+			expect(screen.queryByText(/No browser activity/)).toBeNull();
+
+			await fireEvent.press(linkRow());
+
+			await waitFor(() =>
+				expect(screen.queryByText(LINK_OPEN_ERROR_MESSAGE)).toBeNull(),
+			);
+			expect(openBrowser).toHaveBeenCalledTimes(2);
+		});
+
+		it("warns instead of opening the browser without connection", async () => {
+			queryClient.setQueryData(
+				queryKeys.wellbeingModule(WITH_LINK_ONLY.id),
+				WITH_LINK_ONLY,
+			);
+			onlineManager.setOnline(false);
+			await openLoadedModule(WITH_LINK_ONLY);
+
+			await fireEvent.press(linkRow());
+
+			expect(screen.getByText(LINK_OFFLINE_MESSAGE)).toBeOnTheScreen();
+			expect(openBrowser).not.toHaveBeenCalled();
 		});
 	});
 

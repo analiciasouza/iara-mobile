@@ -1,13 +1,23 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import type { WellbeingMedia } from "@/api/wellbeing";
+import type { WellbeingLink } from "@/lib/wellbeing-link";
 import {
 	createdVideoPlayers,
 	resetVideoPlayers,
 } from "@/test-support/video-player-mock";
 import { EXTRA_IMAGE, PDF, VIDEO } from "@/test-support/wellbeing-fixtures";
 
-import { WellbeingAttachmentList } from "./wellbeing-attachment-list";
+import {
+	LINK_ROW_HINT,
+	WellbeingAttachmentList,
+} from "./wellbeing-attachment-list";
+
+const LINK: WellbeingLink = {
+	url: "https://www.youtube.com/watch?v=abc123",
+	title: "Meditação guiada de 10 minutos",
+	domain: "youtube.com",
+};
 
 const VIDEO_LABEL = "Vídeo – 5 min";
 const VIDEO_LABEL_WITHOUT_DURATION = "Vídeo";
@@ -29,17 +39,23 @@ async function loadVideos(durations: number[]) {
 const PDF_LABEL = "Material de apoio – PDF";
 const IMAGE_TEST_ID = "expo-image";
 
-async function renderList(attachments: WellbeingMedia[]) {
+async function renderList(
+	attachments: WellbeingMedia[],
+	link: WellbeingLink | null = null,
+) {
 	const onVideoPress = jest.fn();
 	const onPdfPress = jest.fn();
+	const onLinkPress = jest.fn();
 	await render(
 		<WellbeingAttachmentList
 			attachments={attachments}
 			onVideoPress={onVideoPress}
 			onPdfPress={onPdfPress}
+			link={link}
+			onLinkPress={onLinkPress}
 		/>,
 	);
-	return { onVideoPress, onPdfPress };
+	return { onVideoPress, onPdfPress, onLinkPress };
 }
 
 describe("WellbeingAttachmentList", () => {
@@ -175,5 +191,43 @@ describe("WellbeingAttachmentList", () => {
 			`${PDF_LABEL}: ${PDF.caption}`,
 			`${VIDEO_LABEL}: ${VIDEO.caption}`,
 		]);
+	});
+
+	describe("link", () => {
+		it("shows the link after the media, with its title and domain", async () => {
+			await renderList([PDF], LINK);
+
+			const labels = screen
+				.getAllByRole("link")
+				.map((row) => row.props.accessibilityLabel);
+
+			expect(labels).toEqual([`${PDF_LABEL}: ${PDF.caption}`, LINK.title]);
+			expect(screen.getByText(LINK.domain)).toBeOnTheScreen();
+		});
+
+		it("says the link opens in the browser", async () => {
+			await renderList([], LINK);
+
+			expect(screen.getByRole("link", { name: LINK.title })).toHaveProp(
+				"accessibilityHint",
+				LINK_ROW_HINT,
+			);
+		});
+
+		it("tells the screen which link was pressed", async () => {
+			const { onLinkPress, onPdfPress } = await renderList([PDF], LINK);
+
+			await fireEvent.press(screen.getByRole("link", { name: LINK.title }));
+
+			expect(onLinkPress).toHaveBeenCalledWith(LINK);
+			expect(onPdfPress).not.toHaveBeenCalled();
+		});
+
+		it("shows no link row when the module has no link", async () => {
+			await renderList([PDF]);
+
+			expect(screen.getAllByRole("link")).toHaveLength(1);
+			expect(screen.queryByText(LINK.domain)).toBeNull();
+		});
 	});
 });

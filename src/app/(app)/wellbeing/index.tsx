@@ -22,7 +22,7 @@ import {
 	useQueryScreenState,
 	withoutOfflinePlaceholder,
 } from "@/hooks/use-query-screen-state";
-import { coverImageOf, firstMediaOfKind } from "@/lib/wellbeing-media";
+import { coverUrlOf, firstMediaOfKind } from "@/lib/wellbeing-media";
 
 const WELLBEING_LIST_TEST_ID = "wellbeing-list";
 
@@ -170,7 +170,7 @@ export default function WellbeingScreen() {
 											firstMediaOfKind(visibleFeaturedModule, "VIDEO")?.file ??
 											null
 										}
-										imageUrl={coverImageOf(visibleFeaturedModule)?.file ?? null}
+										imageUrl={coverUrlOf(visibleFeaturedModule)}
 										onPress={() => openModule(visibleFeaturedModule)}
 									/>
 								) : null}
@@ -193,7 +193,7 @@ export default function WellbeingScreen() {
 								title={module.title}
 								categoryName={categoryNameById.get(module.category) ?? null}
 								summary={module.summary}
-								imageUrl={coverImageOf(module)?.file ?? null}
+								imageUrl={coverUrlOf(module)}
 								onPress={() => openModule(module)}
 							/>
 						)}

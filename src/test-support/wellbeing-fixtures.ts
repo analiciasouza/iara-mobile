@@ -112,6 +112,28 @@ export const SLEEP_WELL: WellbeingModule = {
 	media: [],
 };
 
+// Capa gravada em `cover`, como o gerenciador web faz desde o iara-web `d67d3af`.
+export const MODULE_COVER_URL = `${MEDIA_HOST}/covers/2026/11/pausa.jpg`;
+export const LINK_URL = "https://www.youtube.com/watch?v=abc123";
+export const LINK_TITLE = "Meditação guiada de 10 minutos";
+
+/** Módulo no formato atual: capa em `cover`, link externo e uma imagem que é anexo, não capa. */
+export const MINDFUL_BREAK: WellbeingModule = {
+	...BREATHE,
+	id: "bb000000-0000-4000-8000-000000000004",
+	title: "Pausa consciente",
+	summary: "Um minuto para respirar entre as aulas.",
+	body: "Pare, respire e volte.",
+	link_url: LINK_URL,
+	link_title: LINK_TITLE,
+	cover: MODULE_COVER_URL,
+	position: 4,
+	media: [
+		{ ...EXTRA_IMAGE, id: "aa000000-0000-4000-8000-000000000006", position: 1 },
+		{ ...PDF, id: "aa000000-0000-4000-8000-000000000007", position: 2 },
+	],
+};
+
 export function modulePath(moduleId: string): string {
 	return `/wellbeing/modules/${moduleId}/`;
 }

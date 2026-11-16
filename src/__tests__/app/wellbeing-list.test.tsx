@@ -31,9 +31,12 @@ import {
 	BALANCE,
 	BODY_AND_MIND,
 	BREATHE,
+	COVER_IMAGE,
 	categoryPagePath,
 	INACTIVE_CATEGORY,
 	MENTAL_HEALTH,
+	MINDFUL_BREAK,
+	MODULE_COVER_URL,
 	pagePath,
 	SLEEP_WELL,
 	serveWellbeing,
@@ -155,6 +158,18 @@ describe("wellbeing list screen", () => {
 				screen.getByRole("header", { name: TOPICS_TITLE }),
 			).toBeOnTheScreen();
 			expect(filterChip("Equilíbrio")).toBeOnTheScreen();
+		});
+
+		it("uses the cover field as the image, and the first image of the media without it", async () => {
+			serveWellbeing(api, { modules: [MINDFUL_BREAK, BREATHE, SLEEP_WELL] });
+			await openLoadedWellbeing();
+
+			// Destaque (capa em `cover`), card com a capa nas mídias e card sem capa nenhuma.
+			expect(
+				screen
+					.getAllByTestId("expo-image", { includeHiddenElements: true })
+					.map((image) => image.props.source),
+			).toEqual([MODULE_COVER_URL, COVER_IMAGE.file]);
 		});
 
 		it("offers every active category as a chip, after Todos, which starts selected", async () => {

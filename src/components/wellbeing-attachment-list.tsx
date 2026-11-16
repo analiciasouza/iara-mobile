@@ -1,23 +1,29 @@
 import File from "lucide-react-native/icons/file";
+import Link from "lucide-react-native/icons/link";
 import Play from "lucide-react-native/icons/play";
 import { Text, View } from "react-native";
 
 import type { WellbeingMedia } from "@/api/wellbeing";
 import { useVideoDuration } from "@/hooks/use-video-duration";
 import { videoDurationLabel } from "@/lib/video-duration";
+import type { WellbeingLink } from "@/lib/wellbeing-link";
 
 import { MediaRow } from "./media-row";
 import { WellbeingCover } from "./wellbeing-cover";
 
 type WellbeingAttachmentListProps = {
-	// Vídeos, PDFs e imagens que não são a capa, já na ordem de exibição.
+	// Vídeos, PDFs e imagens (menos a que virou capa), já na ordem de exibição.
 	attachments: readonly WellbeingMedia[];
 	onVideoPress: (video: WellbeingMedia) => void;
 	onPdfPress: (pdf: WellbeingMedia) => void;
+	// Link externo do módulo, depois das mídias; `null` quando ele não tem.
+	link: WellbeingLink | null;
+	onLinkPress: (link: WellbeingLink) => void;
 };
 
 const PDF_ROW_LABEL = "Material de apoio – PDF";
 const VIDEO_ROW_LABEL = "Vídeo";
+export const LINK_ROW_HINT = "Abre no navegador";
 
 // "Vídeo – 5 min" depois que a duração é lida do arquivo; até lá, ou se ela não vier, só "Vídeo".
 function videoRowLabel(durationSeconds: number | null): string {
@@ -53,11 +59,19 @@ function VideoRow({ video, onPress }: VideoRowProps) {
 
 // TODO: o design só mostra um vídeo e um PDF. Imagem além da capa não foi desenhada: aparece
 // dentro do bloco, com a legenda embaixo, sem tela própria. A confirmar.
-/** Bloco de mídias do detalhe de bem-estar: uma linha por vídeo e por PDF, e as demais imagens. */
+// TODO: o design não mostra link em Bem-Estar (o campo veio depois, no iara-web `c4e219f`). A
+// linha do link, no fim do bloco, com o título, o domínio embaixo e o ícone de link, é escolha
+// provisória, a confirmar com a usuária.
+/**
+ * Bloco de mídias do detalhe de bem-estar: uma linha por vídeo e por PDF, as demais imagens e,
+ * por último, o link externo.
+ */
 export function WellbeingAttachmentList({
 	attachments,
 	onVideoPress,
 	onPdfPress,
+	link,
+	onLinkPress,
 }: WellbeingAttachmentListProps) {
 	return (
 		<View className="gap-two rounded-card bg-chip-tag p-three">
@@ -91,6 +105,15 @@ export function WellbeingAttachmentList({
 					</View>
 				);
 			})}
+			{link ? (
+				<MediaRow
+					icon={Link}
+					label={link.title}
+					supportingText={link.domain}
+					accessibilityHint={LINK_ROW_HINT}
+					onPress={() => onLinkPress(link)}
+				/>
+			) : null}
 		</View>
 	);
 }

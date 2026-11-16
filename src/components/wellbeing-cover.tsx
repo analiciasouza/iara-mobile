@@ -9,7 +9,7 @@ import { Colors, type ColorToken, Sizes } from "@/constants/theme";
 export type WellbeingCoverTone = "neutral" | "contrast";
 
 type WellbeingCoverProps = {
-	// URL pronta da API (`file` da mídia); `null` quando o módulo não tem imagem.
+	// URL pronta da API (`cover` do módulo ou `file` da mídia); `null` quando não há imagem.
 	imageUrl: string | null;
 	// Legenda da imagem, lida pelo leitor de tela. Sem ela, a imagem é decorativa.
 	description?: string;
