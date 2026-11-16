@@ -54,8 +54,11 @@ export function Chip(props: ChipProps) {
 		props.variant === "status" ? TONE_CLASS[props.tone] : TAG_CLASS;
 
 	return (
-		// `self-start` mantém a pílula na largura do texto, em vez de esticar com o contêiner.
-		<View className={`self-start ${PILL_CLASS} ${backgroundClass}`}>
+		// `self-start` mantém a pílula na largura do texto, em vez de esticar com o contêiner;
+		// `max-w-full` e `shrink` a limitam ao contêiner, e um rótulo longo quebra a linha.
+		<View
+			className={`max-w-full shrink self-start ${PILL_CLASS} ${backgroundClass}`}
+		>
 			<Text className={LABEL_CLASS}>{props.label}</Text>
 		</View>
 	);

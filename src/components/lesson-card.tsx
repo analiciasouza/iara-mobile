@@ -50,8 +50,10 @@ export function LessonCard({
 			onPress={onPress}
 			className="gap-two rounded-card bg-surface-mint p-three"
 		>
-			<View className="flex-row items-start justify-between gap-two">
-				<View className="flex-1">
+			{/* Com `flex-wrap`, disciplina e chips dividem a linha enquanto cabem; um texto longo leva
+			os chips para a linha de baixo, em vez de espremer a disciplina numa coluna estreita. */}
+			<View className="flex-row flex-wrap items-start justify-between gap-two">
+				<View className="shrink grow">
 					<Text className="font-sans-semibold text-text text-title">
 						{subject}
 					</Text>

@@ -58,7 +58,9 @@ export function ActivityItem({
 				<Text className="font-sans text-caption text-text">{lessonText}</Text>
 				<View className="flex-row items-center gap-one">
 					<Clock size={CLOCK_ICON_SIZE} color={Colors.text} />
-					<Text className="font-sans text-caption text-text">{when}</Text>
+					<Text className="shrink font-sans text-caption text-text">
+						{when}
+					</Text>
 				</View>
 			</View>
 			<StatusIcon
