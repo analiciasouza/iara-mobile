@@ -154,6 +154,7 @@ iara-mobile/
 │   │   ├── use-video-duration.ts     # duração lida do arquivo por um player sem tela
 │   │   └── use-debounced-value.ts    # valor só depois de uma pausa (busca digitada)
 │   ├── constants/
+│   │   ├── about-credits.ts          # créditos de "Sobre o Aplicativo"
 │   │   └── theme.ts
 │   ├── lib/
 │   │   ├── dates.ts                  # UTC → local, em um lugar só
@@ -169,8 +170,7 @@ iara-mobile/
 │   │   └── settings-notice.ts        # aviso de sucesso de Configurações (parâmetro `notice`)
 │   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
 │   │   ├── lesson-plans.ts           # turmas da conversa e chips de disciplina com contagem
-│   │   ├── profile.ts                # Histórico: ordem, busca e tipo dos planos
-│   │   └── about.ts                  # nomes de "Sobre o Aplicativo"
+│   │   └── profile.ts                # Histórico: ordem, busca e tipo dos planos
 │   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
 │

@@ -7,7 +7,6 @@ import {
 
 import { clearTokenPair, saveTokenPair } from "@/auth/token-storage";
 import { queryClient } from "@/lib/query-client";
-import { MOCKED_CREDIT_GROUPS } from "@/mocks/about";
 import { installFakeApi } from "@/test-support/fake-api";
 
 const APP_DIRECTORY = "./src/app";
@@ -44,7 +43,7 @@ describe("about screen", () => {
 		expect(screen.getByText("CESMAC/CITEC")).toBeOnTheScreen();
 	});
 
-	it("shows the credit groups of the design, with Desenvolvedores already corrected", async () => {
+	it("shows only the credit groups with names, with Desenvolvedores already corrected", async () => {
 		await openAbout();
 
 		const groupTitles = screen
@@ -56,20 +55,23 @@ describe("about screen", () => {
 			"Desenvolvido por:",
 			"Professores e Pesquisadores envolvidos:",
 			"Desenvolvedores responsáveis:",
-			"Designers:",
-			"Colaboração:",
 		]);
+		expect(screen.queryByText(/Designers/)).not.toBeOnTheScreen();
+		expect(screen.queryByText(/Colaboração/)).not.toBeOnTheScreen();
 	});
 
-	it("lists the provisional names of every group", async () => {
+	it("lists the real names of every group", async () => {
 		await openAbout();
 
-		const provisionalNameCount = MOCKED_CREDIT_GROUPS.reduce(
-			(count, { names }) => count + names.length,
-			0,
-		);
-
-		expect(screen.getAllByText("Nome")).toHaveLength(provisionalNameCount);
+		for (const name of [
+			"Wagner Palmeira",
+			"Vinicius Cursino",
+			"Ana Lícia de Souza Bispo",
+			"Marcela do Nascimento Lima",
+		]) {
+			expect(screen.getByText(name)).toBeOnTheScreen();
+		}
+		expect(screen.queryByText("Nome")).not.toBeOnTheScreen();
 	});
 
 	it("goes back to Meu Perfil when opened directly by a link", async () => {

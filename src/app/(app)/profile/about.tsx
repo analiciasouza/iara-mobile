@@ -2,8 +2,8 @@ import { Text, View } from "react-native";
 
 import { CurvedHeader } from "@/components/curved-header";
 import { Screen } from "@/components/screen";
+import { CREDIT_GROUPS } from "@/constants/about-credits";
 import { useGoBack } from "@/hooks/use-go-back";
-import { MOCKED_CREDIT_GROUPS } from "@/mocks/about";
 
 const SCREEN_TITLE = "Sobre o Aplicativo";
 
@@ -34,14 +34,12 @@ export default function AboutScreen() {
 						{DEVELOPED_BY}
 					</Text>
 				</View>
-				{MOCKED_CREDIT_GROUPS.map(({ title, names }) => (
+				{CREDIT_GROUPS.map(({ title, names }) => (
 					<View key={title} className="gap-one">
 						<GroupTitle title={title} />
-						{names.map((name, position) => (
-							// Os nomes provisórios se repetem: a posição é o que distingue cada linha.
+						{names.map((name) => (
 							<Text
-								// biome-ignore lint/suspicious/noArrayIndexKey: lista estática, sem reordenação, com nomes repetidos.
-								key={position}
+								key={name}
 								className="pl-three font-sans text-input text-text"
 							>
 								{name}
