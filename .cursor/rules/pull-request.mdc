@@ -1,0 +1,7 @@
+---
+description: Fluxo para abrir ou atualizar um pull request com o gh, sempre contra a develop, com título e descrição em inglês — inclui a promoção develop → main.
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/pull-request/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/git-workflow.md`.

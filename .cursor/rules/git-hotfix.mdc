@@ -1,0 +1,7 @@
+---
+description: Fluxo de hotfix — correção urgente de bug em produção, com branch a partir da main, PR contra a main e retorno da correção para a develop. Use só quando o usuário pedir explicitamente um hotfix.
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/git-hotfix/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/git-workflow.md`.

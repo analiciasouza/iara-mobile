@@ -1,0 +1,8 @@
+---
+description: Formulários com react-hook-form + zod que levam o erro de validação do backend (error.details) para o campo e tratam cada code da API com a mensagem certa. Use sempre que for criar ou revisar formulário ou tratamento de erro de API.
+globs: src/**
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/form-errors/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/architecture/architecture-mobile.md`.

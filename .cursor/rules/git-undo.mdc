@@ -1,0 +1,7 @@
+---
+description: Como desfazer com segurança — tirar arquivo do stage, desfazer ou corrigir o último commit, reverter commit já publicado, recuperar commit ou branch perdidos. Use quando o usuário pedir para desfazer, reverter ou recuperar algo no git.
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/git-undo/SKILL.md` — mesmo procedimento vale para Cursor
+e Claude Code, não repita aqui. Fonte: `docs/git-workflow.md`.

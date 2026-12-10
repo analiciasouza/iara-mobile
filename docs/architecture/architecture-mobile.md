@@ -1,11 +1,11 @@
-# Arquitetura — `professor-ia-mobile`
+# Arquitetura — `iara-mobile`
 
 **Repositório:** aplicativo do professor. React Native com Expo.
 
 | | |
 |---|---|
-| **Versão** | 2.0 |
-| **Data** | 25 de agosto de 2026 |
+| **Versão** | 2.1 |
+| **Data** | 5 de outubro de 2026 |
 | **Status** | Proposta para validação |
 
 ---
@@ -29,9 +29,9 @@ Este documento descreve **o interior do app**: navegação, telas, camadas, bibl
 
 ### 0.2 Convenção de nomes de arquivo
 
-O projeto já usa **kebab-case** (`themed-text.tsx`, `use-color-scheme.ts`, `app-tabs.tsx`). Manter. Componentes exportados continuam em `PascalCase`; o arquivo é kebab.
+O projeto já usa **kebab-case** (`placeholder-screen.tsx`, `types.gen.ts`). Manter. Componentes exportados continuam em `PascalCase`; o arquivo é kebab.
 
-> **Divergência a corrigir:** a pasta do repositório é `professor-ia-mobile` (singular) e o `name` do `package.json` e o `app.json` usam `professores-ia-mobile` (plural). Alinhar antes do primeiro build — `slug` e `scheme` são difíceis de mudar depois.
+> **Nomes:** o repositório, o `name` do `package.json` e o `name` e `slug` do `app.json` usam `iara-mobile`; o `scheme` é `iara`. O `slug` ficou preso ao projeto `@anabispo/iara-mobile` no EAS, e o `scheme` muda só com novo build nativo.
 
 ---
 
@@ -41,23 +41,24 @@ O projeto já está scaffoldado. Esta é a stack em uso:
 
 | Item | Escolha |
 |---|---|
-| Runtime | **Expo SDK 57** · React Native 0.86 · React 19.2 |
+| Runtime | **Expo SDK 58** · React Native 0.88 · React 19.3 |
 | Navegação | **Expo Router** — file-based em `src/app/`, com `typedRoutes` ligado |
 | Estilo | **NativeWind 4** + Tailwind 3 |
 | Componentes | `@expo/ui`, `expo-symbols`, `expo-image`, `expo-glass-effect` |
+| Vídeo | `expo-video` (`~58.0.12`, com o plugin `expo-video` no `app.json`) — player do Bem-Estar (§7.3), aprovado em 10 de outubro de 2026 |
 | Lint e formato | **Biome** — tabs, aspas duplas |
 | Gerenciador | **bun** |
 | Compilador | React Compiler ligado (`experiments.reactCompiler`) |
 
-**A adicionar:**
+**Já instalados, ainda sem uso em `src/`** (as camadas que os usam são planejadas):
 
 | Pacote | Para quê |
 |---|---|
 | `@tanstack/react-query` | Estado de servidor. Mesmo modelo do painel web |
-| `@tanstack/query-async-storage-persister` + `@react-native-async-storage/async-storage` | Cronograma legível offline |
+| `@tanstack/query-async-storage-persister` + `@tanstack/react-query-persist-client` + `@react-native-async-storage/async-storage` | Cronograma legível offline |
 | `expo-secure-store` | Tokens. **Nunca `AsyncStorage` para token** |
 | `expo-notifications` | Push |
-| `react-hook-form` + `zod` | Formulários |
+| `react-hook-form` + `@hookform/resolvers` + `zod` | Formulários |
 | `date-fns` + `date-fns-tz` | Conversão UTC → local |
 | `openapi-typescript` | Gerar tipos do schema do backend |
 
@@ -70,33 +71,67 @@ O projeto já está scaffoldado. Esta é a stack em uso:
 ## 2. Estrutura
 
 ```
-professor-ia-mobile/
+iara-mobile/
 ├── src/
 │   ├── app/                          # rotas — Expo Router
 │   │   ├── _layout.tsx               # providers + auth gate
 │   │   ├── (auth)/
-│   │   │   └── login.tsx
+│   │   │   ├── login.tsx
+│   │   │   ├── forgot-password.tsx   # pede o link de nova senha
+│   │   │   ├── email-sent.tsx        # reenvia o link
+│   │   │   └── new-password.tsx      # aberta pelo link do e-mail (uid + token)
 │   │   └── (app)/
-│   │       ├── _layout.tsx           # tabs
-│   │       ├── schedule/
-│   │       │   ├── index.tsx         # semana
-│   │       │   └── [id].tsx          # detalhe da aula
+│   │       ├── _layout.tsx           # tabs — cinco abas
+│   │       ├── (home)/               # pilha da aba Início
+│   │       │   ├── _layout.tsx
+│   │       │   ├── index.tsx         # Início (home)
+│   │       │   └── enable-reminders.tsx  # permissão de notificações
 │   │       ├── lesson-plans/
 │   │       │   ├── index.tsx
-│   │       │   ├── new.tsx
-│   │       │   └── [id].tsx          # detalhe + polling
+│   │       │   ├── new.tsx           # conversa com a IARA
+│   │       │   ├── [id].tsx          # detalhe + polling
+│   │       │   ├── lessons/
+│   │       │   │   ├── index.tsx     # Minhas Aulas
+│   │       │   │   ├── new.tsx
+│   │       │   │   └── [id]/
+│   │       │   │       ├── index.tsx # dados da aula
+│   │       │   │       └── edit.tsx
+│   │       │   └── activities/
+│   │       │       ├── index.tsx     # Minhas Atividades
+│   │       │       ├── new.tsx
+│   │       │       └── [id]/
+│   │       │           ├── index.tsx # detalhe da atividade
+│   │       │           └── edit.tsx
+│   │       ├── schedule/
+│   │       │   └── index.tsx         # Agenda — semana
 │   │       ├── wellbeing/
-│   │       │   ├── index.tsx
-│   │       │   └── [id].tsx
-│   │       └── profile.tsx
+│   │       │   ├── index.tsx         # lista: categorias, destaque e cards
+│   │       │   └── [id]/
+│   │       │       ├── index.tsx     # detalhe do conteúdo
+│   │       │       ├── video/
+│   │       │       │   └── [mediaId].tsx   # player dentro do app
+│   │       │       └── pdf/
+│   │       │           └── [mediaId].tsx   # prévia e "Abrir PDF"
+│   │       └── profile/
+│   │           ├── index.tsx         # Meu Perfil e Histórico
+│   │           ├── settings.tsx      # Configurações, versão e "Sair"
+│   │           ├── change-password.tsx # Alterar Senha
+│   │           ├── edit-details.tsx  # Alterar Meus Dados (só o nome)
+│   │           └── about.tsx         # Sobre o Aplicativo
 │   │
 │   ├── api/
 │   │   ├── client.ts                 # fetch + auth + refresh + erro
 │   │   ├── types.gen.ts              # GERADO do OpenAPI — não editar
 │   │   ├── query-keys.ts
+│   │   ├── pagination.ts             # busca todas as páginas de uma listagem
+│   │   ├── cached-item.ts            # item mais novo entre as listas em cache (aulas, atividades, bem-estar)
+│   │   ├── auth.ts                   # login, refresh, usuário atual e logout
 │   │   ├── lesson-plans.ts
 │   │   ├── schedule.ts
 │   │   ├── wellbeing.ts
+│   │   ├── reports.ts                # resumo de "Atividade do dia"
+│   │   ├── notifications.ts          # lista do sino
+│   │   ├── password.ts               # recuperação e troca de senha
 │   │   └── push-devices.ts
 │   ├── auth/
 │   │   ├── auth-context.tsx
@@ -111,11 +146,32 @@ professor-ia-mobile/
 │   │   ├── activity-item.tsx
 │   │   └── plan-status-badge.tsx
 │   ├── hooks/
+│   │   ├── use-query-screen-state.ts # estado da tela a partir das buscas
+│   │   ├── use-go-back.ts            # seta de voltar, com destino quando não há tela anterior
+│   │   ├── use-lesson-plan-polling.ts # polling do status do plano (§7.1)
+│   │   ├── use-can-write.ts          # se as ações de escrita ficam habilitadas (§8)
+│   │   ├── use-lesson-plan-deletion.ts # exclusão de plano a partir de uma lista
+│   │   ├── use-video-duration.ts     # duração lida do arquivo por um player sem tela
+│   │   └── use-debounced-value.ts    # valor só depois de uma pausa (busca digitada)
 │   ├── constants/
+│   │   ├── about-credits.ts          # créditos de "Sobre o Aplicativo"
 │   │   └── theme.ts
 │   ├── lib/
 │   │   ├── dates.ts                  # UTC → local, em um lugar só
-│   │   └── query-client.ts
+│   │   ├── query-client.ts
+│   │   ├── wellbeing-media.ts        # capa e mídias de um módulo
+│   │   ├── markdown.ts               # leitor de markdown básico do `body`
+│   │   ├── file-size.ts              # tamanho de arquivo em pt-BR, base 1000 ("2,4 MB")
+│   │   ├── video-duration.ts         # duração utilizável e texto ("5 min", "45 s")
+│   │   ├── app-version.ts            # versão do app, da configuração do Expo
+│   │   ├── person-name.ts            # primeiro nome e iniciais
+│   │   ├── lesson-plan-progress.ts   # percentual do chip de status, fixo por status
+│   │   ├── lessons.ts                # turma e sala, tema do card e total de aulas programadas
+│   │   └── settings-notice.ts        # aviso de sucesso de Configurações (parâmetro `notice`)
+│   ├── mocks/                        # dado e ação de exemplo do que a API ainda não atende
+│   │   ├── lesson-plans.ts           # turmas da conversa e chips de disciplina com contagem
+│   │   └── profile.ts                # Histórico: ordem, busca e tipo dos planos
+│   ├── test-support/                 # apoio de teste, fora do bundle — lugar a confirmar (TODO.md 5.24)
 │   └── global.css
 │
 ├── assets/
@@ -125,6 +181,8 @@ professor-ia-mobile/
 ├── .env.example
 └── package.json
 ```
+
+> **As rotas seguem o design do app** (`docs/design/`, páginas 1 a 11). Os nomes de arquivo das telas que não existiam na versão 2.0 deste documento (`lessons/`, `activities/`, `profile/settings`, `profile/about` e `enable-reminders`) eram proposta; `lessons/`, `activities/`, `profile/settings` e `profile/about` foram criados com esses nomes nas fases 6, 7 e 9 (13, 15 e 16 de outubro de 2026), e `enable-reminders` foi criada na Fase 10, em 22 de outubro de 2026, dentro do grupo `(home)/`, junto com o Início, que saiu de `(app)/index.tsx` (`TODO.md` 5.20); a URL `/enable-reminders` não mudou. As três de recuperação de senha (`forgot-password`, `email-sent` e `new-password`) foram confirmadas e criadas em 10 de outubro de 2026, com dado de exemplo, e passaram a chamar a API na Fase 11, em 24 de outubro de 2026 (commit `5988fca`), quando também foram criadas `profile/change-password` e `profile/edit-details`, que o design não desenhou. Na mesma data foram criadas as rotas de bem-estar: o detalhe passou de `wellbeing/[id].tsx` para `wellbeing/[id]/index.tsx`, e `video/[mediaId].tsx` e `pdf/[mediaId].tsx` são novas, por causa da decisão da §7.3. A árvore mostra só parte dos arquivos de `hooks/`, `lib/` e `mocks/`; o estado completo de `src/` está no `TODO.md` 5.4. O que o design mostra e a API ainda não atende fica com dado de exemplo em `mocks/` até o backend entregar (ver `TODO.md` §1); desde 24 de outubro de 2026 nenhuma tela inteira é mockada.
 
 **`src/app/` só tem tela.** Nada de `fetch`, nada de lógica de sessão, nada de formatação de data solta. Tudo isso vive nas outras pastas de `src/`. É o que mantém a tela substituível e a lógica testável.
 
@@ -140,24 +198,39 @@ flowchart TB
 
     login -->|"authenticated"| tabs
 
-    subgraph tabs["(app) — tab navigator"]
-        sch["Schedule<br/><i>home</i>"]
+    subgraph tabs["(app) — tab navigator, five tabs"]
+        hom["Home<br/><i>initial</i>"]
         pln["Lesson plans"]
+        sch["Schedule"]
         wbg["Wellbeing"]
         prf["Profile"]
     end
 
-    sch --> schD["schedule/[id]<br/>lesson detail"]
-    pln --> plnN["lesson-plans/new<br/>form"]
+    hom -.-> rem["enable-reminders<br/>notification permission"]
+    hom --> plnN
+    pln --> plnN["lesson-plans/new<br/>chat with IARA"]
     pln --> plnD["lesson-plans/[id]<br/>detail + polling"]
     plnN -->|"202 Accepted"| plnD
+    pln --> les["lesson-plans/lessons<br/>lessons CRUD"]
+    pln --> act["lesson-plans/activities<br/>activities CRUD"]
+    sch --> lesD["lesson-plans/lessons/[id]<br/>lesson detail"]
     wbg --> wbgD["wellbeing/[id]<br/>content + media"]
+    wbgD --> wbgV["wellbeing/[id]/video/[mediaId]<br/>in-app player"]
+    wbgD --> wbgP["wellbeing/[id]/pdf/[mediaId]<br/>preview + open PDF"]
+    prf --> set["profile/settings"]
+    set --> abt["profile/about"]
+    set --> pwd["profile/change-password"]
+    set --> det["profile/edit-details"]
 
     classDef t fill:#eef2ff,stroke:#4f46e5,color:#312e81
-    class sch,pln,wbg,prf t
+    class hom,pln,sch,wbg,prf t
 ```
 
-**`schedule` é a tela inicial**, não a lista de planos. É o que o professor abre o app para ver no dia a dia; geração de plano é ação pontual.
+**São cinco abas, na ordem do design:** Início, Planos de Aula, Agenda, Bem-Estar e Perfil.
+
+**`Início` é a tela inicial.** Ela resume o dia e dá atalho para criar plano, para os planos recentes e para o bem-estar. A agenda da semana passou a ser uma aba própria (`schedule`). Aulas e atividades são gerenciadas a partir da aba Planos de Aula, como no design, e por isso suas rotas ficam sob `lesson-plans/`.
+
+> **Alterado na versão 2.1.** A versão 2.0 previa quatro abas, com `schedule` como tela inicial e o detalhe da aula em `schedule/[id]`. O design do app (outubro de 2026) definiu cinco abas com `Início` como home, e este documento passou a segui-lo.
 
 **O auth gate vive no `src/app/_layout.tsx` raiz**, não em cada tela. Uma decisão, um lugar — tela protegida esquecida é falha silenciosa.
 
@@ -286,7 +359,7 @@ sequenceDiagram
 
 ### 7.1 Geração de plano de aula
 
-A geração é assíncrona no backend: o `POST` devolve `202` imediatamente e o app acompanha o status por polling.
+A geração é assíncrona no backend: o `POST` devolve `202` imediatamente, com o `LessonPlan` inteiro em `PENDING` (e `content` nulo), e o app acompanha o status por polling. O app envia só `title`, `subject`, `grade` e `topic` e grava o plano devolvido no cache do detalhe (`queryKeys.lessonPlan(id)`), para a tela abrir sem estado de carregando (`useCreateLessonPlan` em `src/api/lesson-plans.ts`, desde 24 de outubro de 2026, commit `0fbffcf`).
 
 ```mermaid
 sequenceDiagram
@@ -295,9 +368,9 @@ sequenceDiagram
     participant A as App
     participant API as Backend
 
-    U->>A: fills subject, grade, topic
+    U->>A: fills title, subject, grade, topic
     A->>API: POST /lesson-plans/
-    API-->>A: 202 { id, status: PENDING }
+    API-->>A: 202 LessonPlan (status PENDING, content null)
     A->>U: navigate to lesson-plans/[id]
 
     loop every 3s while PENDING or PROCESSING
@@ -344,14 +417,18 @@ export function useLessonPlan(id: string) {
 
 ```ts
 useQuery({
-	queryKey: queryKeys.lessons(startsAfter, startsBefore),
-	queryFn: () => api.schedule.lessons({ startsAfter, startsBefore }),
+	queryKey: queryKeys.lessonsInWindow(window),
+	queryFn: () => fetchLessons(window),
 })
 ```
 
 - **A janela é obrigatória** na API. O app pede uma semana por vez, nunca o histórico inteiro.
 - A chave de cache inclui a janela — semanas diferentes são entradas diferentes, e navegar para trás não refaz requisição.
 - **É a tela que precisa funcionar offline.** É o uso diário, e rede de escola é irregular.
+
+> **Estado em 13 de outubro de 2026.** O schema de `GET /schedule/lessons/` ainda não tem `starts_after` e `starts_before`. Até ter, o app busca todas as páginas de aulas (`fetchLessons` em `src/api/schedule.ts`, chave `lessonsList`) e recorta o dia no app (`src/mocks/lessons.ts`). A regra da janela continua valendo e volta a ser aplicada quando o schema trouxer os parâmetros (`TODO.md` 1.4 e 5.33).
+>
+> **Estado em 24 de outubro de 2026 (commit `86b3dde`).** A janela é enviada à API: `useLessonsInWindow(window)` em `src/api/schedule.ts` busca todas as páginas de `GET /schedule/lessons/?starts_after=&starts_before=` (`fetchLessons(window)`), com a chave `lessonsInWindow(window)`, e confia na ordem de início do backend. Minhas Aulas pede o dia selecionado, a Agenda a semana exibida, o Início o dia de hoje, e "Vincular a uma aula" de 30 dias antes a 60 dias depois da data da atividade. `fetchLessons` sem janela, a chave `lessonsList` e o recorte em `src/mocks/lessons.ts` saíram (`TODO.md` 1.4 e 5.49).
 
 **Toda data que chega é UTC.** A conversão para o fuso local acontece **em `src/lib/dates.ts`, e só ali**:
 
@@ -367,8 +444,11 @@ Formatação de data espalhada pelas telas é como bug de fuso entra: uma tela c
 Lista e detalhe de módulos publicados. **A mídia é baixada direto do storage** — o backend nunca faz proxy de arquivo.
 
 - Imagem: `expo-image`, já no projeto, com cache e placeholder.
-- PDF e vídeo: abrir no visualizador do sistema via `expo-linking` ou `expo-web-browser`, ambos já instalados. Player embutido é escopo que não se justifica no MVP.
+- Vídeo: player embutido, com `expo-video`, em tela própria (`wellbeing/[id]/video/[mediaId].tsx`). Os controles são os do design, desenhados pelo app, e não os do sistema.
+- PDF: prévia no app, em tela própria (`wellbeing/[id]/pdf/[mediaId].tsx`), com um cartão de nome, páginas e tamanho e uma miniatura ilustrativa; o botão "Abrir PDF" abre a URL real com `expo-web-browser`. O app não lê o arquivo e não tem biblioteca de PDF.
 - A URL vem pronta da API. **O app nunca monta caminho de arquivo.**
+
+> **Decisão de 10 de outubro de 2026.** **Contexto:** o design mostra player e prévia de PDF dentro do app, e este documento mandava abrir os dois no visualizador do sistema, com a nota de que player embutido era escopo que não se justificava no MVP (`TODO.md` 3.1). **Opções:** (a) manter o visualizador do sistema, via `expo-linking` ou `expo-web-browser`; (b) seguir o design. **Decisão da usuária:** (b), com `expo-video` como dependência nova para o vídeo e sem dependência nova para o PDF. **Consequências:** `expo-video` é módulo nativo e exige novo build para entrar no APK; a miniatura do PDF não mostra o conteúdo do arquivo; duração, páginas e tamanho são dado de exemplo até a API ter os campos (`TODO.md` 1.6 e 5.26); um PDF que o servidor não entrega só aparece como erro dentro do navegador do sistema (`TODO.md` 5.28). **Estado:** fechada; implementada na Fase 4, ainda sem conferência em aparelho (`TODO.md` 5.29).
 
 ### 7.4 Notificações push
 
@@ -394,12 +474,12 @@ sequenceDiagram
     EX->>OS: push notification
     OS->>U: display
     U->>A: taps notification
-    A->>A: deep link to schedule/[id]
+    A->>A: deep link to lesson-plans/activities/[id]
 ```
 
 **Detalhes que costumam ser esquecidos:**
 
-- **`extra.eas.projectId` precisa existir no `app.json`.** Hoje não existe — sem ele, `getExpoPushToken` não funciona. Adicionar ao configurar o EAS.
+- **`extra.eas.projectId` precisa existir no `app.json`.** Sem ele, `getExpoPushToken` não funciona. Gravado pelo `eas init`.
 - **Adicionar o plugin `expo-notifications`** à lista de `plugins` do `app.json`.
 - **Pedir permissão depois do login, não na abertura.** Permissão pedida antes de o usuário entender o app é permissão negada — e no iOS, negada uma vez, só volta pelos ajustes do sistema.
 - **Registrar o token a cada login.** O backend faz `update_or_create` pelo token; ele muda em reinstalação e em troca de aparelho.
@@ -443,17 +523,56 @@ export const queryKeys = {
 
 Chave inline duplicada é cache que não invalida — e isso aparece como "criei a aula e ela não apareceu na lista".
 
+> O bloco acima é a proposta inicial. As chaves atuais estão em `src/api/query-keys.ts`, que é a referência. Estado em 24 de outubro de 2026:
+>
+> | Chave | Valor | Uso |
+> |---|---|---|
+> | `me` | `["me"]` | Usuário logado (`GET /auth/me/`). "Alterar Meus Dados" grava nela a resposta do `PATCH /auth/me/` (`useUpdateCurrentUser`), sem nova busca |
+> | `lessonsAll` | `["lessons"]` | Prefixo de toda chave de aula. Desde o commit `f32e726`, criar e editar aula não invalidam mais por ele: a resposta vira o detalhe em cache, e só `lessonWindows` é invalidado |
+> | `lessonWindows` | `["lessons", "window"]` | Prefixo das listas de aulas por janela; é por ele que o detalhe procura a aula já carregada em qualquer janela |
+> | `lessonsInWindow(window)` | `["lessons", "window", startsAfter, startsBefore]` | Aulas de uma janela (`useLessonsInWindow`, §7.2): o dia de Minhas Aulas, a semana da Agenda, o dia do Início e as opções de "Vincular a uma aula". Desde 24 de outubro de 2026 (commit `86b3dde`), no lugar de `lessons(...)` e `lessonsList`, que saíram |
+> | `lesson(id)` | `["lessons", "detail", id]` | Detalhe da aula; o segmento `"detail"` o separa das janelas |
+> | `activitiesAll` | `["activities"]` | Prefixo de toda chave de atividade; é o que a exclusão invalida, menos o detalhe da atividade excluída |
+> | `activityLists` | `["activities", "list"]` | Prefixo das listas de atividades; é por ele que o detalhe procura a atividade já carregada em qualquer filtro, e o que criar e editar invalidam (a resposta vira o detalhe em cache). Desde 24 de outubro de 2026 (commit `f32e726`) |
+> | `activitiesList(filter)` | `["activities", "list", filter]` | Atividades de um filtro, de todas as páginas: `"all"`, `"with-lesson"` ou `"standalone"`, enviado à API como `?has_lesson=` (ausente, `true` ou `false`). Desde 24 de outubro de 2026 (commit `f32e726`), no lugar de `activitiesList` sem filtro, que era `["activities", "list"]`; a lista não lê mais essa entrada do cache persistido (`TODO.md` 1.5 e 5.51) |
+> | `activity(id)` | `["activities", "detail", id]` | Detalhe da atividade |
+> | `lessonPlans` | `["lesson-plans"]` | Prefixo das chaves de plano |
+> | `lessonPlansList` | `["lesson-plans", "list"]` | Lista paginada de "Meus Planos de Aula", uma busca só que acumula as páginas pedidas; é também o prefixo das listas filtradas, e criar e tentar de novo invalidam por ele as duas |
+> | `lessonPlansListWith({ search, subject })` | `["lesson-plans", "list", search ?? null, subject ?? null]`; sem filtro, `["lesson-plans", "list"]` | Lista de "Meus Planos de Aula" com busca por título e filtro por disciplina feitos pela API (`?search=` e `?subject=`), uma chave por combinação. Desde 24 de outubro de 2026 (commit `0fbffcf`) |
+> | `lessonPlansAll` | `["lesson-plans", "all"]` | Todos os planos, para o vínculo da aula e o título do plano vinculado |
+> | `lessonPlan(id)` | `["lesson-plans", id]` | Detalhe do plano |
+> | `wellbeingCategories` | `["wellbeing", "categories"]` | Categorias de bem-estar |
+> | `wellbeingModules` | `["wellbeing", "modules"]` | Prefixo de toda chave de módulo de bem-estar (listas e detalhe) |
+> | `wellbeingModuleLists` | `["wellbeing", "modules", "list"]` | Prefixo das listas de módulos; é por ele que o detalhe procura o módulo já carregado em qualquer categoria (`newestCachedItem`, em `src/api/cached-item.ts`, que fica com a lista buscada por último). Desde 24 de outubro de 2026 (commit `dcf943e`) |
+> | `wellbeingModulesList(categoryId)` | `["wellbeing", "modules", "list", categoryId]` | Módulos de uma categoria, de todas as páginas, com `?category=`; `null` é "Todos", sem o parâmetro. A lista anterior fica na tela até a nova chegar (`keepPreviousData`). Desde 24 de outubro de 2026 (commit `dcf943e`), no lugar de `wellbeingModules` como chave da lista inteira (`TODO.md` 1.6 e 5.53) |
+> | `wellbeingModule(id)` | `["wellbeing", "modules", "detail", id]` | Detalhe do módulo; o segmento `"detail"` o separa das listas. Era `["wellbeing", "modules", id]` até 24 de outubro de 2026 (commit `dcf943e`) |
+> | `dailySummaries` | `["reports", "daily-summary"]` | Prefixo dos resumos de "Atividade do dia". É invalidado, sem segurar a mutação, por `useCreateLessonPlan` e `useDeleteLessonPlan` (`src/api/lesson-plans.ts`; "Tentar novamente" não) e por `useCreateLesson`, `useUpdateLesson`, `useCreateActivity`, `useUpdateActivity` e `useDeleteActivity` (`src/api/schedule.ts`). Desde 24 de outubro de 2026 (commit `5988fca`) |
+> | `dailySummary(window)` | `["reports", "daily-summary", startsAfter, startsBefore]` | Resumo de uma janela (`useDailySummary`, `GET /reports/daily-summary/`); o Início pede a de hoje |
+> | `notifications` | `["notifications"]` | Lista do sino (`useNotifications`, `useInfiniteQuery` de `GET /notifications/`), uma busca só que acumula as páginas pedidas; buscada só com o sino aberto |
+>
+> As chaves de detalhe começam pelo prefixo da lista, para a invalidação da lista alcançar os dois.
+
+**Escrita sem conexão: `useCanWrite`.** `src/hooks/use-can-write.ts` é o ponto único que decide se uma tela oferece as ações que gravam no servidor (criar, editar, excluir, vincular, cancelar). Hoje `useCanWrite()` devolve o mesmo que `useIsOnline()`: estado de rede desconhecido conta como online, e, se a rede de fato faltar, o envio falha com a mensagem de conexão. Como não há fila de escrita, o padrão das telas, desde a Fase 8 (15 de outubro de 2026), é:
+
+1. O `OfflineNotice` explica que criar ou editar exige conexão. Nas telas que leem do servidor, ele vem do `QueryStateView`; na conversa de "Criar Plano com IARA", que não lê nada, a tela o mostra no topo.
+2. O botão de envio e as ações que gravam ficam desabilitados, inclusive o botão de confirmação de um modal já aberto, porque a conexão pode cair com ele na tela.
+3. Os campos continuam editáveis, com o que já foi digitado.
+4. Ações que só leem ("Atualizar", "Carregar mais planos") e abrir a tela de edição continuam liberadas.
+
+`LessonForm` e `ActivityForm` chamam o hook por dentro; as telas o chamam para as demais ações. Para isso, `ConfirmModal` e `ActionMenu` aceitam `disabled` em cada ação, e `LessonPlanGenerationStatus`, a prop `isRetryDisabled`. A lista de ações bloqueadas por tela está em `.claude/skills/iara-app-ui/references/screens.md`.
+
 ---
 
 ## 9. Interface
 
-**NativeWind + Tailwind**, já configurado. O projeto tem `constants/theme.ts` e componentes `themed-text` / `themed-view` — manter esse padrão e crescer a partir dele.
+**NativeWind + Tailwind**, já configurado. Os tokens do design ficam em `constants/theme.ts` e são espelhados em `tailwind.config.js`; os componentes do template (`themed-text`, `themed-view`) foram removidos, e os primitivos crescem em `components/ui/`.
 
 - **Tema em um arquivo.** Cor solta em `className` é o começo do design inconsistente. Estender `tailwind.config.js` com as cores do tema e usar os tokens.
 - **Componentes de domínio em `src/components/`** — `lesson-card.tsx`, `activity-item.tsx`, `plan-status-badge.tsx` — compostos sobre os primitivos de `components/ui/`.
 - **Estados vazios em toda lista.** "Nenhuma aula esta semana" é diferente de tela em branco, e é o que a banca vê se o seed estiver vazio.
 - **Área de toque mínima de 44pt.** É o defeito de usabilidade mais comum em app feito por quem desenvolve no simulador com mouse.
 - **Todo texto exibido é em português.** Só o código é em inglês.
+- **Só o tema claro por enquanto.** O design não define tema escuro. O `app.json` ainda está com `userInterfaceStyle: "automatic"`, herdado do template.
 
 ---
 
@@ -464,18 +583,18 @@ O `app.json` atual está no padrão do template. **O que falta antes do primeiro
 ```jsonc
 {
   "expo": {
-    "name": "Professores IA",              // hoje: "professores-ia-mobile"
-    "slug": "professores-ia-mobile",
-    "scheme": "professoresiamobile",       // já existe — usado pelo deep link
-    "extra": { "eas": { "projectId": "..." } },   // FALTA — push não funciona sem
+    "name": "Professores IA",              // hoje: "iara-mobile"
+    "slug": "iara-mobile",
+    "scheme": "iara",                      // já existe — usado pelo deep link
+    "extra": { "eas": { "projectId": "..." } },   // já definido — push não funciona sem
     "plugins": [
       "expo-router",
       "expo-splash-screen",
       "expo-notifications",                // FALTA
-      "expo-secure-store"                  // FALTA
+      "expo-secure-store"                  // já adicionado
     ],
-    "ios": { "bundleIdentifier": "br.edu.cesmac.professoresia" },   // FALTA
-    "android": { "package": "br.edu.cesmac.professoresia" }         // FALTA
+    "ios": { "bundleIdentifier": "br.edu.cesmac.iara" },   // já definido
+    "android": { "package": "br.edu.cesmac.iara" }         // já definido
   }
 }
 ```
@@ -489,7 +608,7 @@ O `app.json` atual está no padrão do template. **O que falta antes do primeiro
 Sem loja de aplicativos.
 
 ```jsonc
-// eas.json — a criar
+// eas.json
 {
   "build": {
     "development": { "developmentClient": true, "distribution": "internal" },
@@ -534,7 +653,11 @@ Teste de UI em React Native custa caro e rende pouco em um MVP de 3 meses. **Con
 | Média | Hooks de API | Mock do `client` |
 | Baixa | Telas | Só o caminho crítico de login |
 
-No CI: `biome ci` e `tsc --noEmit` em todo push — **isso pega mais defeito por minuto do que qualquer teste de tela**, principalmente com os tipos gerados do schema.
+No CI: `biome ci` e `tsc --noEmit` — **isso pega mais defeito por minuto do que qualquer teste de tela**, principalmente com os tipos gerados do schema. O workflow roda em pull request e inclui os testes com cobertura: ver [`docs/ci.md`](../ci.md).
+
+> **Regra de cobertura vigente.** A tabela acima indica onde o risco se concentra, mas a exigência em vigor é a da [§5 do `CLAUDE.md`](../../CLAUDE.md#5-testes-e-cobertura): todo arquivo de código novo nasce com teste e com no mínimo 90% de cobertura. Em caso de conflito, vale o `CLAUDE.md`.
+
+**Onde fica o teste.** Ao lado do arquivo testado (`nome.test.ts` ou `nome.test.tsx`). A exceção são os arquivos de rota: o Expo Router trata todo `.tsx` dentro de `src/app/` como rota, então os testes de rota ficam em `src/__tests__/app/`.
 
 ---
 
@@ -559,22 +682,22 @@ Este repositório concentra o risco do projeto.
 ## 14. Checklist inicial
 
 - [ ] `name`, `slug` e nome da pasta alinhados (§0.2)
-- [ ] `bundleIdentifier` e `package` definidos e congelados
-- [ ] `extra.eas.projectId` no `app.json`
-- [ ] Plugins `expo-notifications` e `expo-secure-store` adicionados
-- [ ] `strict: true` no `tsconfig.json`
-- [ ] Grupos `(auth)` e `(app)` criados em `src/app/`
-- [ ] `@tanstack/react-query` instalado, provider montado com persistência
-- [ ] `bun run gen:api` gerando `src/api/types.gen.ts` e commitado
-- [ ] `client.ts` com Bearer, tradução de erro e fila de refresh
-- [ ] Tokens em `expo-secure-store`; cache em `AsyncStorage`
-- [ ] `src/lib/dates.ts` como único ponto de conversão UTC → local
-- [ ] Tema em `tailwind.config.js` a partir de `constants/theme.ts`
+- [x] `bundleIdentifier` e `package` definidos e congelados
+- [x] `extra.eas.projectId` no `app.json`
+- [ ] Plugins `expo-notifications` e `expo-secure-store` adicionados — só `expo-secure-store` está no `app.json`
+- [x] `strict: true` no `tsconfig.json`
+- [x] Grupos `(auth)` e `(app)` criados em `src/app/`
+- [x] `@tanstack/react-query` instalado, provider montado com persistência
+- [ ] `bun run gen:api` gerando `src/api/types.gen.ts` e commitado — script e arquivo existem; falta o commit e rodar contra o backend no ar
+- [x] `client.ts` com Bearer, tradução de erro e fila de refresh — a fila fica em `src/auth/refresh-queue.ts`, ligada ao `client.ts` por `bindApiAuth`
+- [x] Tokens em `expo-secure-store`; cache em `AsyncStorage`
+- [x] `src/lib/dates.ts` como único ponto de conversão UTC → local
+- [x] Tema em `tailwind.config.js` a partir de `constants/theme.ts` — os dois arquivos repetem os mesmos valores, e `theme.test.ts` confere a concordância
 - [ ] Login funcionando contra o backend local pelo IP da LAN
 - [ ] Registro de token de push após o login
-- [ ] `eas.json` criado e primeiro `eas build --profile preview` executado
-- [ ] CI com `biome ci` e `tsc --noEmit`
-- [ ] `README` substituindo o template do `create-expo-app`
+- [x] `eas.json` criado e primeiro `eas build --profile preview` executado
+- [x] CI com `biome ci` e `tsc --noEmit`
+- [x] `README` substituindo o template do `create-expo-app`
 
 ---
 

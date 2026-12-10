@@ -18,6 +18,10 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 
+# Firebase (credenciais do push; no EAS Build entram por variável de ambiente)
+google-services.json
+GoogleService-Info.plist
+
 # Metro
 .metro-health-check*
 
@@ -31,6 +35,7 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # typescript
@@ -41,3 +46,9 @@ example
 # generated native folders
 /ios
 /android
+
+# testes
+coverage/
+
+# design (PDF fora do repositório por decisão da usuária)
+docs/design/

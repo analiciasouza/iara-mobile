@@ -1,0 +1,8 @@
+---
+description: Cache de queries persistido em AsyncStorage para o app abrir com conteúdo sem rede — o que é legível offline e como avisar que criar ou editar exige conexão. Use ao montar o query client ou qualquer tela que precise funcionar sem internet.
+globs: src/**
+alwaysApply: false
+---
+
+Guia completo: `.claude/skills/offline-cache/SKILL.md` — mesmo procedimento vale para
+Cursor e Claude Code, não repita aqui. Fonte: `docs/architecture/architecture-mobile.md`.
